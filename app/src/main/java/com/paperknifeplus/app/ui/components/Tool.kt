@@ -4,10 +4,24 @@ import android.net.Uri
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.vector.ImageVector
 
+/** Stable category keys; display labels stay English until strings are extracted. */
+enum class ToolCategory(val key: String, val label: String) {
+    EDIT("edit", "Edit"),
+    OPTIMIZE("optimize", "Optimize"),
+    SECURE("secure", "Secure"),
+    CONVERT("convert", "Convert");
+
+    companion object {
+        fun fromKey(key: String): ToolCategory? =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) }
+    }
+}
+
 data class ActivityEntry(
     val id: String,
     val name: String,
     val tool: String,
+    val toolId: String,
     val size: String,
     val icon: ImageVector,
     val uri: Uri? = null,
@@ -22,7 +36,7 @@ data class Tool(
     val description: String,
     val subtitle: String = "",
     val icon: ImageVector? = null,
-    val category: String, // Edit, Secure, Convert, Optimize
+    val category: ToolCategory,
     val color: androidx.compose.ui.graphics.Color,
     val bgColor: androidx.compose.ui.graphics.Color,
     /** Uppercase line shown under the tool name on the tool screen. */
@@ -35,6 +49,7 @@ object SessionManager {
     fun addEntry(
         name: String,
         tool: String,
+        toolId: String,
         size: String,
         icon: ImageVector,
         uri: Uri? = null,
@@ -46,6 +61,7 @@ object SessionManager {
             id = System.currentTimeMillis().toString(),
             name = name,
             tool = tool,
+            toolId = toolId,
             size = size,
             icon = icon,
             uri = uri,

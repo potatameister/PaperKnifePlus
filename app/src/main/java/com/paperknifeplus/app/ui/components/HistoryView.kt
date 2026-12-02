@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.util.Locale
 
 @Composable
 fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
@@ -182,7 +183,7 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
 @Composable
 fun HistoryItem(entry: ActivityEntry, onClick: () -> Unit, onDownload: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.background == Color.Black
-    val entryColor = remember(entry.tool) { ToolCatalog.colorFor(entry.tool) }
+    val entryColor = remember(entry.toolId) { ToolCatalog.colorForById(entry.toolId) }
 
     Card(
         modifier = Modifier
@@ -211,7 +212,7 @@ fun HistoryItem(entry: ActivityEntry, onClick: () -> Unit, onDownload: () -> Uni
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(entry.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                Text("${entry.tool.uppercase()} • ${entry.size}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                Text("${entry.tool.uppercase(Locale.getDefault())} • ${entry.size}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
             }
             
             if (entry.uri != null) {

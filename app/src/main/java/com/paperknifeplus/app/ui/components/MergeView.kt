@@ -156,7 +156,7 @@ fun MergeView(
                     withContext(Dispatchers.Main) {
                         processingTime = timeStr
                         mergedUri = saveUri
-                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Merge", "${selectedFiles.size} files joined", ToolCatalog.icon("merge"), saveUri, finalCount)
+                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Merge", "merge", "${selectedFiles.size} files joined", ToolCatalog.icon("merge"), saveUri, finalCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

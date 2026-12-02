@@ -111,7 +111,7 @@ fun UnlockView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Unlock", "Decrypted", ToolCatalog.icon("unlock"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, "Unlock", "unlock", "Decrypted", ToolCatalog.icon("unlock"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

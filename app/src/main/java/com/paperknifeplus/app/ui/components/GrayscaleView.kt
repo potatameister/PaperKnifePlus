@@ -114,7 +114,7 @@ fun GrayscaleView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Grayscale", "Converted to B&W", ToolCatalog.icon("grayscale"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, "Grayscale", "grayscale", "Converted to B&W", ToolCatalog.icon("grayscale"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

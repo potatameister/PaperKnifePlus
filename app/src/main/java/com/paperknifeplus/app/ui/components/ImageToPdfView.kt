@@ -86,7 +86,7 @@ fun ImageToPdfView(
                     withContext(Dispatchers.Main) {
                         processingTime = timeStr
                         outputUri = saveUri
-                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Image to PDF", "${selectedUris.size} images", ToolCatalog.icon("img2pdf"), saveUri, selectedUris.size)
+                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Image to PDF", "img2pdf", "${selectedUris.size} images", ToolCatalog.icon("img2pdf"), saveUri, selectedUris.size)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

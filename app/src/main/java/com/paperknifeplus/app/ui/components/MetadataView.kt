@@ -128,7 +128,7 @@ fun MetadataView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Metadata", "Edited properties", ToolCatalog.icon("metadata"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, "Metadata", "metadata", "Edited properties", ToolCatalog.icon("metadata"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.util.Locale
 
 @Composable
 fun ToolsView(onToolClick: (String) -> Unit) {
@@ -50,7 +51,7 @@ fun ToolsView(onToolClick: (String) -> Unit) {
                 it.name.contains(searchQuery, ignoreCase = true) ||
                     it.description.contains(searchQuery, ignoreCase = true) ||
                     it.subtitle.contains(searchQuery, ignoreCase = true) ||
-                    it.category.contains(searchQuery, ignoreCase = true)
+                    it.category.label.contains(searchQuery, ignoreCase = true)
             }
             .groupBy { it.category }
     }
@@ -103,7 +104,7 @@ fun ToolsView(onToolClick: (String) -> Unit) {
                                 categories.forEach { category ->
                                     val categoryTools = groupedTools[category] ?: emptyList()
                                     if (categoryTools.isNotEmpty()) {
-                                        item(key = "header_list_$category") {
+                                        item(key = "header_list_${category.key}") {
                                             CategoryHeader(category)
                                         }
                                         items(categoryTools, key = { it.id }) { tool ->
@@ -132,7 +133,7 @@ fun ToolsView(onToolClick: (String) -> Unit) {
                                     val categoryTools = groupedTools[category] ?: emptyList()
                                     if (categoryTools.isNotEmpty()) {
                                         item(
-                                            key = "header_grid_$category",
+                                            key = "header_grid_${category.key}",
                                             span = { GridItemSpan(maxLineSpan) }
                                         ) {
                                             CategoryHeader(category)
@@ -234,9 +235,9 @@ private fun ToolsHeader(
 }
 
 @Composable
-private fun CategoryHeader(category: String) {
+private fun CategoryHeader(category: ToolCategory) {
     Text(
-        text = category.uppercase(),
+        text = category.label.uppercase(Locale.getDefault()),
         fontSize = 10.sp,
         fontWeight = FontWeight.Black,
         color = Color.Gray.copy(alpha = 0.65f),
@@ -296,7 +297,7 @@ private fun PremiumGridItem(tool: Tool, onClick: () -> Unit) {
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = tool.description.uppercase(),
+                text = tool.description.uppercase(Locale.getDefault()),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),

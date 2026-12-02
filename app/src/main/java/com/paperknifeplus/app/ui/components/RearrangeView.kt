@@ -105,7 +105,7 @@ fun RearrangeView(
                         processingTime = String.format("%.1fs", (endTime - startTime) / 1000.0)
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Rearrange", "Reordered pages", ToolCatalog.icon("rearrange"), saveUri, pageOrder.size)
+                        SessionManager.addEntry(fileName, "Rearrange", "rearrange", "Reordered pages", ToolCatalog.icon("rearrange"), saveUri, pageOrder.size)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

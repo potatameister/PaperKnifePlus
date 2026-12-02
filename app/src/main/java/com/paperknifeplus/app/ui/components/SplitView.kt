@@ -181,7 +181,7 @@ fun SplitView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Split", "${selectedPages.size} pages extracted", ToolCatalog.icon("split"), saveUri, finalCount)
+                        SessionManager.addEntry(fileName, "Split", "split", "${selectedPages.size} pages extracted", ToolCatalog.icon("split"), saveUri, finalCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.util.Locale
 
 /**
  * Full-screen task chooser used by the viewer's top-right "+" button.
@@ -73,7 +74,7 @@ fun NewTaskScreen(
             tool.name.contains(query, true) ||
                 tool.description.contains(query, true) ||
                 tool.subtitle.contains(query, true) ||
-                tool.category.contains(query, true) ||
+                tool.category.label.contains(query, true) ||
                 tool.id.contains(query, true)
         }
     }
@@ -146,7 +147,7 @@ fun NewTaskScreen(
                             ToolCatalog.categories.forEach { category ->
                                 val categoryTools = filteredTools.filter { it.category == category }
                                 if (categoryTools.isNotEmpty()) {
-                                    item(key = "header-$category") {
+                                    item(key = "header-${category.key}") {
                                         CategoryHeader(
                                             category = category,
                                             count = categoryTools.size
@@ -417,7 +418,7 @@ private fun ToolRow(
 }
 
 @Composable
-private fun CategoryHeader(category: String, count: Int) {
+private fun CategoryHeader(category: ToolCategory, count: Int) {
     val color = categoryColor(category)
     Row(
         modifier = Modifier
@@ -432,7 +433,7 @@ private fun CategoryHeader(category: String, count: Int) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = category.uppercase(),
+            text = category.label.uppercase(Locale.getDefault()),
             fontSize = 10.sp,
             fontWeight = FontWeight.Black,
             color = color,
@@ -491,5 +492,5 @@ private fun EmptySearchState(modifier: Modifier = Modifier) {
     }
 }
 
-private fun categoryColor(category: String): Color =
+private fun categoryColor(category: ToolCategory): Color =
     ToolCatalog.all.firstOrNull { it.category == category }?.color ?: PaperPink

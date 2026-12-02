@@ -157,7 +157,7 @@ fun CompressView(
                         }
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Compress", "Optimized", ToolCatalog.icon("compress"), saveUri, finalCount)
+                        SessionManager.addEntry(fileName, "Compress", "compress", "Optimized", ToolCatalog.icon("compress"), saveUri, finalCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

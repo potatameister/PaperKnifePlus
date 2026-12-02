@@ -40,6 +40,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -437,7 +438,7 @@ fun MiniHistoryBar(history: List<ActivityEntry>, onHistoryClick: () -> Unit, onO
         } else {
             Spacer(Modifier.height(8.dp))
             history.take(2).forEach { entry ->
-                val entryColor = remember(entry.tool) { ToolCatalog.colorFor(entry.tool) }
+                val entryColor = remember(entry.toolId) { ToolCatalog.colorForById(entry.toolId) }
                 Row(
                     modifier = Modifier
                         .padding(vertical = 3.dp)
@@ -449,7 +450,7 @@ fun MiniHistoryBar(history: List<ActivityEntry>, onHistoryClick: () -> Unit, onO
                     Icon(entry.icon, null, modifier = Modifier.size(12.dp), tint = entryColor.copy(alpha = 0.6f))
                     Spacer(Modifier.width(10.dp))
                     Text(entry.name, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(entry.tool.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Black, color = entryColor.copy(alpha = 0.75f))
+                    Text(entry.tool.uppercase(Locale.getDefault()), fontSize = 10.sp, fontWeight = FontWeight.Black, color = entryColor.copy(alpha = 0.75f))
                 }
             }
         }
@@ -505,7 +506,7 @@ fun BentoCard(tool: Tool, onClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = tool.description.uppercase(),
+                    text = tool.description.uppercase(Locale.getDefault()),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),

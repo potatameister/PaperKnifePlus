@@ -126,7 +126,7 @@ fun RotateView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Rotate", "Fixed orientation", ToolCatalog.icon("rotate"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, "Rotate", "rotate", "Fixed orientation", ToolCatalog.icon("rotate"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

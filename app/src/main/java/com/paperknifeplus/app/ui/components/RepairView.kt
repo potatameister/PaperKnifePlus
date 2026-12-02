@@ -105,7 +105,7 @@ fun RepairView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Repair", "Restored", ToolCatalog.icon("repair"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, "Repair", "repair", "Restored", ToolCatalog.icon("repair"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

@@ -170,7 +170,7 @@ fun DeleteView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Delete", "${pagesToDeleteSet.size} pages removed", ToolCatalog.icon("delete"), saveUri, finalCount)
+                        SessionManager.addEntry(fileName, "Delete", "delete", "${pagesToDeleteSet.size} pages removed", ToolCatalog.icon("delete"), saveUri, finalCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {

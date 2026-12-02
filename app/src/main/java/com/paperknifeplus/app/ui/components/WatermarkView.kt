@@ -249,7 +249,7 @@ fun WatermarkView(
                     withContext(Dispatchers.Main) {
                         processingTime = String.format("%.1fs", (endTime - startTime) / 1000.0)
                         outputUri = saveUri
-                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Watermark", "Branding applied locally", ToolCatalog.icon("watermark"), saveUri, pageCount)
+                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Watermark", "watermark", "Branding applied locally", ToolCatalog.icon("watermark"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
