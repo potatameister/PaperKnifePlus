@@ -201,6 +201,9 @@
     <string name="home_no_recent_sessions">BELUM ADA SESI TERBARU</string>
     <string name="home_more_tools">Alat Lainnya</string>
     <string name="home_full_catalog">KATALOG LENGKAP</string>
+    <string name="translation_notice">Antarmuka diterjemahkan mesin. Ada kesalahan?</string>
+    <string name="translation_report">Laporkan</string>
+    <string name="translation_dismiss">Jangan tampilkan lagi</string>
 
     <!-- Tools screen -->
     <string name="tools_title">Alat</string>
@@ -254,6 +257,8 @@
     <string name="settings_cache_cleared">Cache berhasil dihapus</string>
     <string name="settings_cache_partial">Cache terhapus sebagian</string>
     <string name="settings_community">KOMUNITAS</string>
+    <string name="settings_translation_title">Terjemahan</string>
+    <string name="settings_translation_desc">Diterjemahkan mesin · Bantu perbaiki</string>
     <string name="settings_about_title">Tentang PaperKnife+</string>
     <string name="settings_about_desc">Misi kami dan cara kerjanya</string>
     <string name="settings_support_title">Dukung Kami</string>
@@ -282,6 +287,7 @@
     <string name="about_subtitle_legal">LEGAL</string>
     <string name="about_subtitle_tagline">BENGKEL PDF PRIBADI</string>
     <string name="about_version_line">V1.2 · %1$d alat · 100%% offline</string>
+    <string name="about_translation_note">Antarmuka diterjemahkan mesin. Laporkan kesalahan →</string>
     <string name="about_privacy_title">Dibuat untuk privasi</string>
     <string name="about_privacy_subtitle">File Anda tidak pernah keluar dari perangkat ini.</string>
     <string name="about_privacy_body">Tanpa akun, tanpa unggahan, tanpa pelacakan. Semua alat berjalan sepenuhnya di ponsel Anda dengan mesin PDF natif. Dokumen Anda tetap privat, dan aplikasi tetap berfungsi tanpa koneksi.</string>

@@ -49,6 +49,8 @@ data class PdfLink(
     val url: String
 )
 
+const val TRANSLATION_ISSUES_URL = "https://github.com/potatameister/PaperKnifePlus/issues"
+
 object PreferencesManager {
     fun setDefaultAuthor(context: Context, name: String) {
         val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
@@ -100,6 +102,32 @@ object PreferencesManager {
         val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
         return prefs.getString("app_language", "system") ?: "system"
     }
+
+    // Machine-translation notice. One dismissal flag per language, e.g.
+    // translation_notice_in_dismissed, so each translated UI can be dismissed
+    // independently.
+    fun isTranslationNoticeDismissed(context: Context, language: String): Boolean {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        return prefs.getBoolean("translation_notice_${language}_dismissed", false)
+    }
+
+    fun setTranslationNoticeDismissed(context: Context, language: String) {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("translation_notice_${language}_dismissed", true).apply()
+    }
+}
+
+/**
+ * Language code of the active UI when it is not English, otherwise null.
+ * "system" resolves to the device locale; Indonesian is normalised to the
+ * legacy "in" qualifier used by res/values-in.
+ */
+fun nonEnglishUiLanguage(context: Context): String? {
+    val preference = PreferencesManager.getAppLanguage(context)
+    val tag = if (preference == "system") java.util.Locale.getDefault().language else preference
+    val language = tag.lowercase().replace('_', '-').substringBefore('-')
+    if (language.isEmpty() || language == "en") return null
+    return if (language == "id") "in" else language
 }
 
 // Shared UI Math Engine

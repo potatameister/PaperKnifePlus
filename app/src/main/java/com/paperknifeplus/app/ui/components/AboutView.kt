@@ -158,6 +158,18 @@ fun AboutMain(onNavigate: (String) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.about_translation_note),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { openUrl(TRANSLATION_ISSUES_URL) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accent.copy(alpha = 0.75f),
+                    textAlign = TextAlign.Center
+                )
             }
         }
 

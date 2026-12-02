@@ -198,6 +198,9 @@
     <string name="home_no_recent_sessions">NO RECENT SESSIONS</string>
     <string name="home_more_tools">More Tools</string>
     <string name="home_full_catalog">FULL CATALOG</string>
+    <string name="translation_notice">Interface machine-translated. Spot a mistake?</string>
+    <string name="translation_report">Report</string>
+    <string name="translation_dismiss">Don\'t show again</string>
 
     <!-- Tools screen -->
     <string name="tools_title">Tools</string>
@@ -251,6 +254,8 @@
     <string name="settings_cache_cleared">Cache cleared successfully</string>
     <string name="settings_cache_partial">Partial cache clear</string>
     <string name="settings_community">COMMUNITY</string>
+    <string name="settings_translation_title">Translation</string>
+    <string name="settings_translation_desc">Machine translated · Help fix it</string>
     <string name="settings_about_title">About PaperKnife+</string>
     <string name="settings_about_desc">Our mission and how it works</string>
     <string name="settings_support_title">Support Us</string>
@@ -279,6 +284,7 @@
     <string name="about_subtitle_legal">LEGAL</string>
     <string name="about_subtitle_tagline">PRIVATE PDF WORKSHOP</string>
     <string name="about_version_line">V1.2 · %1$d tools · 100%% offline</string>
+    <string name="about_translation_note">Interface machine-translated. Report mistakes →</string>
     <string name="about_privacy_title">Built for privacy</string>
     <string name="about_privacy_subtitle">Your files never leave this device.</string>
     <string name="about_privacy_body">No accounts, no uploads, no tracking. Every tool runs entirely on your phone using the native PDF engine. Your documents stay private, and the app works even without a connection.</string>

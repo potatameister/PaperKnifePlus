@@ -1,6 +1,8 @@
 package com.paperknifeplus.app.ui.components
 
+import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,6 +78,14 @@ fun HomeView(
 
     val history = SessionManager.history
 
+    val translationLanguage = remember(context) { nonEnglishUiLanguage(context) }
+    var showTranslationNotice by remember(translationLanguage) {
+        mutableStateOf(
+            translationLanguage != null &&
+                !PreferencesManager.isTranslationNoticeDismissed(context, translationLanguage)
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val homeColumns = if (maxWidth >= 700.dp) 4 else 2
         LazyVerticalGrid(
@@ -95,6 +106,26 @@ fun HomeView(
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "hero") {
                 HeroCard(onSelectPdf = { pickLauncher.launch("application/pdf") })
+            }
+
+            if (showTranslationNotice && translationLanguage != null) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "translation-notice") {
+                    TranslationNoticeBanner(
+                        onReport = {
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(TRANSLATION_ISSUES_URL))
+                                )
+                            } catch (_: Exception) {
+                                Toast.makeText(context, context.getString(R.string.settings_cannot_open_link), Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onDismiss = {
+                            PreferencesManager.setTranslationNoticeDismissed(context, translationLanguage)
+                            showTranslationNotice = false
+                        }
+                    )
+                }
             }
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "history") {
@@ -264,6 +295,59 @@ fun HomeView(
                 }
 
                 Spacer(modifier = Modifier.height(220.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TranslationNoticeBanner(onReport: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.08f))
+    ) {
+        Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Translate,
+                    contentDescription = null,
+                    tint = PaperPink,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.translation_notice),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = onDismiss,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.translation_dismiss),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                }
+                TextButton(
+                    onClick = onReport,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.translation_report),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = PaperPink
+                    )
+                }
             }
         }
     }

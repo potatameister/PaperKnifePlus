@@ -212,6 +212,15 @@ fun SettingsView(
 
             item {
                 SettingsGroup(stringResource(R.string.settings_community)) {
+                    SettingsItem(Icons.Outlined.Translate, stringResource(R.string.settings_translation_title), stringResource(R.string.settings_translation_desc)) {
+                        try {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(TRANSLATION_ISSUES_URL))
+                            )
+                        } catch (_: Exception) {
+                            Toast.makeText(context, context.getString(R.string.settings_cannot_open_link), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     SettingsItem(Icons.Outlined.Info, stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_desc)) { onNavigateToAbout("main") }
                     SettingsItem(Icons.Outlined.FavoriteBorder, stringResource(R.string.settings_support_title), stringResource(R.string.settings_support_desc), accentColor = Color(0xFFE11D48)) {
                         try {
