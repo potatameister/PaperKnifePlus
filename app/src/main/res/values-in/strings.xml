@@ -5,4 +5,44 @@
     <string name="language_name">Bahasa Indonesia</string>
     <string name="language_option_english">Inggris</string>
     <string name="language_option_indonesian">Bahasa Indonesia</string>
+
+    <!-- TODO: translate to Indonesian (batch 1 placeholder keeps keys in sync; English kept for now) -->
+    <!-- Shared chrome -->
+    <string name="common_task_complete">Task Complete</string>
+    <string name="common_saved_successfully">Saved successfully</string>
+    <string name="common_done_in">DONE IN %1$s</string>
+    <string name="common_process_another_file">PROCESS ANOTHER FILE</string>
+    <string name="common_open_preview">OPEN PREVIEW</string>
+    <string name="common_preview_unavailable">PREVIEW (UNAVAILABLE)</string>
+    <string name="common_back_to_tools_catalog">BACK TO TOOLS CATALOG</string>
+    <string name="common_file_meta">%1$s • %2$s</string>
+    <string name="common_page_of">Page %1$d of %2$d</string>
+    <string name="common_processing_may_take_moment">Processing may take a moment depending on the device.</string>
+    <string name="common_complex_operation_keep_open">This is a complex operation. Please keep the app open.</string>
+    <string name="common_password_required">Password required</string>
+    <string name="common_pdf_locked">This PDF is locked</string>
+    <string name="common_pdf_password_label">PDF password</string>
+    <string name="common_enter_password_placeholder">Enter password</string>
+    <string name="common_unlocking">UNLOCKING...</string>
+    <string name="common_unlock_pdf">UNLOCK PDF</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_password_privacy_note">Passwords are checked on your device and never leave it.</string>
+    <string name="common_document">Document</string>
+    <string name="common_open_with">Open with</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Errors and toasts -->
+    <string name="error_wrong_password">That password did not work. Try again.</string>
+    <string name="error_enter_password_first">Enter the PDF password first.</string>
+    <string name="toast_no_app_can_open">No app can open this file</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_back">Back</string>
+    <string name="a11y_hide_password">Hide password</string>
+    <string name="a11y_show_password">Show password</string>
 </resources>

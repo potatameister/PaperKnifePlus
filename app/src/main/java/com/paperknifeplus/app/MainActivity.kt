@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -154,12 +155,14 @@ class MainActivity : ComponentActivity() {
                                     if (cursor.moveToFirst()) {
                                         val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                                         if (nameIndex >= 0) {
-                                            fileName = cursor.getString(nameIndex) ?: "Document"
+                                            fileName = cursor.getString(nameIndex)
+                                                ?: applicationContext.getString(R.string.common_document)
                                         }
                                     }
                                 }
                                 if (fileName.isEmpty()) {
-                                    fileName = uri.lastPathSegment ?: "Document"
+                                    fileName = uri.lastPathSegment
+                                        ?: applicationContext.getString(R.string.common_document)
                                 }
                                 Pair(uri, fileName)
                             } else {
@@ -244,18 +247,28 @@ class MainActivity : ComponentActivity() {
                                                             setDataAndType(uri, entry.mimeType)
                                                             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                         }
-                                                        startActivity(android.content.Intent.createChooser(intent, "Open with"))
+                                                        startActivity(
+                                                            android.content.Intent.createChooser(
+                                                                intent,
+                                                                applicationContext.getString(R.string.common_open_with)
+                                                            )
+                                                        )
                                                     } catch (e: Exception) {
                                                         try {
                                                             val fallback = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
                                                                 setDataAndType(uri, "*/*")
                                                                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                             }
-                                                            startActivity(android.content.Intent.createChooser(fallback, "Open with"))
+                                                            startActivity(
+                                                                android.content.Intent.createChooser(
+                                                                    fallback,
+                                                                    applicationContext.getString(R.string.common_open_with)
+                                                                )
+                                                            )
                                                         } catch (e2: Exception) {
                                                             android.widget.Toast.makeText(
                                                                 applicationContext,
-                                                                "No app can open this file",
+                                                                applicationContext.getString(R.string.toast_no_app_can_open),
                                                                 android.widget.Toast.LENGTH_SHORT
                                                             ).show()
                                                         }
@@ -402,28 +415,28 @@ fun PaperKnifeBottomBar(
         ) {
             NavItem(
                 icon = if (currentScreen == "home") Icons.Filled.Home else Icons.Outlined.Home,
-                label = "Home",
+                label = stringResource(R.string.nav_home),
                 selected = currentScreen == "home",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("home") }
 
             NavItem(
                 icon = if (currentScreen == "tools") Icons.Filled.GridView else Icons.Outlined.GridView,
-                label = "Tools",
+                label = stringResource(R.string.nav_tools),
                 selected = currentScreen == "tools",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("tools") }
 
             NavItem(
                 icon = if (currentScreen == "history") Icons.Filled.History else Icons.Outlined.History,
-                label = "History",
+                label = stringResource(R.string.nav_history),
                 selected = currentScreen == "history",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("history") }
 
             NavItem(
                 icon = if (currentScreen == "settings" || currentScreen == "about") Icons.Filled.Settings else Icons.Outlined.Settings,
-                label = "Settings",
+                label = stringResource(R.string.nav_settings),
                 selected = currentScreen == "settings" || currentScreen == "about",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("settings") }

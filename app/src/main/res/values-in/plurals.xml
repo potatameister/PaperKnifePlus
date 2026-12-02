@@ -3,4 +3,9 @@
         <item quantity="one">%d halaman dipilih</item>
         <item quantity="other">%d halaman dipilih</item>
     </plurals>
+    <!-- TODO: translate to Indonesian (batch 1 placeholder keeps keys in sync; English kept for now) -->
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d PAGE</item>
+        <item quantity="other">%1$d PAGES</item>
+    </plurals>
 </resources>

@@ -3,4 +3,8 @@
         <item quantity="one">%d page selected</item>
         <item quantity="other">%d pages selected</item>
     </plurals>
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d PAGE</item>
+        <item quantity="other">%1$d PAGES</item>
+    </plurals>
 </resources>
