@@ -17,9 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -56,12 +58,12 @@ fun SynchronizedComparison(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), CircleShape)) {
-                    Icon(Icons.Filled.Edit, "Back to Edit", modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Edit, stringResource(R.string.comparison_back_to_edit), modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Comparison Preview", fontWeight = FontWeight.Black, fontSize = 16.sp)
-                    Text("BEFORE (LEFT) VS AFTER (RIGHT)", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.sp)
+                    Text(stringResource(R.string.comparison_title), fontWeight = FontWeight.Black, fontSize = 16.sp)
+                    Text(stringResource(R.string.comparison_subtitle), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.sp)
                 }
                 
                 Button(
@@ -72,7 +74,7 @@ fun SynchronizedComparison(
                 ) {
                     Icon(Icons.Filled.Check, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("COMMIT", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                    Text(stringResource(R.string.comparison_commit), fontWeight = FontWeight.Black, fontSize = 12.sp)
                 }
             }
             

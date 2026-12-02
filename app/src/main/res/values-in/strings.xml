@@ -745,4 +745,49 @@
     <string name="tool_metadata_invalid_password">Kata Sandi Salah</string>
     <string name="tool_metadata_error">Kesalahan: %1$s</string>
 
+    <!-- TODO(batch 5b): translate to Indonesian. English mirrored for now. -->
+
+    <!-- Viewer: UltraPreview -->
+    <string name="preview_loading_document">Loading Document View...</string>
+    <string name="preview_pdf_viewer">PDF VIEWER</string>
+    <string name="preview_pages_suffix">\u0020/ %1$d PAGES</string>
+    <string name="preview_find_in_document">Find in document</string>
+    <string name="preview_action_print">Print</string>
+    <string name="preview_action_share_pdf">Share PDF</string>
+    <string name="preview_new_task">New task</string>
+    <string name="preview_previous_match">Previous match</string>
+    <string name="preview_next_match">Next match</string>
+    <string name="preview_close_search">Close search</string>
+    <string name="preview_page_content_description">Page %1$d</string>
+    <string name="preview_jump_title">Go to Page</string>
+    <string name="preview_page_number">Page Number (1-%1$d)</string>
+    <string name="preview_go">GO</string>
+    <string name="preview_cancel">CANCEL</string>
+    <string name="preview_error_share_failed">Cannot share file</string>
+    <string name="preview_error_print_failed">Cannot print file</string>
+    <string name="preview_error_load_failed">Failed to load document</string>
+    <string name="preview_error_open_link">Cannot open link</string>
+
+    <!-- Viewer: PageLightbox -->
+    <string name="lightbox_page_counter">%1$d / %2$d</string>
+    <string name="lightbox_select">SELECT</string>
+    <string name="lightbox_selected">SELECTED</string>
+    <string name="lightbox_error_share_failed">Cannot share this file</string>
+
+    <!-- Viewer: UnifiedPdfPreview -->
+    <string name="unified_preview_document_cover">Document Cover</string>
+    <string name="unified_preview_drag_drop_soon">DRAG &amp; DROP COMING SOON</string>
+    <string name="unified_preview_page_content_description">Page %1$d</string>
+
+    <!-- Viewer: SynchronizedComparison -->
+    <string name="comparison_back_to_edit">Back to Edit</string>
+    <string name="comparison_title">Comparison Preview</string>
+    <string name="comparison_subtitle">BEFORE (LEFT) VS AFTER (RIGHT)</string>
+    <string name="comparison_commit">COMMIT</string>
+
+    <!-- Viewer: ComingSoonView -->
+    <string name="coming_soon_title">Coming Soon</string>
+    <string name="coming_soon_subtitle">WE ARE WORKING ON THIS ENGINE</string>
+    <string name="coming_soon_go_back">GO BACK</string>
+
 </resources>

@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +63,7 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import com.paperknifeplus.app.data.image.PdfPageFetcher
 import com.paperknifeplus.app.data.image.PdfPageRequest
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -154,9 +156,9 @@ fun UltraPreview(
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share PDF"))
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.preview_action_share_pdf)))
         } catch (e: Exception) {
-            Toast.makeText(context, "Cannot share file", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.preview_error_share_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -165,7 +167,7 @@ fun UltraPreview(
             val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
             printManager.print("PaperKnife+", PdfPrintAdapter(context, activeUri), null)
         } catch (e: Exception) {
-            Toast.makeText(context, "Cannot print file", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.preview_error_print_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -279,7 +281,7 @@ fun UltraPreview(
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) { 
                     isInitializing = false 
-                    Toast.makeText(context, "Failed to load document", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.preview_error_load_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -320,7 +322,7 @@ fun UltraPreview(
                 .padding(padding)
         ) {
             if (isInitializing) {
-                LoadingStateView(PaperPink, false, "Loading Document View...")
+                LoadingStateView(PaperPink, false, stringResource(R.string.preview_loading_document))
             } else if (fileToUnlock == null) {
                 Box(
                     modifier = Modifier
@@ -409,7 +411,7 @@ fun UltraPreview(
                                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                                         context.startActivity(intent)
                                     } catch (e: Exception) {
-                                        Toast.makeText(context, "Cannot open link", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.preview_error_open_link), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             )
@@ -454,8 +456,8 @@ fun UltraPreview(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("$currentPage", fontWeight = FontWeight.Black, fontSize = 14.sp, color = PaperPink)
-                            Text(" / $activePageCount PAGES", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(start = 4.dp))
+                            Text(currentPage.toString(), fontWeight = FontWeight.Black, fontSize = 14.sp, color = PaperPink)
+                            Text(stringResource(R.string.preview_pages_suffix, activePageCount), fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(start = 4.dp))
                             Spacer(Modifier.width(16.dp))
                             Box(Modifier.height(16.dp).width(1.dp).background(Color.Gray.copy(alpha = 0.2f)))
                             Spacer(Modifier.width(16.dp))
@@ -477,12 +479,12 @@ fun UltraPreview(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.ArrowBack, "Back", modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.Filled.ArrowBack, stringResource(R.string.a11y_back), modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
                     }
                     
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(fileName, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-                        Text("PDF VIEWER", fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.preview_pdf_viewer), fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.sp)
                     }
 
                     Box {
@@ -494,7 +496,7 @@ fun UltraPreview(
                             onDismissRequest = { showMoreMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Find in document") },
+                                text = { Text(stringResource(R.string.preview_find_in_document)) },
                                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                                 onClick = {
                                     showMoreMenu = false
@@ -502,7 +504,7 @@ fun UltraPreview(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Print") },
+                                text = { Text(stringResource(R.string.preview_action_print)) },
                                 leadingIcon = { Icon(Icons.Filled.Print, null) },
                                 onClick = {
                                     showMoreMenu = false
@@ -510,7 +512,7 @@ fun UltraPreview(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Share PDF") },
+                                text = { Text(stringResource(R.string.preview_action_share_pdf)) },
                                 leadingIcon = { Icon(Icons.Filled.Share, null) },
                                 onClick = {
                                     showMoreMenu = false
@@ -533,7 +535,7 @@ fun UltraPreview(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
-                                contentDescription = "New task",
+                                contentDescription = stringResource(R.string.preview_new_task),
                                 modifier = Modifier.size(21.dp)
                             )
                         }
@@ -550,7 +552,7 @@ fun UltraPreview(
                             onValueChange = { searchQuery = it },
                             modifier = Modifier.weight(1f).focusRequester(searchFocusRequester),
                             singleLine = true,
-                            placeholder = { Text("Find in document") },
+                            placeholder = { Text(stringResource(R.string.preview_find_in_document)) },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                             trailingIcon = {
@@ -580,20 +582,20 @@ fun UltraPreview(
                             enabled = searchResults.isNotEmpty(),
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Filled.KeyboardArrowUp, "Previous match", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.preview_previous_match), modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = { goToMatch(1) },
                             enabled = searchResults.isNotEmpty(),
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Filled.KeyboardArrowDown, "Next match", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.preview_next_match), modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = { closeSearch() },
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Filled.Close, "Close search", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Close, stringResource(R.string.preview_close_search), modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -636,12 +638,12 @@ fun UltraPreview(
         if (showJumpDialog) {
             AlertDialog(
                 onDismissRequest = { showJumpDialog = false },
-                title = { Text("Go to Page", fontWeight = FontWeight.Black) },
+                title = { Text(stringResource(R.string.preview_jump_title), fontWeight = FontWeight.Black) },
                 text = {
                     OutlinedTextField(
                         value = jumpPageInput,
                         onValueChange = { if (it.all { char -> char.isDigit() }) jumpPageInput = it },
-                        label = { Text("Page Number (1-$activePageCount)") },
+                        label = { Text(stringResource(R.string.preview_page_number, activePageCount)) },
                         singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
@@ -663,10 +665,10 @@ fun UltraPreview(
                             scope.launch { listState.scrollToItem(pageNum - 1) }
                             showJumpDialog = false
                         }
-                    }) { Text("GO", fontWeight = FontWeight.Black, color = PaperPink) }
+                    }) { Text(stringResource(R.string.preview_go), fontWeight = FontWeight.Black, color = PaperPink) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showJumpDialog = false }) { Text("CANCEL", color = Color.Gray) }
+                    TextButton(onClick = { showJumpDialog = false }) { Text(stringResource(R.string.preview_cancel), color = Color.Gray) }
                 },
                 shape = RoundedCornerShape(28.dp),
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -846,7 +848,7 @@ fun PdfPageReaderItem(
         ) {
             Image(
                 painter = highResPainter,
-                contentDescription = "Page ${index + 1}",
+                contentDescription = stringResource(R.string.preview_page_content_description, index + 1),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit
             )
