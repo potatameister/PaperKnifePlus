@@ -453,4 +453,298 @@
     <string name="tool_delete_success_sub">Selected pages were removed</string>
     <string name="tool_delete_invalid_password">Invalid Password</string>
     <string name="tool_delete_error">Error: %1$s</string>
+
+    <!-- Tool screens: batch 4b -->
+
+    <!-- Tool screen: Rearrange -->
+    <string name="tool_rearrange_change">CHANGE</string>
+    <string name="tool_rearrange_loading">Preparing Rearrange Grid...</string>
+    <string name="tool_rearrange_select_title">Tap to enter file</string>
+    <string name="tool_rearrange_select_subtitle">REORDER PAGES RELIABLY</string>
+    <string name="tool_rearrange_pages_hint">%1$d PAGES • TAP TO SELECT</string>
+    <string name="tool_rearrange_clear">Clear</string>
+    <string name="tool_rearrange_move_back">Move Back</string>
+    <string name="tool_rearrange_move_forward">Move Forward</string>
+    <string name="tool_rearrange_move_to">MOVE TO...</string>
+    <string name="tool_rearrange_save_order">SAVE NEW ORDER</string>
+    <string name="tool_rearrange_processing">Applying new order...</string>
+    <string name="tool_rearrange_success_title">Rearrange Complete</string>
+    <string name="tool_rearrange_success_sub">Page order updated successfully</string>
+    <string name="tool_rearrange_dialog_title">Move Page to Position</string>
+    <string name="tool_rearrange_dialog_current">Current position: %1$d</string>
+    <string name="tool_rearrange_dialog_target">Target Page (1-%1$d)</string>
+    <string name="tool_rearrange_dialog_move">MOVE</string>
+    <string name="tool_rearrange_dialog_cancel">CANCEL</string>
+    <string name="tool_rearrange_invalid_page">Invalid Page Number</string>
+    <string name="tool_rearrange_invalid_password">Invalid Password</string>
+    <string name="tool_rearrange_error">Error: %1$s</string>
+    <string name="tool_rearrange_history_size">Reordered pages</string>
+
+    <!-- Tool screen: Sign -->
+    <string name="tool_sign_change">CHANGE</string>
+    <string name="tool_sign_loading">Preparing document...</string>
+    <string name="tool_sign_select_title">Tap to enter file</string>
+    <string name="tool_sign_select_subtitle">SIGN ANY PDF DOCUMENT</string>
+    <string name="tool_sign_save">SAVE SIGNED PDF</string>
+    <string name="tool_sign_select_page">SELECT A PAGE TO SIGN</string>
+    <string name="tool_sign_processing">Synthesizing PDF...</string>
+    <string name="tool_sign_success_title">Sign Complete</string>
+    <string name="tool_sign_success_sub">Signature placed successfully</string>
+    <string name="tool_sign_history_size">Document signed locally</string>
+    <string name="tool_sign_invalid_password">Invalid Password</string>
+    <string name="tool_sign_error">Error: %1$s</string>
+    <string name="tool_sign_exported">Signature exported</string>
+    <string name="tool_sign_export_failed">Export failed: %1$s</string>
+    <string name="tool_sign_cancel">CANCEL</string>
+    <string name="tool_sign_apply">APPLY</string>
+    <string name="tool_sign_add_sign">ADD SIGN</string>
+    <string name="tool_sign_more">SIGN MORE</string>
+    <string name="tool_sign_save_short">SAVE</string>
+    <string name="tool_sign_dialog_title">Add Signature</string>
+    <string name="tool_sign_option_draw">Draw</string>
+    <string name="tool_sign_option_upload">Upload</string>
+    <string name="tool_sign_saved_signatures">SAVED SIGNATURES</string>
+    <string name="tool_sign_export_desc">Export signature</string>
+    <string name="tool_sign_pad_title">Draw Signature</string>
+    <string name="tool_sign_save_signature">Save signature</string>
+    <string name="tool_sign_clear">CLEAR</string>
+    <string name="tool_sign_adopt">ADOPT</string>
+
+    <!-- Tool screen: Watermark -->
+    <string name="tool_watermark_change">CHANGE</string>
+    <string name="tool_watermark_loading">Reading document...</string>
+    <string name="tool_watermark_select_title">Tap to enter file</string>
+    <string name="tool_watermark_select_subtitle">WATERMARK PAGES</string>
+    <string name="tool_watermark_save">SAVE WATERMARKED PDF</string>
+    <string name="tool_watermark_select_page">SELECT A PAGE TO WATERMARK</string>
+    <string name="tool_watermark_processing">Applying watermarks...</string>
+    <string name="tool_watermark_success_title">Watermark Complete</string>
+    <string name="tool_watermark_success_sub">Watermarks applied successfully</string>
+    <string name="tool_watermark_history_size">Branding applied locally</string>
+    <string name="tool_watermark_invalid_password">Invalid Password</string>
+    <string name="tool_watermark_error">Error: %1$s</string>
+    <string name="tool_watermark_opacity">Opacity</string>
+    <string name="tool_watermark_cancel">CANCEL</string>
+    <string name="tool_watermark_all_pages">ALL PAGES</string>
+    <string name="tool_watermark_apply">APPLY</string>
+    <string name="tool_watermark_add">ADD WATERMARK</string>
+    <string name="tool_watermark_add_more">ADD MORE</string>
+    <string name="tool_watermark_save_short">SAVE</string>
+    <string name="tool_watermark_dialog_title">Select Watermark</string>
+    <string name="tool_watermark_color">COLOR</string>
+    <string name="tool_watermark_templates">TEMPLATES</string>
+    <string name="tool_watermark_template_draft">DRAFT</string>
+    <string name="tool_watermark_template_confidential">CONFIDENTIAL</string>
+    <string name="tool_watermark_template_approved">APPROVED</string>
+    <string name="tool_watermark_text">Text Watermark</string>
+    <string name="tool_watermark_upload_image">Upload Image</string>
+    <string name="tool_watermark_text_title">Text Watermark</string>
+    <string name="tool_watermark_text_field">Enter watermark text</string>
+    <string name="tool_watermark_continue">CONTINUE</string>
+
+    <!-- Tool screen: Page Numbers -->
+    <string name="tool_page_numbers_change">CHANGE</string>
+    <string name="tool_page_numbers_loading">Preparing document...</string>
+    <string name="tool_page_numbers_select_title">Tap to enter file</string>
+    <string name="tool_page_numbers_select_subtitle">ADD PAGE NUMBERS</string>
+    <string name="tool_page_numbers_save">SAVE DOCUMENT</string>
+    <string name="tool_page_numbers_processing">Applying numbering...</string>
+    <string name="tool_page_numbers_success_title">Numbering Complete</string>
+    <string name="tool_page_numbers_success_sub">Page numbers added successfully</string>
+    <string name="tool_page_numbers_invalid_password">Invalid Password</string>
+    <string name="tool_page_numbers_error">Error: %1$s</string>
+    <string name="tool_page_numbers_settings_title">PAGE NUMBER SETTINGS</string>
+    <string name="tool_page_numbers_live_preview">LIVE PREVIEW</string>
+    <string name="tool_page_numbers_format_label">Format ({n})</string>
+    <string name="tool_page_numbers_color">COLOR</string>
+    <string name="tool_page_numbers_font_size">FONT SIZE: %1$d PT</string>
+    <string name="tool_page_numbers_position">POSITION</string>
+    <string name="tool_page_numbers_select_position">SELECT POSITION</string>
+    <string name="tool_page_numbers_select_color">SELECT COLOR</string>
+    <string name="tool_page_numbers_default_format">Page {n}</string>
+    <string name="tool_page_numbers_position_top_left">Top Left</string>
+    <string name="tool_page_numbers_position_top_center">Top Center</string>
+    <string name="tool_page_numbers_position_top_right">Top Right</string>
+    <string name="tool_page_numbers_position_bottom_left">Bottom Left</string>
+    <string name="tool_page_numbers_position_bottom_center">Bottom Center</string>
+    <string name="tool_page_numbers_position_bottom_right">Bottom Right</string>
+    <string name="tool_page_numbers_color_black">Black</string>
+    <string name="tool_page_numbers_color_white">White</string>
+    <string name="tool_page_numbers_color_red">Red</string>
+    <string name="tool_page_numbers_color_blue">Blue</string>
+    <string name="tool_page_numbers_color_indigo">Indigo</string>
+    <string name="tool_page_numbers_color_emerald">Emerald</string>
+
+    <!-- Tool screen: Bookmarks -->
+    <string name="tool_bookmarks_change">CHANGE</string>
+    <string name="tool_bookmarks_loading">Reading outlines...</string>
+    <string name="tool_bookmarks_select_title">Tap to enter file</string>
+    <string name="tool_bookmarks_select_subtitle">MANAGE PDF BOOKMARKS</string>
+    <string name="tool_bookmarks_count">%1$d BOOKMARKS</string>
+    <string name="tool_bookmarks_add">ADD</string>
+    <string name="tool_bookmarks_empty">No bookmarks found</string>
+    <string name="tool_bookmarks_page">Page %1$d</string>
+    <string name="tool_bookmarks_save_pdf">SAVE PDF</string>
+    <string name="tool_bookmarks_extract_pages">EXTRACT PAGES</string>
+    <string name="tool_bookmarks_processing">Updating document...</string>
+    <string name="tool_bookmarks_success_sub">Document updated successfully</string>
+    <string name="tool_bookmarks_dialog_title">Add Bookmark</string>
+    <string name="tool_bookmarks_title_label">Title</string>
+    <string name="tool_bookmarks_page_label">Page (1-%1$d)</string>
+    <string name="tool_bookmarks_invalid_password">Invalid Password</string>
+    <string name="tool_bookmarks_error">Error: %1$s</string>
+    <string name="tool_bookmarks_extraction_failed">Extraction failed: %1$s</string>
+
+    <!-- Tool screen: Grayscale -->
+    <string name="tool_grayscale_change">CHANGE</string>
+    <string name="tool_grayscale_loading">Reading document layers...</string>
+    <string name="tool_grayscale_select_title">Tap to enter file</string>
+    <string name="tool_grayscale_select_subtitle">GRAYSCALE ANY PDF DOCUMENT</string>
+    <string name="tool_grayscale_preview">PREVIEW</string>
+    <string name="tool_grayscale_preview_sub">Instant black and white preview</string>
+    <string name="tool_grayscale_action">CONVERT &amp; SAVE PDF</string>
+    <string name="tool_grayscale_processing">Applying grayscale filter...</string>
+    <string name="tool_grayscale_success_title">Grayscale Complete</string>
+    <string name="tool_grayscale_success_sub">Colors removed from all elements</string>
+    <string name="tool_grayscale_history_size">Converted to B&amp;W</string>
+    <string name="tool_grayscale_invalid_password">Invalid Password</string>
+    <string name="tool_grayscale_error">Error: %1$s</string>
+
+    <!-- Tool screen: Repair -->
+    <string name="tool_repair_change">CHANGE</string>
+    <string name="tool_repair_loading">Analyzing structure...</string>
+    <string name="tool_repair_select_title">Tap to enter file</string>
+    <string name="tool_repair_select_subtitle">REPAIR BROKEN PDF STRUCTURE</string>
+    <string name="tool_repair_ready">READY TO REPAIR</string>
+    <string name="tool_repair_description">PaperKnife+ will rebuild the PDF index and cross-reference table to restore accessibility.</string>
+    <string name="tool_repair_action">REPAIR &amp; SAVE PDF</string>
+    <string name="tool_repair_processing">Rebuilding XRef tables...</string>
+    <string name="tool_repair_success_title">Repair Complete</string>
+    <string name="tool_repair_success_sub">Structure rebuilt successfully</string>
+    <string name="tool_repair_history_size">Restored</string>
+    <string name="tool_repair_invalid_password">Invalid Password</string>
+    <string name="tool_repair_error">Error: %1$s</string>
+
+    <!-- Tool screen: Compare -->
+    <string name="tool_compare_change">CHANGE</string>
+    <string name="tool_compare_reset">RESET</string>
+    <string name="tool_compare_view_sync">SYNCHRONIZED VIEW</string>
+    <string name="tool_compare_loading">Analyzing document...</string>
+    <string name="tool_compare_select_documents">SELECT DOCUMENTS</string>
+    <string name="tool_compare_original">ORIGINAL (A)</string>
+    <string name="tool_compare_revised">REVISED (B)</string>
+    <string name="tool_compare_pick_two">Pick two files to begin comparison.</string>
+    <string name="tool_compare_start">START COMPARISON</string>
+    <string name="tool_compare_end_of_file_a">END OF FILE A</string>
+    <string name="tool_compare_end_of_file_b">END OF FILE B</string>
+    <string name="tool_compare_select_file">Select File</string>
+    <string name="tool_compare_invalid_password">Invalid Password</string>
+
+    <!-- Tool screen: PDF to Image -->
+    <string name="tool_pdf2img_change">CHANGE</string>
+    <string name="tool_pdf2img_select_title">Tap to select PDF</string>
+    <string name="tool_pdf2img_select_subtitle">CONVERT DOCUMENT TO IMAGES</string>
+    <string name="tool_pdf2img_export_config">EXPORT CONFIGURATION</string>
+    <string name="tool_pdf2img_format">FORMAT</string>
+    <string name="tool_pdf2img_format_jpg">JPG</string>
+    <string name="tool_pdf2img_format_png">PNG</string>
+    <string name="tool_pdf2img_format_webp">WebP</string>
+    <string name="tool_pdf2img_quality">QUALITY</string>
+    <string name="tool_pdf2img_quality_standard">Standard</string>
+    <string name="tool_pdf2img_quality_hd">HD</string>
+    <string name="tool_pdf2img_quality_ultra">Ultra+</string>
+    <string name="tool_pdf2img_select_pages">SELECT PAGES TO EXPORT</string>
+    <string name="tool_pdf2img_action">Convert %1$d Pages to %2$s</string>
+    <string name="tool_pdf2img_processing">Rendering page %1$d of %2$d...</string>
+    <string name="tool_pdf2img_success_title">Images Exported</string>
+    <string name="tool_pdf2img_invalid_password">Invalid Password</string>
+    <string name="tool_pdf2img_error">Error: %1$s</string>
+
+    <!-- Tool screen: Image to PDF -->
+    <string name="tool_img2pdf_select_title">Tap to select images</string>
+    <string name="tool_img2pdf_select_subtitle">JPG, PNG, OR WEBP</string>
+    <string name="tool_img2pdf_reorder_assets">REORDER ASSETS</string>
+    <string name="tool_img2pdf_images_selected">%1$d IMAGES SELECTED</string>
+    <string name="tool_img2pdf_original">ORIGINAL</string>
+    <string name="tool_img2pdf_a4">A4 PAPER</string>
+    <string name="tool_img2pdf_position">POSITION: %1$d</string>
+    <string name="tool_img2pdf_action">Create PDF from %1$d Images</string>
+    <string name="tool_img2pdf_processing">Packaging high-res document...</string>
+    <string name="tool_img2pdf_success_title">PDF Created</string>
+    <string name="tool_img2pdf_success_sub">Images merged into document</string>
+    <string name="tool_img2pdf_created_name">Created PDF</string>
+    <string name="tool_img2pdf_error">Error: %1$s</string>
+
+    <!-- Tool screen: PDF to ZIP -->
+    <string name="tool_pdf2zip_change">CHANGE</string>
+    <string name="tool_pdf2zip_loading">Preparing document...</string>
+    <string name="tool_pdf2zip_select_title">Tap to enter file</string>
+    <string name="tool_pdf2zip_select_subtitle">CREATE PAGES ARCHIVE</string>
+    <string name="tool_pdf2zip_archive_info">ARCHIVE INFO</string>
+    <string name="tool_pdf2zip_archive_desc">Bundle all document pages as individual PDFs into a single ZIP archive.</string>
+    <string name="tool_pdf2zip_action">CONVERT &amp; SAVE ZIP</string>
+    <string name="tool_pdf2zip_processing">Archiving page %1$d of %2$d...</string>
+    <string name="tool_pdf2zip_success_title">Archive Created</string>
+    <string name="tool_pdf2zip_read_failed">Failed to read source file</string>
+    <string name="tool_pdf2zip_invalid_password">Invalid Password</string>
+    <string name="tool_pdf2zip_error">Error: %1$s</string>
+
+    <!-- Tool screen: Extract Images -->
+    <string name="tool_extract_images_change">CHANGE</string>
+    <string name="tool_extract_images_loading">Preparing document...</string>
+    <string name="tool_extract_images_select_title">Tap to enter file</string>
+    <string name="tool_extract_images_select_subtitle">EXTRACT ASSETS FROM PDF</string>
+    <string name="tool_extract_images_ready">READY TO STRIP ASSETS</string>
+    <string name="tool_extract_images_description">Strip and save all raw image files from the document.</string>
+    <string name="tool_extract_images_action">EXTRACT IMAGES (ZIP)</string>
+    <string name="tool_extract_images_processing">Stripping image assets...</string>
+    <string name="tool_extract_images_success_title">Extraction Complete</string>
+    <string name="tool_extract_images_no_images">No images found in PDF</string>
+    <string name="tool_extract_images_bitmap_null">Bitmap null</string>
+    <string name="tool_extract_images_invalid_password">Invalid Password</string>
+    <string name="tool_extract_images_error">Error: %1$s</string>
+
+    <!-- Tool screen: PDF to Text -->
+    <string name="tool_pdf2text_change">CHANGE</string>
+    <string name="tool_pdf2text_loading">Preparing document...</string>
+    <string name="tool_pdf2text_select_title">Tap to select PDF</string>
+    <string name="tool_pdf2text_select_subtitle">EXTRACT TEXT DATA</string>
+    <string name="tool_pdf2text_ready">READY TO EXTRACT</string>
+    <string name="tool_pdf2text_description">Scan PDF text layers and output a plain .txt file.</string>
+    <string name="tool_pdf2text_action">EXTRACT TEXT</string>
+    <string name="tool_pdf2text_processing">Reading text layers...</string>
+    <string name="tool_pdf2text_extracted">EXTRACTED CONTENT</string>
+    <string name="tool_pdf2text_chars">%1$d CHARACTERS FOUND</string>
+    <string name="tool_pdf2text_copied">Copied to clipboard</string>
+    <string name="tool_pdf2text_saved">Saved as TXT</string>
+    <string name="tool_pdf2text_no_text">No text detected. The document might be a high-res scan.</string>
+    <string name="tool_pdf2text_done">DONE</string>
+    <string name="tool_pdf2text_clipboard_label">PDF Text</string>
+    <string name="tool_pdf2text_page_marker">--- PAGE %1$d ---</string>
+    <string name="tool_pdf2text_history_size">%1$d chars</string>
+    <string name="tool_pdf2text_error">Error: %1$s</string>
+    <string name="tool_pdf2text_invalid_password">Invalid Password</string>
+
+    <!-- Tool screen: Metadata -->
+    <string name="tool_metadata_change">CHANGE</string>
+    <string name="tool_metadata_loading">Reading file properties...</string>
+    <string name="tool_metadata_select_title">Tap to enter file</string>
+    <string name="tool_metadata_select_subtitle">EDIT PDF PROPERTIES</string>
+    <string name="tool_metadata_group_core">CORE METADATA</string>
+    <string name="tool_metadata_group_additional">ADDITIONAL TAGS</string>
+    <string name="tool_metadata_group_source">SOURCE ENGINE</string>
+    <string name="tool_metadata_label_title">Title</string>
+    <string name="tool_metadata_label_author">Author</string>
+    <string name="tool_metadata_label_subject">Subject</string>
+    <string name="tool_metadata_label_keywords">Keywords</string>
+    <string name="tool_metadata_label_creator">Creator</string>
+    <string name="tool_metadata_label_producer">Producer</string>
+    <string name="tool_metadata_save">SAVE PROPERTIES</string>
+    <string name="tool_metadata_processing">Updating document metadata...</string>
+    <string name="tool_metadata_success_title">Properties Updated</string>
+    <string name="tool_metadata_success_sub">Document metadata saved</string>
+    <string name="tool_metadata_history_size">Edited properties</string>
+    <string name="tool_metadata_invalid_password">Invalid Password</string>
+    <string name="tool_metadata_error">Error: %1$s</string>
+
 </resources>

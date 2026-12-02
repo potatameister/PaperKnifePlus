@@ -37,12 +37,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.data.image.PdfPageRequest
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -249,12 +251,12 @@ fun WatermarkView(
                     withContext(Dispatchers.Main) {
                         processingTime = String.format("%.1fs", (endTime - startTime) / 1000.0)
                         outputUri = saveUri
-                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Watermark", "watermark", "Branding applied locally", ToolCatalog.icon("watermark"), saveUri, pageCount)
+                        SessionManager.addEntry(getUriDetails(context, saveUri).name, context.getString(R.string.tool_watermark_name), "watermark", context.getString(R.string.tool_watermark_history_size), ToolCatalog.icon("watermark"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_watermark_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -334,7 +336,7 @@ fun WatermarkView(
                 ToolTopBar(
                     toolId = "watermark",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_watermark_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING; placedWatermarks = emptyList() },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -343,7 +345,7 @@ fun WatermarkView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Reading document...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_watermark_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -351,8 +353,8 @@ fun WatermarkView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("watermark"),
-                            title = "Tap to enter file",
-                            subtitle = "WATERMARK PAGES",
+                            title = stringResource(R.string.tool_watermark_select_title),
+                            subtitle = stringResource(R.string.tool_watermark_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)
                         )
@@ -393,7 +395,7 @@ fun WatermarkView(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor)
                             ) {
-                                Text(if (hasWatermark) "SAVE WATERMARKED PDF" else "SELECT A PAGE TO WATERMARK", fontWeight = FontWeight.Black)
+                                Text(stringResource(if (hasWatermark) R.string.tool_watermark_save else R.string.tool_watermark_select_page), fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -402,7 +404,7 @@ fun WatermarkView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Applying watermarks...",
+                            text = stringResource(R.string.tool_watermark_processing),
                             current = 0,
                             total = 0,
                             showWarning = false
@@ -410,8 +412,8 @@ fun WatermarkView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Watermark Complete",
-                            subMessage = "Watermarks applied successfully",
+                            message = stringResource(R.string.tool_watermark_success_title),
+                            subMessage = stringResource(R.string.tool_watermark_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -442,7 +444,7 @@ fun WatermarkView(
                                     currentState = ToolState.CONFIGURING
                                     fileToUnlock = null
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_watermark_invalid_password), Toast.LENGTH_SHORT).show()
                                 }
                                 isFileLoading = false
                             }
@@ -476,7 +478,7 @@ fun WatermarkView(
                         Column(Modifier.padding(12.dp)) {
                             if (isFocusMode) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Opacity", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(50.dp))
+                                    Text(stringResource(R.string.tool_watermark_opacity), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(50.dp))
                                     Slider(value = activeOpacity, onValueChange = { activeOpacity = it }, modifier = Modifier.weight(1f), colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor))
                                 }
                                 Row(
@@ -490,7 +492,7 @@ fun WatermarkView(
                                         contentPadding = PaddingValues(horizontal = 6.dp)
                                     ) {
                                         Text(
-                                            "CANCEL",
+                                            stringResource(R.string.tool_watermark_cancel),
                                             color = Color.LightGray,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 9.5.sp,
@@ -525,7 +527,7 @@ fun WatermarkView(
                                         contentPadding = PaddingValues(horizontal = 6.dp)
                                     ) {
                                         Text(
-                                            "ALL PAGES",
+                                            stringResource(R.string.tool_watermark_all_pages),
                                             color = Color.White,
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Black,
@@ -560,7 +562,7 @@ fun WatermarkView(
                                         colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                                     ) {
                                         Text(
-                                            "APPLY",
+                                            stringResource(R.string.tool_watermark_apply),
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Black,
                                             maxLines = 1,
@@ -580,7 +582,7 @@ fun WatermarkView(
                                     ) {
                                         Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("ADD WATERMARK", fontWeight = FontWeight.Black)
+                                        Text(stringResource(R.string.tool_watermark_add), fontWeight = FontWeight.Black)
                                     }
                                 } else {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -589,7 +591,7 @@ fun WatermarkView(
                                             modifier = Modifier.weight(1f).height(50.dp),
                                             shape = RoundedCornerShape(16.dp),
                                             border = BorderStroke(1.dp, Color.White.copy(0.3f))
-                                        ) { Text("ADD MORE", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Black) }
+                                        ) { Text(stringResource(R.string.tool_watermark_add_more), fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Black) }
                                         Button(
                                             onClick = { 
                                                 lightboxPage = null
@@ -598,7 +600,7 @@ fun WatermarkView(
                                             modifier = Modifier.weight(1f).height(50.dp),
                                             shape = RoundedCornerShape(16.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
-                                        ) { Text("SAVE", fontSize = 10.sp, fontWeight = FontWeight.Black) }
+                                        ) { Text(stringResource(R.string.tool_watermark_save_short), fontSize = 10.sp, fontWeight = FontWeight.Black) }
                                     }
                                 }
                             }
@@ -612,13 +614,13 @@ fun WatermarkView(
     if (showWatermarkOptions) {
         AlertDialog(
             onDismissRequest = { showWatermarkOptions = false },
-            title = { Text("Select Watermark", fontWeight = FontWeight.Black) },
+            title = { Text(stringResource(R.string.tool_watermark_dialog_title), fontWeight = FontWeight.Black) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("COLOR", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
+                    Text(stringResource(R.string.tool_watermark_color), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(WATERMARK_COLORS) { color ->
                             Surface(
@@ -640,9 +642,13 @@ fun WatermarkView(
                         }
                     }
 
-                    Text("TEMPLATES", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
+                    Text(stringResource(R.string.tool_watermark_templates), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("DRAFT", "CONFIDENTIAL", "APPROVED").forEach { template ->
+                        listOf(
+                            stringResource(R.string.tool_watermark_template_draft),
+                            stringResource(R.string.tool_watermark_template_confidential),
+                            stringResource(R.string.tool_watermark_template_approved)
+                        ).forEach { template ->
                             Surface(
                                 onClick = {
                                     activeWatermarkBitmap = createTextBitmap(template, templateColor)
@@ -663,10 +669,10 @@ fun WatermarkView(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    SignOptionCard("Text Watermark", Icons.Filled.Title, accentColor, Modifier.fillMaxWidth()) { 
+                    SignOptionCard(stringResource(R.string.tool_watermark_text), Icons.Filled.Title, accentColor, Modifier.fillMaxWidth()) { 
                         showTextInput = true; showWatermarkOptions = false 
                     }
-                    SignOptionCard("Upload Image", Icons.Filled.CloudUpload, Color.Gray, Modifier.fillMaxWidth()) { 
+                    SignOptionCard(stringResource(R.string.tool_watermark_upload_image), Icons.Filled.CloudUpload, Color.Gray, Modifier.fillMaxWidth()) { 
                         imgLauncher.launch("image/*"); showWatermarkOptions = false 
                     }
                 }
@@ -680,7 +686,7 @@ fun WatermarkView(
         var selectedColor by remember { mutableStateOf(Color.Black) }
         AlertDialog(
             onDismissRequest = { showTextInput = false },
-            title = { Text("Text Watermark", fontWeight = FontWeight.Black) },
+            title = { Text(stringResource(R.string.tool_watermark_text_title), fontWeight = FontWeight.Black) },
             text = {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -702,7 +708,7 @@ fun WatermarkView(
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
-                        label = { Text("Enter watermark text") },
+                        label = { Text(stringResource(R.string.tool_watermark_text_field)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -720,7 +726,7 @@ fun WatermarkView(
                         isFocusMode = true
                         showTextInput = false
                     }
-                }, colors = ButtonDefaults.buttonColors(containerColor = accentColor)) { Text("CONTINUE") }
+                }, colors = ButtonDefaults.buttonColors(containerColor = accentColor)) { Text(stringResource(R.string.tool_watermark_continue)) }
             }
         )
     }

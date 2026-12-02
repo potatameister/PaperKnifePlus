@@ -18,10 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -105,12 +107,12 @@ fun RearrangeView(
                         processingTime = String.format("%.1fs", (endTime - startTime) / 1000.0)
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Rearrange", "rearrange", "Reordered pages", ToolCatalog.icon("rearrange"), saveUri, pageOrder.size)
+                        SessionManager.addEntry(fileName, context.getString(R.string.tool_rearrange_name), "rearrange", context.getString(R.string.tool_rearrange_history_size), ToolCatalog.icon("rearrange"), saveUri, pageOrder.size)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_rearrange_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -126,7 +128,7 @@ fun RearrangeView(
                 ToolTopBar(
                     toolId = "rearrange",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_rearrange_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -135,7 +137,7 @@ fun RearrangeView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Preparing Rearrange Grid...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_rearrange_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -143,8 +145,8 @@ fun RearrangeView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("rearrange"),
-                            title = "Tap to enter file",
-                            subtitle = "REORDER PAGES RELIABLY",
+                            title = stringResource(R.string.tool_rearrange_select_title),
+                            subtitle = stringResource(R.string.tool_rearrange_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -158,10 +160,10 @@ fun RearrangeView(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(fileName, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${pageOrder.size} PAGES • TAP TO SELECT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                                    Text(stringResource(R.string.tool_rearrange_pages_hint, pageOrder.size), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
                                 }
                                 IconButton(onClick = { selectedUri = null; currentState = ToolState.SELECTING; selectedPageIndex = null }) { 
-                                    Icon(Icons.Filled.Close, "Clear", tint = Color.Gray, modifier = Modifier.size(20.dp)) 
+                                    Icon(Icons.Filled.Close, stringResource(R.string.tool_rearrange_clear), tint = Color.Gray, modifier = Modifier.size(20.dp)) 
                                 }
                             }
 
@@ -205,7 +207,7 @@ fun RearrangeView(
                                         },
                                         enabled = selectedPageIndex != null && selectedPageIndex!! > 0
                                     ) {
-                                        Icon(Icons.Filled.ArrowBackIos, "Move Back", tint = if (selectedPageIndex != null && selectedPageIndex!! > 0) accentColor else Color.Gray)
+                                        Icon(Icons.Filled.ArrowBackIos, stringResource(R.string.tool_rearrange_move_back), tint = if (selectedPageIndex != null && selectedPageIndex!! > 0) accentColor else Color.Gray)
                                     }
 
                                     Button(
@@ -214,7 +216,7 @@ fun RearrangeView(
                                         colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("MOVE TO...", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                        Text(stringResource(R.string.tool_rearrange_move_to), fontSize = 11.sp, fontWeight = FontWeight.Black)
                                     }
 
                                     IconButton(
@@ -231,7 +233,7 @@ fun RearrangeView(
                                         },
                                         enabled = selectedPageIndex != null && selectedPageIndex!! < pageOrder.size - 1
                                     ) {
-                                        Icon(Icons.Filled.ArrowForwardIos, "Move Forward", tint = if (selectedPageIndex != null && selectedPageIndex!! < pageOrder.size - 1) accentColor else Color.Gray)
+                                        Icon(Icons.Filled.ArrowForwardIos, stringResource(R.string.tool_rearrange_move_forward), tint = if (selectedPageIndex != null && selectedPageIndex!! < pageOrder.size - 1) accentColor else Color.Gray)
                                     }
                                 }
                             }
@@ -242,7 +244,7 @@ fun RearrangeView(
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White),
                                 shape = RoundedCornerShape(24.dp)
                             ) {
-                                Text(text = "SAVE NEW ORDER", fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                                Text(text = stringResource(R.string.tool_rearrange_save_order), fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
                             }
                         }
                     }
@@ -250,7 +252,7 @@ fun RearrangeView(
                         ProcessingStateView(
                             accentColor = accentColor,
                             uri = selectedUri,
-                            text = "Applying new order...",
+                            text = stringResource(R.string.tool_rearrange_processing),
                             current = 0,
                             total = 0,
                             showWarning = false
@@ -258,8 +260,8 @@ fun RearrangeView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Rearrange Complete",
-                            subMessage = "Page order updated successfully",
+                            message = stringResource(R.string.tool_rearrange_success_title),
+                            subMessage = stringResource(R.string.tool_rearrange_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -280,15 +282,15 @@ fun RearrangeView(
             if (showMoveToDialog) {
                 AlertDialog(
                     onDismissRequest = { showMoveToDialog = false },
-                    title = { Text("Move Page to Position", fontWeight = FontWeight.Black) },
+                    title = { Text(stringResource(R.string.tool_rearrange_dialog_title), fontWeight = FontWeight.Black) },
                     text = {
                         Column {
-                            Text("Current position: ${selectedPageIndex!! + 1}", fontSize = 12.sp, color = Color.Gray)
+                            Text(stringResource(R.string.tool_rearrange_dialog_current, selectedPageIndex!! + 1), fontSize = 12.sp, color = Color.Gray)
                             Spacer(Modifier.height(12.dp))
                             OutlinedTextField(
                                 value = moveToInput,
                                 onValueChange = { if (it.all { c -> c.isDigit() }) moveToInput = it },
-                                label = { Text("Target Page (1-${pageOrder.size})") },
+                                label = { Text(stringResource(R.string.tool_rearrange_dialog_target, pageOrder.size)) },
                                 singleLine = true,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
                             )
@@ -306,12 +308,12 @@ fun RearrangeView(
                                 showMoveToDialog = false
                                 moveToInput = ""
                             } else {
-                                Toast.makeText(context, "Invalid Page Number", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.tool_rearrange_invalid_page), Toast.LENGTH_SHORT).show()
                             }
-                        }) { Text("MOVE", color = accentColor, fontWeight = FontWeight.Black) }
+                        }) { Text(stringResource(R.string.tool_rearrange_dialog_move), color = accentColor, fontWeight = FontWeight.Black) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showMoveToDialog = false; moveToInput = "" }) { Text("CANCEL", color = Color.Gray) }
+                        TextButton(onClick = { showMoveToDialog = false; moveToInput = "" }) { Text(stringResource(R.string.tool_rearrange_dialog_cancel), color = Color.Gray) }
                     }
                 )
             }
@@ -336,7 +338,7 @@ fun RearrangeView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_rearrange_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false
                                 }
                             }

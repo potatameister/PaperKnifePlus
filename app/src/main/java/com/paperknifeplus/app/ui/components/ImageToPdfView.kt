@@ -28,10 +28,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,7 @@ fun ImageToPdfView(
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == Color.Black
     val accentColor = Color(0xFF14B8A6)
+    val createdPdfName = stringResource(R.string.tool_img2pdf_created_name)
 
     var currentState by remember { mutableStateOf<ToolState>(ToolState.CONFIGURING) }
     var selectedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -86,12 +89,12 @@ fun ImageToPdfView(
                     withContext(Dispatchers.Main) {
                         processingTime = timeStr
                         outputUri = saveUri
-                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Image to PDF", "img2pdf", "${selectedUris.size} images", ToolCatalog.icon("img2pdf"), saveUri, selectedUris.size)
+                        SessionManager.addEntry(getUriDetails(context, saveUri).name, context.getString(R.string.tool_img2pdf_name), "img2pdf", context.resources.getQuantityString(R.plurals.tool_img2pdf_history_size, selectedUris.size, selectedUris.size), ToolCatalog.icon("img2pdf"), saveUri, selectedUris.size)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_img2pdf_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -119,8 +122,8 @@ fun ImageToPdfView(
                             onSelect = { pickLauncher.launch("image/*") },
                             isDark = isDark,
                             icon = ToolCatalog.icon("img2pdf"),
-                            title = "Tap to select images",
-                            subtitle = "JPG, PNG, OR WEBP",
+                            title = stringResource(R.string.tool_img2pdf_select_title),
+                            subtitle = stringResource(R.string.tool_img2pdf_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.weight(1f)
                         )
@@ -129,21 +132,21 @@ fun ImageToPdfView(
                         
                         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text("REORDER ASSETS", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
-                                Text("${selectedUris.size} IMAGES SELECTED", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                                Text(stringResource(R.string.tool_img2pdf_reorder_assets), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
+                                Text(stringResource(R.string.tool_img2pdf_images_selected, selectedUris.size), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 FilterChip(
                                     selected = pageSize == "Fit",
                                     onClick = { pageSize = "Fit" },
-                                    label = { Text("ORIGINAL", fontSize = 10.sp) },
+                                    label = { Text(stringResource(R.string.tool_img2pdf_original), fontSize = 10.sp) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentColor, selectedLabelColor = Color.White)
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 FilterChip(
                                     selected = pageSize == "A4",
                                     onClick = { pageSize = "A4" },
-                                    label = { Text("A4 PAPER", fontSize = 10.sp) },
+                                    label = { Text(stringResource(R.string.tool_img2pdf_a4), fontSize = 10.sp) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentColor, selectedLabelColor = Color.White)
                                 )
                             }
@@ -184,7 +187,7 @@ fun ImageToPdfView(
                                         color = Color.Black.copy(0.6f),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
-                                        Text("${index + 1}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                        Text((index + 1).toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                                     }
                                     
                                     IconButton(
@@ -225,7 +228,7 @@ fun ImageToPdfView(
                                         Icon(Icons.Filled.ArrowBackIos, null, tint = if (selectedIndex!! > 0) accentColor else Color.Gray)
                                     }
 
-                                    Text("POSITION: ${selectedIndex!! + 1}", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                    Text(stringResource(R.string.tool_img2pdf_position, selectedIndex!! + 1), fontSize = 10.sp, fontWeight = FontWeight.Black)
 
                                     IconButton(
                                         onClick = {
@@ -252,7 +255,7 @@ fun ImageToPdfView(
                             colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White),
                             shape = RoundedCornerShape(20.dp)
                         ) {
-                            Text("Create PDF from ${selectedUris.size} Images", fontWeight = FontWeight.Black)
+                            Text(stringResource(R.string.tool_img2pdf_action, selectedUris.size), fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -260,7 +263,7 @@ fun ImageToPdfView(
                     ProcessingStateView(
                         accentColor = accentColor,
                         preview = null,
-                        text = "Packaging high-res document...",
+                        text = stringResource(R.string.tool_img2pdf_processing),
                         current = progressCount,
                         total = selectedUris.size,
                         showWarning = showLoadingWarning
@@ -268,12 +271,12 @@ fun ImageToPdfView(
                 }
                 ToolState.SUCCESS -> {
                     SuccessView(
-                        message = "PDF Created",
-                        subMessage = "Images merged into document",
+                        message = stringResource(R.string.tool_img2pdf_success_title),
+                        subMessage = stringResource(R.string.tool_img2pdf_success_sub),
                         processingTime = processingTime,
                         onDone = onBack,
                         onProcessMore = { selectedUris = emptyList(); currentState = ToolState.CONFIGURING },
-                        onPreview = { outputUri?.let { uri -> onOpenPreview(uri, "Created PDF", selectedUris.size) } },
+                        onPreview = { outputUri?.let { uri -> onOpenPreview(uri, createdPdfName, selectedUris.size) } },
                         accentColor = accentColor
                     )
                 }

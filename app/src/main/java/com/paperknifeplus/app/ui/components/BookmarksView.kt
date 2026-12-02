@@ -20,9 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.paperknifeplus.app.data.image.PdDocumentPool
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -154,7 +156,7 @@ fun BookmarksView(
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Extraction failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_bookmarks_extraction_failed, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -194,7 +196,7 @@ fun BookmarksView(
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_bookmarks_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -221,7 +223,7 @@ fun BookmarksView(
                 ToolTopBar(
                     toolId = "bookmarks",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_bookmarks_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -230,7 +232,7 @@ fun BookmarksView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Reading outlines...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_bookmarks_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -238,8 +240,8 @@ fun BookmarksView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("bookmarks"),
-                            title = "Tap to enter file",
-                            subtitle = "MANAGE PDF BOOKMARKS",
+                            title = stringResource(R.string.tool_bookmarks_select_title),
+                            subtitle = stringResource(R.string.tool_bookmarks_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -255,17 +257,17 @@ fun BookmarksView(
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
                             )
                             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("${bookmarks.size} BOOKMARKS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                                Text(stringResource(R.string.tool_bookmarks_count, bookmarks.size), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
                                 Button(onClick = { showAddDialog = true }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)) {
                                     Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("ADD", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                    Text(stringResource(R.string.tool_bookmarks_add), fontSize = 11.sp, fontWeight = FontWeight.Black)
                                 }
                             }
 
                             if (bookmarks.isEmpty()) {
                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text("No bookmarks found", color = Color.Gray, fontSize = 14.sp)
+                                    Text(stringResource(R.string.tool_bookmarks_empty), color = Color.Gray, fontSize = 14.sp)
                                 }
                             } else {
                                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -280,7 +282,7 @@ fun BookmarksView(
                                                 Spacer(Modifier.width(16.dp))
                                                 Column(Modifier.weight(1f)) {
                                                     Text(bm.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                                    Text("Page ${bm.pageIndex + 1}", fontSize = 10.sp, color = Color.Gray)
+                                                    Text(stringResource(R.string.tool_bookmarks_page, bm.pageIndex + 1), fontSize = 10.sp, color = Color.Gray)
                                                 }
                                                 IconButton(onClick = { bookmarks = bookmarks - bm }) {
                                                     Icon(Icons.Filled.Delete, null, tint = Color.Gray, modifier = Modifier.size(20.dp))
@@ -298,7 +300,7 @@ fun BookmarksView(
                                     shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                                 ) {
-                                    Text("SAVE PDF", fontWeight = FontWeight.Black)
+                                    Text(stringResource(R.string.tool_bookmarks_save_pdf), fontWeight = FontWeight.Black)
                                 }
                                 OutlinedButton(
                                     onClick = { extractLauncher.launch(fileName.replace(".pdf", "") + "-extract.pdf") },
@@ -307,7 +309,7 @@ fun BookmarksView(
                                     shape = RoundedCornerShape(20.dp),
                                     border = BorderStroke(1.dp, accentColor.copy(alpha = 0.3f))
                                 ) {
-                                    Text("EXTRACT PAGES", fontWeight = FontWeight.Black, color = accentColor)
+                                    Text(stringResource(R.string.tool_bookmarks_extract_pages), fontWeight = FontWeight.Black, color = accentColor)
                                 }
                             }
                         }
@@ -317,7 +319,7 @@ fun BookmarksView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Updating document...",
+                            text = stringResource(R.string.tool_bookmarks_processing),
                             current = 0,
                             total = 0,
                             showWarning = false
@@ -325,8 +327,8 @@ fun BookmarksView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Task Complete",
-                            subMessage = "Document updated successfully",
+                            message = stringResource(R.string.common_task_complete),
+                            subMessage = stringResource(R.string.tool_bookmarks_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -355,7 +357,7 @@ fun BookmarksView(
                                     unlockPassword = pass
                                     extractBookmarks(selectedUri!!, pass)
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_bookmarks_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false
                                 }
                             }
@@ -373,11 +375,11 @@ fun BookmarksView(
         var pageNum by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Add Bookmark", fontWeight = FontWeight.Black) },
+            title = { Text(stringResource(R.string.tool_bookmarks_dialog_title), fontWeight = FontWeight.Black) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = pageNum, onValueChange = { if (it.all { c -> c.isDigit() }) pageNum = it }, label = { Text("Page (1-$pageCount)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.tool_bookmarks_title_label)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = pageNum, onValueChange = { if (it.all { c -> c.isDigit() }) pageNum = it }, label = { Text(stringResource(R.string.tool_bookmarks_page_label, pageCount)) }, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -387,7 +389,7 @@ fun BookmarksView(
                         bookmarks = bookmarks + Bookmark(title, p)
                         showAddDialog = false
                     }
-                }, colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)) { Text("ADD") }
+                }, colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)) { Text(stringResource(R.string.tool_bookmarks_add)) }
             }
         )
     }

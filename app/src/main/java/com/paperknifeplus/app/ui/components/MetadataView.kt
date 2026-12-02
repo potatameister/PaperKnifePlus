@@ -22,9 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -128,12 +130,12 @@ fun MetadataView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Metadata", "metadata", "Edited properties", ToolCatalog.icon("metadata"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, context.getString(R.string.tool_metadata_name), "metadata", context.getString(R.string.tool_metadata_history_size), ToolCatalog.icon("metadata"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_metadata_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -176,7 +178,7 @@ fun MetadataView(
                 ToolTopBar(
                     toolId = "metadata",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_metadata_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -185,7 +187,7 @@ fun MetadataView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Reading file properties...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_metadata_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -193,8 +195,8 @@ fun MetadataView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("metadata"),
-                            title = "Tap to enter file",
-                            subtitle = "EDIT PDF PROPERTIES",
+                            title = stringResource(R.string.tool_metadata_select_title),
+                            subtitle = stringResource(R.string.tool_metadata_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -223,23 +225,23 @@ fun MetadataView(
                                     .verticalScroll(rememberScrollState()),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                MetadataGroup("CORE METADATA") {
-                                    MetadataEditField("Title", title, accentColor) { title = it }
-                                    MetadataEditField("Author", author, accentColor) { author = it }
+                                MetadataGroup(stringResource(R.string.tool_metadata_group_core)) {
+                                    MetadataEditField(stringResource(R.string.tool_metadata_label_title), title, accentColor) { title = it }
+                                    MetadataEditField(stringResource(R.string.tool_metadata_label_author), author, accentColor) { author = it }
                                 }
 
                                 Spacer(Modifier.height(12.dp))
 
-                                MetadataGroup("ADDITIONAL TAGS") {
-                                    MetadataEditField("Subject", subject, accentColor) { subject = it }
-                                    MetadataEditField("Keywords", keywords, accentColor) { keywords = it }
+                                MetadataGroup(stringResource(R.string.tool_metadata_group_additional)) {
+                                    MetadataEditField(stringResource(R.string.tool_metadata_label_subject), subject, accentColor) { subject = it }
+                                    MetadataEditField(stringResource(R.string.tool_metadata_label_keywords), keywords, accentColor) { keywords = it }
                                 }
 
                                 Spacer(Modifier.height(12.dp))
 
-                                MetadataGroup("SOURCE ENGINE") {
-                                    MetadataEditField("Creator", creator, accentColor) { creator = it }
-                                    MetadataEditField("Producer", producer, accentColor) { producer = it }
+                                MetadataGroup(stringResource(R.string.tool_metadata_group_source)) {
+                                    MetadataEditField(stringResource(R.string.tool_metadata_label_creator), creator, accentColor) { creator = it }
+                                    MetadataEditField(stringResource(R.string.tool_metadata_label_producer), producer, accentColor) { producer = it }
                                 }
 
                                 Spacer(Modifier.height(12.dp))
@@ -254,7 +256,7 @@ fun MetadataView(
                                 shape = RoundedCornerShape(20.dp), 
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("SAVE PROPERTIES", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(stringResource(R.string.tool_metadata_save), fontWeight = FontWeight.Black, color = Color.White)
                             }
                             Spacer(Modifier.height(16.dp))
                         }
@@ -264,7 +266,7 @@ fun MetadataView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = if (unlockPassword.isEmpty()) null else unlockPassword,
-                            text = "Updating document metadata...",
+                            text = stringResource(R.string.tool_metadata_processing),
                             current = 0,
                             total = 0,
                             showWarning = showLoadingWarning
@@ -272,8 +274,8 @@ fun MetadataView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Properties Updated",
-                            subMessage = "Document metadata saved",
+                            message = stringResource(R.string.tool_metadata_success_title),
+                            subMessage = stringResource(R.string.tool_metadata_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -310,7 +312,7 @@ fun MetadataView(
                                         }
                                     }
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_metadata_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false
                                 }
                             }

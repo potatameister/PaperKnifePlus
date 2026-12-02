@@ -44,12 +44,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.rememberAsyncImagePainter
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.data.image.PdfPageRequest
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -251,12 +253,12 @@ fun SignView(
                     withContext(Dispatchers.Main) {
                         processingTime = String.format("%.1fs", (endTime - startTime) / 1000.0)
                         outputUri = saveUri
-                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Sign PDF", "sign", "Document signed locally", ToolCatalog.icon("sign"), saveUri, pageCount)
+                        SessionManager.addEntry(getUriDetails(context, saveUri).name, context.getString(R.string.tool_sign_name), "sign", context.getString(R.string.tool_sign_history_size), ToolCatalog.icon("sign"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_sign_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -276,11 +278,11 @@ fun SignView(
                         outputStream.write(bytes, 0, bytes.size)
                     }
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Signature exported", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.tool_sign_exported), Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.tool_sign_export_failed, e.message), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -358,7 +360,7 @@ fun SignView(
                 ToolTopBar(
                     toolId = "sign",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_sign_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING; placedSignatures = emptyList() },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -367,7 +369,7 @@ fun SignView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Preparing document...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_sign_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -375,8 +377,8 @@ fun SignView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("sign"),
-                            title = "Tap to enter file",
-                            subtitle = "SIGN ANY PDF DOCUMENT",
+                            title = stringResource(R.string.tool_sign_select_title),
+                            subtitle = stringResource(R.string.tool_sign_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)
                         )
@@ -420,7 +422,7 @@ fun SignView(
                                     contentColor = if (hasSigned) Color.White else Color.Gray
                                 )
                             ) {
-                                Text(if (hasSigned) "SAVE SIGNED PDF" else "SELECT A PAGE TO SIGN", fontWeight = FontWeight.Black)
+                                Text(stringResource(if (hasSigned) R.string.tool_sign_save else R.string.tool_sign_select_page), fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -429,7 +431,7 @@ fun SignView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Synthesizing PDF...",
+                            text = stringResource(R.string.tool_sign_processing),
                             current = 0,
                             total = 0,
                             showWarning = false
@@ -437,8 +439,8 @@ fun SignView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Sign Complete",
-                            subMessage = "Signature placed successfully",
+                            message = stringResource(R.string.tool_sign_success_title),
+                            subMessage = stringResource(R.string.tool_sign_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -469,7 +471,7 @@ fun SignView(
                                     currentState = ToolState.CONFIGURING
                                     fileToUnlock = null
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_sign_invalid_password), Toast.LENGTH_SHORT).show()
                                 }
                                 isFileLoading = false
                             }
@@ -503,7 +505,7 @@ fun SignView(
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (isFocusMode) {
                                 TextButton(onClick = { isFocusMode = false; activeSignatureBitmap = null }, modifier = Modifier.weight(1f)) {
-                                    Text("CANCEL", color = Color.LightGray, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.tool_sign_cancel), color = Color.LightGray, fontWeight = FontWeight.Bold)
                                 }
                                 Button(
                                     onClick = { 
@@ -530,7 +532,7 @@ fun SignView(
                                     shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                                 ) {
-                                    Text("APPLY", fontWeight = FontWeight.Black)
+                                    Text(stringResource(R.string.tool_sign_apply), fontWeight = FontWeight.Black)
                                 }
                             } else {
                                 val hasAppliedOnThisPage = placedSignatures.any { it.pageIndex == currentPage }
@@ -544,7 +546,7 @@ fun SignView(
                                     ) {
                                         Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("ADD SIGN", fontWeight = FontWeight.Black)
+                                        Text(stringResource(R.string.tool_sign_add_sign), fontWeight = FontWeight.Black)
                                     }
                                 } else {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -554,7 +556,7 @@ fun SignView(
                                             shape = RoundedCornerShape(16.dp),
                                             border = BorderStroke(1.dp, Color.White.copy(0.3f))
                                         ) {
-                                            Text("SIGN MORE", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Black)
+                                            Text(stringResource(R.string.tool_sign_more), fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Black)
                                         }
                                         Button(
                                             onClick = { 
@@ -565,7 +567,7 @@ fun SignView(
                                             shape = RoundedCornerShape(16.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
                                         ) {
-                                            Text("SAVE", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                            Text(stringResource(R.string.tool_sign_save_short), fontSize = 10.sp, fontWeight = FontWeight.Black)
                                         }
                                     }
                                 }
@@ -580,17 +582,17 @@ fun SignView(
     if (showSignOptions) {
         AlertDialog(
             onDismissRequest = { showSignOptions = false },
-            title = { Text("Add Signature", fontWeight = FontWeight.Black) },
+            title = { Text(stringResource(R.string.tool_sign_dialog_title), fontWeight = FontWeight.Black) },
             text = {
                 Column {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SignOptionCard("Draw", Icons.Filled.Gesture, accentColor, Modifier.weight(1f)) { showSignaturePad = true; showSignOptions = false }
-                        SignOptionCard("Upload", Icons.Filled.CloudUpload, Color.Gray, Modifier.weight(1f)) { pngLauncher.launch("image/png"); showSignOptions = false }
+                        SignOptionCard(stringResource(R.string.tool_sign_option_draw), Icons.Filled.Gesture, accentColor, Modifier.weight(1f)) { showSignaturePad = true; showSignOptions = false }
+                        SignOptionCard(stringResource(R.string.tool_sign_option_upload), Icons.Filled.CloudUpload, Color.Gray, Modifier.weight(1f)) { pngLauncher.launch("image/png"); showSignOptions = false }
                     }
                     
                     if (savedSignatures.isNotEmpty()) {
                         Spacer(Modifier.height(24.dp))
-                        Text("SAVED SIGNATURES", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.tool_sign_saved_signatures), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
                         Spacer(Modifier.height(12.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(savedSignatures) { file ->
@@ -616,7 +618,7 @@ fun SignView(
                                     ) {
                                         Icon(
                                             Icons.Outlined.FileDownload,
-                                            contentDescription = "Export signature",
+                                            contentDescription = stringResource(R.string.tool_sign_export_desc),
                                             tint = accentColor.copy(alpha = 0.7f),
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -665,7 +667,7 @@ fun SignaturePadDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Draw Signature", fontWeight = FontWeight.Black) },
+        title = { Text(stringResource(R.string.tool_sign_pad_title), fontWeight = FontWeight.Black) },
         text = {
             Column {
                 Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -720,9 +722,9 @@ fun SignaturePadDialog(
                 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = shouldSaveSignature, onCheckedChange = { shouldSaveSignature = it }, colors = CheckboxDefaults.colors(checkedColor = accentColor))
-                    Text("Save signature", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.tool_sign_save_signature), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { paths.clear() }) { Text("CLEAR", color = Color.Gray, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { paths.clear() }) { Text(stringResource(R.string.tool_sign_clear), color = Color.Gray, fontWeight = FontWeight.Bold) }
                 }
             }
         },
@@ -752,7 +754,7 @@ fun SignaturePadDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                 shape = RoundedCornerShape(12.dp),
                 enabled = paths.isNotEmpty()
-            ) { Text("ADOPT", fontWeight = FontWeight.Black) }
+            ) { Text(stringResource(R.string.tool_sign_adopt), fontWeight = FontWeight.Black) }
         }
     )
 }

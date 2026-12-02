@@ -21,9 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -57,9 +59,10 @@ fun PageNumbersView(
     var fileToUnlock by remember { mutableStateOf<String?>(null) }
     
     // Settings
-    var position by remember { mutableStateOf("Bottom Right") }
+    var position by remember { mutableStateOf("bottom_right") }
     var fontSize by remember { mutableFloatStateOf(14f) }
-    var format by remember { mutableStateOf("Page {n}") }
+    val defaultFormat = stringResource(R.string.tool_page_numbers_default_format)
+    var format by remember { mutableStateOf(defaultFormat) }
     var numberColor by remember { mutableStateOf(Color.Black) }
     var showPreviewOverlay by remember { mutableStateOf(true) }
     
@@ -120,12 +123,12 @@ fun PageNumbersView(
                                 
                                 val margin = 30f
                                 val x = when {
-                                    position.contains("Left") -> margin
-                                    position.contains("Center") -> (rect.width - textWidth) / 2
+                                    position.endsWith("_left") -> margin
+                                    position.endsWith("_center") -> (rect.width - textWidth) / 2
                                     else -> rect.width - textWidth - margin
                                 }
                                 val y = when {
-                                    position.contains("Top") -> rect.height - margin - fontSize
+                                    position.startsWith("top") -> rect.height - margin - fontSize
                                     else -> margin
                                 }
                                 
@@ -147,7 +150,7 @@ fun PageNumbersView(
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_page_numbers_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -161,7 +164,7 @@ fun PageNumbersView(
                 ToolTopBar(
                     toolId = "page-numbers",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_page_numbers_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -170,7 +173,7 @@ fun PageNumbersView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Preparing document...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_page_numbers_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -178,8 +181,8 @@ fun PageNumbersView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("page-numbers"),
-                            title = "Tap to enter file",
-                            subtitle = "ADD PAGE NUMBERS",
+                            title = stringResource(R.string.tool_page_numbers_select_title),
+                            subtitle = stringResource(R.string.tool_page_numbers_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)
                         )
@@ -204,13 +207,13 @@ fun PageNumbersView(
                                 val numberOverlay: @Composable (BoxScope.(Int) -> Unit) = { index ->
                                     if (showPreviewOverlay) {
                                         val text = format.replace("{n}", (index + 1).toString())
-                                        Box(Modifier.fillMaxSize(), contentAlignment = when {
-                                            position.contains("Bottom") && position.contains("Left") -> Alignment.BottomStart
-                                            position.contains("Bottom") && position.contains("Center") -> Alignment.BottomCenter
-                                            position.contains("Bottom") && position.contains("Right") -> Alignment.BottomEnd
-                                            position.contains("Top") && position.contains("Left") -> Alignment.TopStart
-                                            position.contains("Top") && position.contains("Center") -> Alignment.TopCenter
-                                            position.contains("Top") && position.contains("Right") -> Alignment.TopEnd
+                                        Box(Modifier.fillMaxSize(), contentAlignment = when (position) {
+                                            "bottom_left" -> Alignment.BottomStart
+                                            "bottom_center" -> Alignment.BottomCenter
+                                            "bottom_right" -> Alignment.BottomEnd
+                                            "top_left" -> Alignment.TopStart
+                                            "top_center" -> Alignment.TopCenter
+                                            "top_right" -> Alignment.TopEnd
                                             else -> Alignment.BottomEnd
                                         }) {
                                             Text(
@@ -258,7 +261,7 @@ fun PageNumbersView(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("SAVE DOCUMENT", fontWeight = FontWeight.Black)
+                                Text(stringResource(R.string.tool_page_numbers_save), fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -267,7 +270,7 @@ fun PageNumbersView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Applying numbering...",
+                            text = stringResource(R.string.tool_page_numbers_processing),
                             current = 0,
                             total = 0,
                             showWarning = false
@@ -275,8 +278,8 @@ fun PageNumbersView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Numbering Complete",
-                            subMessage = "Page numbers added successfully",
+                            message = stringResource(R.string.tool_page_numbers_success_title),
+                            subMessage = stringResource(R.string.tool_page_numbers_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -308,7 +311,7 @@ fun PageNumbersView(
                                     currentState = ToolState.CONFIGURING
                                     fileToUnlock = null
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_page_numbers_invalid_password), Toast.LENGTH_SHORT).show()
                                 }
                                 isFileLoading = false
                             }
@@ -333,11 +336,11 @@ fun PageNumbersView(
                             .navigationBarsPadding(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("PAGE NUMBER SETTINGS", fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.tool_page_numbers_settings_title), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.sp)
                         Spacer(Modifier.height(24.dp))
                         
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("LIVE PREVIEW", fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.tool_page_numbers_live_preview), fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                             Switch(checked = showPreviewOverlay, onCheckedChange = { showPreviewOverlay = it }, colors = SwitchDefaults.colors(checkedTrackColor = accentColor))
                         }
                         
@@ -347,7 +350,7 @@ fun PageNumbersView(
                             OutlinedTextField(
                                 value = format,
                                 onValueChange = { format = it },
-                                label = { Text("Format ({n})", fontSize = 10.sp) },
+                                label = { Text(stringResource(R.string.tool_page_numbers_format_label), fontSize = 10.sp) },
                                 modifier = Modifier.weight(1.5f),
                                 shape = RoundedCornerShape(12.dp),
                                 singleLine = true,
@@ -363,14 +366,14 @@ fun PageNumbersView(
                                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                     Box(Modifier.size(16.dp).clip(CircleShape).background(numberColor).border(1.dp, Color.Gray.copy(0.3f), CircleShape))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("COLOR", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                    Text(stringResource(R.string.tool_page_numbers_color), fontSize = 10.sp, fontWeight = FontWeight.Black)
                                 }
                             }
                         }
                         
                         Spacer(Modifier.height(24.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("FONT SIZE: ${fontSize.toInt()} PT", fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.tool_page_numbers_font_size, fontSize.toInt()), fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                             Slider(
                                 value = fontSize,
                                 onValueChange = { fontSize = it },
@@ -392,8 +395,8 @@ fun PageNumbersView(
                                 Icon(Icons.Filled.Place, null, tint = accentColor, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(16.dp))
                                 Column {
-                                    Text("POSITION", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray)
-                                    Text(position.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(stringResource(R.string.tool_page_numbers_position), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray)
+                                    Text(pageNumberPositionLabel(position).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Icon(Icons.Filled.ArrowDropDown, null, tint = Color.Gray)
@@ -407,10 +410,10 @@ fun PageNumbersView(
             if (showPositionSheet) {
                 ModalBottomSheet(onDismissRequest = { showPositionSheet = false }) {
                     Column(Modifier.fillMaxWidth().padding(bottom = 32.dp).navigationBarsPadding()) {
-                        Text("SELECT POSITION", modifier = Modifier.padding(16.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor)
-                        listOf("Top Left", "Top Center", "Top Right", "Bottom Left", "Bottom Center", "Bottom Right").forEach { pos ->
+                        Text(stringResource(R.string.tool_page_numbers_select_position), modifier = Modifier.padding(16.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor)
+                        listOf("top_left", "top_center", "top_right", "bottom_left", "bottom_center", "bottom_right").forEach { pos ->
                             ListItem(
-                                headlineContent = { Text(pos, fontWeight = if (position == pos) FontWeight.Bold else FontWeight.Normal) },
+                                headlineContent = { Text(pageNumberPositionLabel(pos), fontWeight = if (position == pos) FontWeight.Bold else FontWeight.Normal) },
                                 leadingContent = { RadioButton(selected = position == pos, onClick = null) },
                                 modifier = Modifier.clickable { position = pos; showPositionSheet = false }
                             )
@@ -422,9 +425,16 @@ fun PageNumbersView(
             if (showColorSheet) {
                 ModalBottomSheet(onDismissRequest = { showColorSheet = false }) {
                     Column(Modifier.fillMaxWidth().padding(bottom = 32.dp).navigationBarsPadding()) {
-                        Text("SELECT COLOR", modifier = Modifier.padding(16.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor)
+                        Text(stringResource(R.string.tool_page_numbers_select_color), modifier = Modifier.padding(16.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor)
                         val colors = listOf(Color.Black, Color.White, Color.Red, Color.Blue, Color(0xFF8B5CF6), Color(0xFF10B981))
-                        val colorNames = listOf("Black", "White", "Red", "Blue", "Indigo", "Emerald")
+                        val colorNames = listOf(
+                            stringResource(R.string.tool_page_numbers_color_black),
+                            stringResource(R.string.tool_page_numbers_color_white),
+                            stringResource(R.string.tool_page_numbers_color_red),
+                            stringResource(R.string.tool_page_numbers_color_blue),
+                            stringResource(R.string.tool_page_numbers_color_indigo),
+                            stringResource(R.string.tool_page_numbers_color_emerald)
+                        )
                         colors.forEachIndexed { idx, col ->
                             ListItem(
                                 headlineContent = { Text(colorNames[idx], fontWeight = if (numberColor == col) FontWeight.Bold else FontWeight.Normal) },
@@ -437,4 +447,14 @@ fun PageNumbersView(
             }
         }
     }
+}
+
+@Composable
+private fun pageNumberPositionLabel(position: String): String = when (position) {
+    "top_left" -> stringResource(R.string.tool_page_numbers_position_top_left)
+    "top_center" -> stringResource(R.string.tool_page_numbers_position_top_center)
+    "top_right" -> stringResource(R.string.tool_page_numbers_position_top_right)
+    "bottom_left" -> stringResource(R.string.tool_page_numbers_position_bottom_left)
+    "bottom_center" -> stringResource(R.string.tool_page_numbers_position_bottom_center)
+    else -> stringResource(R.string.tool_page_numbers_position_bottom_right)
 }

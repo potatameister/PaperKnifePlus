@@ -66,4 +66,45 @@
         <item quantity="one">%1$d halaman dihapus</item>
         <item quantity="other">%1$d halaman dihapus</item>
     </plurals>
+
+    <!-- TODO(batch 4b): translate to Indonesian. English mirrored for now. -->
+
+    <!-- Tool screens: batch 4b -->
+    <plurals name="tool_pdf2img_history_size">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <plurals name="tool_pdf2img_success_sub">
+        <item quantity="one">%1$d page saved to ZIP</item>
+        <item quantity="other">%1$d pages saved to ZIP</item>
+    </plurals>
+    <plurals name="tool_img2pdf_history_size">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_file_meta">
+        <item quantity="one">%1$s • %2$d PAGE</item>
+        <item quantity="other">%1$s • %2$d PAGES</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_success_sub">
+        <item quantity="one">%1$d individual page saved to ZIP</item>
+        <item quantity="other">%1$d individual pages saved to ZIP</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_history_size">
+        <item quantity="one">%1$d page archived</item>
+        <item quantity="other">%1$d pages archived</item>
+    </plurals>
+    <plurals name="tool_extract_images_file_meta">
+        <item quantity="one">%1$s • %2$d PAGE</item>
+        <item quantity="other">%1$s • %2$d PAGES</item>
+    </plurals>
+    <plurals name="tool_extract_images_success_sub">
+        <item quantity="one">Found %1$d asset in document</item>
+        <item quantity="other">Found %1$d assets in document</item>
+    </plurals>
+    <plurals name="tool_extract_images_history_size">
+        <item quantity="one">%1$d asset</item>
+        <item quantity="other">%1$d assets</item>
+    </plurals>
+
 </resources>

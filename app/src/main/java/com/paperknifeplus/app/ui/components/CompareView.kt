@@ -25,9 +25,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,8 +98,8 @@ fun CompareView(
     Scaffold(
         topBar = {
             val compareAction: Pair<String, () -> Unit>? = when {
-                isComparing -> "CHANGE" to { isComparing = false }
-                fileA != null || fileB != null -> "RESET" to {
+                isComparing -> stringResource(R.string.tool_compare_change) to { isComparing = false }
+                fileA != null || fileB != null -> stringResource(R.string.tool_compare_reset) to {
                     fileA = null
                     fileB = null
                     nameA = ""
@@ -110,7 +112,7 @@ fun CompareView(
             ToolTopBar(
                 toolId = "compare",
                 onBack = { if (isComparing) isComparing = false else onBack() },
-                subtitleOverride = if (isComparing) "SYNCHRONIZED VIEW" else "VISUAL DIFFERENCE TOOL",
+                subtitleOverride = if (isComparing) stringResource(R.string.tool_compare_view_sync) else stringResource(R.string.tool_compare_headersub),
                 actionLabel = compareAction?.first,
                 onAction = compareAction?.second
             )
@@ -118,16 +120,16 @@ fun CompareView(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Analyzing document...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_compare_loading))
             } else if (!isComparing) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                     Spacer(Modifier.height(24.dp))
-                    Text("SELECT DOCUMENTS", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.5.sp)
+                    Text(stringResource(R.string.tool_compare_select_documents), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.5.sp)
                     Spacer(Modifier.height(16.dp))
                     
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        CompareFileCard("ORIGINAL (A)", nameA, fileA != null, accentColor, Modifier.weight(1f)) { pickALauncher.launch("application/pdf") }
-                        CompareFileCard("REVISED (B)", nameB, fileB != null, accentColor, Modifier.weight(1f)) { pickBLauncher.launch("application/pdf") }
+                        CompareFileCard(stringResource(R.string.tool_compare_original), nameA, fileA != null, accentColor, Modifier.weight(1f)) { pickALauncher.launch("application/pdf") }
+                        CompareFileCard(stringResource(R.string.tool_compare_revised), nameB, fileB != null, accentColor, Modifier.weight(1f)) { pickBLauncher.launch("application/pdf") }
                     }
                     
                     Spacer(Modifier.height(32.dp))
@@ -139,7 +141,7 @@ fun CompareView(
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
                             Icon(ToolCatalog.icon("compare"), null, modifier = Modifier.size(48.dp).alpha(0.1f))
                             Spacer(Modifier.height(16.dp))
-                            Text("Pick two files to begin comparison.", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.tool_compare_pick_two), fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
                         }
                     }
                     
@@ -150,7 +152,7 @@ fun CompareView(
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                     ) {
-                        Text("START COMPARISON", fontWeight = FontWeight.Black)
+                        Text(stringResource(R.string.tool_compare_start), fontWeight = FontWeight.Black)
                     }
                 }
             } else {
@@ -179,7 +181,7 @@ fun CompareView(
                                     }
                                     fileToUnlock = null
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_compare_invalid_password), Toast.LENGTH_SHORT).show()
                                 }
                                 isFileLoading = false
                             }
@@ -253,7 +255,7 @@ fun ComparisonViewer(uriA: Uri, uriB: Uri, nameA: String, nameB: String, passA: 
                             )
                         } else {
                             Box(Modifier.fillMaxWidth().aspectRatio(0.707f).background(Color.Gray.copy(0.05f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                Text("END OF FILE A", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray.copy(0.4f))
+                                Text(stringResource(R.string.tool_compare_end_of_file_a), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray.copy(0.4f))
                             }
                         }
                     }
@@ -274,7 +276,7 @@ fun ComparisonViewer(uriA: Uri, uriB: Uri, nameA: String, nameB: String, passA: 
                             )
                         } else {
                             Box(Modifier.fillMaxWidth().aspectRatio(0.707f).background(Color.Gray.copy(0.05f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                Text("END OF FILE B", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray.copy(0.4f))
+                                Text(stringResource(R.string.tool_compare_end_of_file_b), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray.copy(0.4f))
                             }
                         }
                     }
@@ -316,7 +318,7 @@ fun CompareFileCard(label: String, name: String, isSelected: Boolean, color: Col
             Spacer(Modifier.height(12.dp))
             Text(label, fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (isSelected) color else Color.Gray, letterSpacing = 1.sp)
             Spacer(Modifier.height(4.dp))
-            Text(if (isSelected) name else "Select File", fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(if (isSelected) name else stringResource(R.string.tool_compare_select_file), fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
