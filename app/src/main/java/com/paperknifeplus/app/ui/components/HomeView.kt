@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -496,7 +497,7 @@ fun BentoCard(tool: Tool, onClick: () -> Unit) {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool.name,
+                    text = stringResource(tool.name),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -506,7 +507,7 @@ fun BentoCard(tool: Tool, onClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = tool.description.uppercase(Locale.getDefault()),
+                    text = stringResource(tool.description).uppercase(Locale.getDefault()),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),

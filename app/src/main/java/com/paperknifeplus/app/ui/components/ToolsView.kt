@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -44,14 +46,15 @@ fun ToolsView(onToolClick: (String) -> Unit) {
     var isListView by rememberSaveable { mutableStateOf(true) }
 
     val categories = ToolCatalog.categories
+    val context = LocalContext.current
 
     val groupedTools = remember(searchQuery) {
         ToolCatalog.all
             .filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.description.contains(searchQuery, ignoreCase = true) ||
-                    it.subtitle.contains(searchQuery, ignoreCase = true) ||
-                    it.category.label.contains(searchQuery, ignoreCase = true)
+                context.getString(it.name).contains(searchQuery, ignoreCase = true) ||
+                    context.getString(it.description).contains(searchQuery, ignoreCase = true) ||
+                    context.getString(it.subtitle).contains(searchQuery, ignoreCase = true) ||
+                    context.getString(it.category.labelRes).contains(searchQuery, ignoreCase = true)
             }
             .groupBy { it.category }
     }
@@ -237,7 +240,7 @@ private fun ToolsHeader(
 @Composable
 private fun CategoryHeader(category: ToolCategory) {
     Text(
-        text = category.label.uppercase(Locale.getDefault()),
+        text = stringResource(category.labelRes).uppercase(Locale.getDefault()),
         fontSize = 10.sp,
         fontWeight = FontWeight.Black,
         color = Color.Gray.copy(alpha = 0.65f),
@@ -285,7 +288,7 @@ private fun PremiumGridItem(tool: Tool, onClick: () -> Unit) {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = tool.name,
+                text = stringResource(tool.name),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -297,7 +300,7 @@ private fun PremiumGridItem(tool: Tool, onClick: () -> Unit) {
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = tool.description.uppercase(Locale.getDefault()),
+                text = stringResource(tool.description).uppercase(Locale.getDefault()),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -348,7 +351,7 @@ private fun PremiumListItem(tool: Tool, onClick: () -> Unit) {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool.name,
+                    text = stringResource(tool.name),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -357,7 +360,7 @@ private fun PremiumListItem(tool: Tool, onClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = tool.description,
+                    text = stringResource(tool.description),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),

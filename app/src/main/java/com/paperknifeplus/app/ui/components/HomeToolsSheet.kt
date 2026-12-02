@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -243,7 +244,7 @@ private fun HomeToolCard(
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f).padding(end = 20.dp)) {
                     Text(
-                        text = tool.name,
+                        text = stringResource(tool.name),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -251,7 +252,7 @@ private fun HomeToolCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = tool.description.uppercase(),
+                        text = stringResource(tool.description).uppercase(),
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),

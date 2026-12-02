@@ -67,13 +67,15 @@ fun ToolTopBar(
             Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool?.name ?: "",
+                    text = tool?.let { stringResource(it.name) } ?: "",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = subtitleOverride ?: tool?.headerSubtitle ?: "",
+                    text = subtitleOverride ?: tool?.let {
+                        if (it.headerSubtitle != 0) stringResource(it.headerSubtitle) else ""
+                    } ?: "",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
                     color = accentColor,

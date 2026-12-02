@@ -45,4 +45,141 @@
     <string name="a11y_back">Kembali</string>
     <string name="a11y_hide_password">Sembunyikan kata sandi</string>
     <string name="a11y_show_password">Tampilkan kata sandi</string>
+
+    <!-- TODO: translate tool catalog to Indonesian; English placeholders for now -->
+    <!-- Tool categories -->
+    <string name="cat_edit_label">Edit</string>
+    <string name="cat_edit_desc">Organize &amp; Modify</string>
+    <string name="cat_optimize_label">Optimize</string>
+    <string name="cat_optimize_desc">Shrink &amp; Repair</string>
+    <string name="cat_secure_label">Secure</string>
+    <string name="cat_secure_desc">Protect &amp; Unlock</string>
+    <string name="cat_convert_label">Convert</string>
+    <string name="cat_convert_desc">Export Assets</string>
+
+    <!-- Tool catalog: Merge -->
+    <string name="tool_merge_name">Merge</string>
+    <string name="tool_merge_desc">Combine PDFs</string>
+    <string name="tool_merge_subtitle">Join Files</string>
+    <string name="tool_merge_headersub">JOIN MULTIPLE DOCUMENTS</string>
+
+    <!-- Tool catalog: Split -->
+    <string name="tool_split_name">Split</string>
+    <string name="tool_split_desc">Extract pages</string>
+    <string name="tool_split_subtitle">Extract Pages</string>
+    <string name="tool_split_headersub">EXTRACT PAGES FROM PDF</string>
+
+    <!-- Tool catalog: Delete -->
+    <string name="tool_delete_name">Delete</string>
+    <string name="tool_delete_desc">Remove pages</string>
+    <string name="tool_delete_subtitle">Wipe Pages</string>
+    <string name="tool_delete_headersub">REMOVE PAGES FROM PDF</string>
+
+    <!-- Tool catalog: Rearrange -->
+    <string name="tool_rearrange_name">Rearrange</string>
+    <string name="tool_rearrange_desc">Sort pages</string>
+    <string name="tool_rearrange_subtitle">Sort Order</string>
+    <string name="tool_rearrange_headersub">MOVE PAGES TO NEW SLOTS</string>
+
+    <!-- Tool catalog: Rotate -->
+    <string name="tool_rotate_name">Rotate</string>
+    <string name="tool_rotate_desc">Fix orientation</string>
+    <string name="tool_rotate_subtitle">Fix Angle</string>
+    <string name="tool_rotate_headersub">FIX DOCUMENT ORIENTATION</string>
+
+    <!-- Tool catalog: Sign -->
+    <string name="tool_sign_name">Sign PDF</string>
+    <string name="tool_sign_desc">Add signature</string>
+    <string name="tool_sign_subtitle">Add Signature</string>
+    <string name="tool_sign_headersub">SECURE SIGNATURE</string>
+
+    <!-- Tool catalog: Watermark -->
+    <string name="tool_watermark_name">Watermark</string>
+    <string name="tool_watermark_desc">Add overlay</string>
+    <string name="tool_watermark_subtitle">Custom Overlay</string>
+    <string name="tool_watermark_headersub">CUSTOM OVERLAY</string>
+
+    <!-- Tool catalog: Page Numbers -->
+    <string name="tool_page_numbers_name">Page Numbers</string>
+    <string name="tool_page_numbers_desc">Add pagination</string>
+    <string name="tool_page_numbers_subtitle">Add Numbers</string>
+    <string name="tool_page_numbers_headersub">CUSTOM PAGINATION</string>
+
+    <!-- Tool catalog: Bookmarks -->
+    <string name="tool_bookmarks_name">Bookmarks</string>
+    <string name="tool_bookmarks_desc">Edit bookmarks</string>
+    <string name="tool_bookmarks_subtitle">Nav Anchors</string>
+    <string name="tool_bookmarks_headersub">EDIT DOCUMENT NAVIGATION</string>
+
+    <!-- Tool catalog: Compress -->
+    <string name="tool_compress_name">Compress</string>
+    <string name="tool_compress_desc">Small size</string>
+    <string name="tool_compress_subtitle">Reduce Size</string>
+    <string name="tool_compress_headersub">OPTIMIZE PDF SIZE</string>
+
+    <!-- Tool catalog: Grayscale -->
+    <string name="tool_grayscale_name">Grayscale</string>
+    <string name="tool_grayscale_desc">Gray tones</string>
+    <string name="tool_grayscale_subtitle">Black &amp; White</string>
+    <string name="tool_grayscale_headersub">CONVERT PDF TO B&amp;W</string>
+
+    <!-- Tool catalog: Repair -->
+    <string name="tool_repair_name">Repair</string>
+    <string name="tool_repair_desc">Fix corruption</string>
+    <string name="tool_repair_subtitle">Fix Defects</string>
+    <string name="tool_repair_headersub">RECOVER CORRUPT DOCUMENTS</string>
+
+    <!-- Tool catalog: Compare -->
+    <string name="tool_compare_name">Compare</string>
+    <string name="tool_compare_desc">Visual diff</string>
+    <string name="tool_compare_subtitle">Side-by-Side</string>
+    <string name="tool_compare_headersub">VISUAL DIFFERENCE TOOL</string>
+
+    <!-- Tool catalog: Protect -->
+    <string name="tool_protect_name">Lock</string>
+    <string name="tool_protect_desc">Password</string>
+    <string name="tool_protect_subtitle">Set Pass</string>
+    <string name="tool_protect_headersub">ENCRYPT YOUR DOCUMENT</string>
+
+    <!-- Tool catalog: Unlock -->
+    <string name="tool_unlock_name">Unlock</string>
+    <string name="tool_unlock_desc">Remove pass</string>
+    <string name="tool_unlock_subtitle">Remove Pass</string>
+    <string name="tool_unlock_headersub">REMOVE PDF RESTRICTIONS</string>
+
+    <!-- Tool catalog: Metadata -->
+    <string name="tool_metadata_name">Metadata</string>
+    <string name="tool_metadata_desc">Edit props</string>
+    <string name="tool_metadata_subtitle">Edit Info</string>
+    <string name="tool_metadata_headersub">EDIT DOCUMENT PROPERTIES</string>
+
+    <!-- Tool catalog: PDF to Image -->
+    <string name="tool_pdf2img_name">PDF to Image</string>
+    <string name="tool_pdf2img_desc">High-res export</string>
+    <string name="tool_pdf2img_subtitle">Export Frames</string>
+    <string name="tool_pdf2img_headersub">NATIVE EXPORT ENGINE</string>
+
+    <!-- Tool catalog: Image to PDF -->
+    <string name="tool_img2pdf_name">Image to PDF</string>
+    <string name="tool_img2pdf_desc">Build from photos</string>
+    <string name="tool_img2pdf_subtitle">Build PDF</string>
+    <string name="tool_img2pdf_headersub">PHOTO TO DOCUMENT CONVERTER</string>
+
+    <!-- Tool catalog: PDF to ZIP -->
+    <string name="tool_pdf2zip_name">PDF to ZIP</string>
+    <string name="tool_pdf2zip_desc">Archive docs</string>
+    <string name="tool_pdf2zip_subtitle">Zip Pages</string>
+    <string name="tool_pdf2zip_headersub">PAGES TO ARCHIVE</string>
+
+    <!-- Tool catalog: Extract Images -->
+    <string name="tool_extract_images_name">Extract Images</string>
+    <string name="tool_extract_images_desc">Save assets</string>
+    <string name="tool_extract_images_subtitle">Strip Raw</string>
+    <string name="tool_extract_images_headersub">EXTRACT ASSETS FROM PDFS</string>
+
+    <!-- Tool catalog: PDF to Text -->
+    <string name="tool_pdf2text_name">PDF to Text</string>
+    <string name="tool_pdf2text_desc">Extract text</string>
+    <string name="tool_pdf2text_subtitle">Plain Text</string>
+    <string name="tool_pdf2text_headersub">EXTRACT RAW CONTENT</string>
 </resources>

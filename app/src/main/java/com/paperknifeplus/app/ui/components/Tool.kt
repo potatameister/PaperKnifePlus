@@ -1,15 +1,17 @@
 package com.paperknifeplus.app.ui.components
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.paperknifeplus.app.R
 
-/** Stable category keys; display labels stay English until strings are extracted. */
-enum class ToolCategory(val key: String, val label: String) {
-    EDIT("edit", "Edit"),
-    OPTIMIZE("optimize", "Optimize"),
-    SECURE("secure", "Secure"),
-    CONVERT("convert", "Convert");
+/** Stable category keys; labels are resolved through resources. */
+enum class ToolCategory(val key: String, @StringRes val labelRes: Int) {
+    EDIT("edit", R.string.cat_edit_label),
+    OPTIMIZE("optimize", R.string.cat_optimize_label),
+    SECURE("secure", R.string.cat_secure_label),
+    CONVERT("convert", R.string.cat_convert_label);
 
     companion object {
         fun fromKey(key: String): ToolCategory? =
@@ -32,15 +34,15 @@ data class ActivityEntry(
 
 data class Tool(
     val id: String,
-    val name: String,
-    val description: String,
-    val subtitle: String = "",
+    @StringRes val name: Int,
+    @StringRes val description: Int,
+    @StringRes val subtitle: Int = 0,
     val icon: ImageVector? = null,
     val category: ToolCategory,
     val color: androidx.compose.ui.graphics.Color,
     val bgColor: androidx.compose.ui.graphics.Color,
     /** Uppercase line shown under the tool name on the tool screen. */
-    val headerSubtitle: String = ""
+    @StringRes val headerSubtitle: Int = 0
 )
 
 object SessionManager {

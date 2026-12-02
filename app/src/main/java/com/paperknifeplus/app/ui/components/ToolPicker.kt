@@ -44,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +66,7 @@ fun NewTaskScreen(
     onToolClick: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val allTools = remember {
         // Img -> PDF builds a new document and cannot consume the open PDF.
         ToolCatalog.all.filterNot { it.id == "img2pdf" }
@@ -71,10 +74,10 @@ fun NewTaskScreen(
     val filteredTools = remember(query) {
         if (query.isBlank()) allTools
         else allTools.filter { tool ->
-            tool.name.contains(query, true) ||
-                tool.description.contains(query, true) ||
-                tool.subtitle.contains(query, true) ||
-                tool.category.label.contains(query, true) ||
+            context.getString(tool.name).contains(query, true) ||
+                context.getString(tool.description).contains(query, true) ||
+                context.getString(tool.subtitle).contains(query, true) ||
+                context.getString(tool.category.labelRes).contains(query, true) ||
                 tool.id.contains(query, true)
         }
     }
@@ -390,7 +393,7 @@ private fun ToolRow(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool.name,
+                    text = stringResource(tool.name),
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -399,7 +402,7 @@ private fun ToolRow(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = tool.description,
+                    text = stringResource(tool.description),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
@@ -433,7 +436,7 @@ private fun CategoryHeader(category: ToolCategory, count: Int) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = category.label.uppercase(Locale.getDefault()),
+            text = stringResource(category.labelRes).uppercase(Locale.getDefault()),
             fontSize = 10.sp,
             fontWeight = FontWeight.Black,
             color = color,
