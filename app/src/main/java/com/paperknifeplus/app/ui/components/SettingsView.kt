@@ -96,6 +96,8 @@ fun SettingsView(
                 }
             }
 
+            // TODO(locale): add a LANGUAGE settings group here once the full string
+            // extraction is done. Backend key: PreferencesManager.get/setAppLanguage.
             item {
                 SettingsGroup("USER PROFILE") {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {

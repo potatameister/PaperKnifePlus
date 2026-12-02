@@ -1,0 +1,6 @@
+<resources>
+    <plurals name="pages_selected">
+        <item quantity="one">%d halaman dipilih</item>
+        <item quantity="other">%d halaman dipilih</item>
+    </plurals>
+</resources>

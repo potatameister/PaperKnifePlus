@@ -87,6 +87,19 @@ object PreferencesManager {
         val raw = prefs.getString("home_tool_ids", null) ?: return ToolCatalog.core.map { it.id }
         return raw.split(",").filter { it.isNotBlank() }
     }
+
+    // TODO(locale): wire a picker in SettingsView and apply the choice through
+    // AppCompatDelegate/AndroidX LocaleManager once the UI is added.
+    fun setAppLanguage(context: Context, languageTag: String) {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("app_language", languageTag).apply()
+    }
+
+    /** Stored language tag; "system" (default) follows the device locale. */
+    fun getAppLanguage(context: Context): String {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        return prefs.getString("app_language", "system") ?: "system"
+    }
 }
 
 // Shared UI Math Engine
