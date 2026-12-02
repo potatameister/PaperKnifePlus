@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import java.util.Locale
 
@@ -173,7 +174,7 @@ private fun ToolsHeader(
         ) {
             Text(
                 text = buildAnnotatedString {
-                    append("Tools")
+                    append(stringResource(R.string.tools_title))
                     withStyle(SpanStyle(color = PaperPink)) { append(".") }
                 },
                 fontWeight = FontWeight.Black,
@@ -190,7 +191,9 @@ private fun ToolsHeader(
             ) {
                 Icon(
                     imageVector = if (isListView) Icons.Outlined.GridView else Icons.Outlined.FormatListBulleted,
-                    contentDescription = if (isListView) "Switch to grid view" else "Switch to list view",
+                    contentDescription = stringResource(
+                        if (isListView) R.string.tools_switch_grid_desc else R.string.tools_switch_list_desc
+                    ),
                     modifier = Modifier.padding(8.dp).size(20.dp),
                     tint = PaperPink
                 )
@@ -212,7 +215,7 @@ private fun ToolsHeader(
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
-                        Text("Search 20+ tools...", color = Color.Gray, fontSize = 14.sp)
+                        Text(stringResource(R.string.tools_search_placeholder), color = Color.Gray, fontSize = 14.sp)
                     }
                     BasicTextField(
                         value = searchQuery,
@@ -399,14 +402,15 @@ private fun EmptyToolsState(query: String) {
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "No tools found",
+                text = stringResource(R.string.tools_no_results_title),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (query.isBlank()) "No tools available." else "Nothing matches \"$query\".",
+                text = if (query.isBlank()) stringResource(R.string.tools_no_tools_available)
+                    else stringResource(R.string.tools_no_results_query, query),
                 fontSize = 12.sp,
                 color = Color.Gray,
                 textAlign = TextAlign.Center

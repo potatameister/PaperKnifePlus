@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import java.util.Locale
 
@@ -69,7 +71,7 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
             ) {
                 Text(
                     text = buildAnnotatedString {
-                        append("History")
+                        append(stringResource(R.string.history_title))
                         withStyle(SpanStyle(color = PaperPink)) { append(".") }
                     },
                     fontWeight = FontWeight.Black,
@@ -102,7 +104,7 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Box(Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
-                            Text("Search sessions...", color = Color.Gray, fontSize = 14.sp)
+                            Text(stringResource(R.string.history_search_placeholder), color = Color.Gray, fontSize = 14.sp)
                         }
                         androidx.compose.foundation.text.BasicTextField(
                             value = searchQuery,
@@ -133,7 +135,8 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
                     Icon(Icons.Outlined.History, null, modifier = Modifier.size(64.dp).alpha(0.05f))
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        if (searchQuery.isEmpty()) "No recent activity" else "No results for \"$searchQuery\"", 
+                        if (searchQuery.isEmpty()) stringResource(R.string.history_empty)
+                        else stringResource(R.string.history_no_results, searchQuery),
                         color = Color.Gray, 
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -163,9 +166,9 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
                                     putExtra(android.content.Intent.EXTRA_STREAM, item.uri)
                                     addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                context.startActivity(android.content.Intent.createChooser(intent, "Save or Share File"))
+                                context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.history_share_chooser_title)))
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Cannot export file", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.history_export_failed), Toast.LENGTH_SHORT).show()
                             }
                         }
                     )
@@ -212,7 +215,11 @@ fun HistoryItem(entry: ActivityEntry, onClick: () -> Unit, onDownload: () -> Uni
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(entry.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                Text("${entry.tool.uppercase(Locale.getDefault())} • ${entry.size}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                Text(
+                    stringResource(R.string.common_file_meta, entry.tool.uppercase(Locale.getDefault()), entry.size),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
             }
             
             if (entry.uri != null) {
@@ -233,7 +240,7 @@ fun HistoryItem(entry: ActivityEntry, onClick: () -> Unit, onDownload: () -> Uni
             ) {
                 Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        "OPEN",
+                        stringResource(R.string.history_open),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -274,7 +281,7 @@ private fun HistoryTextDialog(entry: ActivityEntry, onDismiss: () -> Unit) {
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${entry.tool} • ${entry.size}",
+                            text = stringResource(R.string.common_file_meta, entry.tool, entry.size),
                             fontSize = 10.sp,
                             color = Color.Gray
                         )
@@ -282,7 +289,7 @@ private fun HistoryTextDialog(entry: ActivityEntry, onDismiss: () -> Unit) {
                     IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = Icons.Filled.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.history_close_desc),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -309,8 +316,8 @@ private fun HistoryTextDialog(entry: ActivityEntry, onDismiss: () -> Unit) {
                 Button(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("PaperKnife+ text", text))
-                        Toast.makeText(context, "Text copied", Toast.LENGTH_SHORT).show()
+                        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.history_clipboard_label), text))
+                        Toast.makeText(context, context.getString(R.string.history_text_copied), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(16.dp),
@@ -319,7 +326,7 @@ private fun HistoryTextDialog(entry: ActivityEntry, onDismiss: () -> Unit) {
                         contentColor = MaterialTheme.colorScheme.background
                     )
                 ) {
-                    Text("COPY TEXT", fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Text(stringResource(R.string.history_copy_text), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
                 }
             }
         }

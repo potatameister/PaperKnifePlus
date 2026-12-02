@@ -45,12 +45,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import java.util.Locale
 
@@ -191,7 +193,7 @@ private fun NewTaskHeader(onDismiss: () -> Unit) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Close new task",
+                    contentDescription = stringResource(R.string.tools_close_new_task_desc),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -201,7 +203,7 @@ private fun NewTaskHeader(onDismiss: () -> Unit) {
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "New task",
+                text = stringResource(R.string.tools_new_task_title),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -209,7 +211,7 @@ private fun NewTaskHeader(onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Choose a tool for this PDF",
+                text = stringResource(R.string.tools_new_task_subtitle),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -259,7 +261,7 @@ private fun OpenFileCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "$pageCount pages · ready to process",
+                    text = pluralStringResource(R.plurals.tools_pages_ready, pageCount, pageCount),
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -270,7 +272,7 @@ private fun OpenFileCard(
                 color = PaperPink.copy(alpha = 0.10f)
             ) {
                 Text(
-                    text = "PDF",
+                    text = stringResource(R.string.tools_pdf_badge),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Black,
@@ -311,7 +313,7 @@ private fun SearchField(
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Search tools...",
+                        text = stringResource(R.string.tools_search_tools_placeholder),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
@@ -340,7 +342,7 @@ private fun SearchField(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Clear search",
+                        contentDescription = stringResource(R.string.tools_clear_search_desc),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                         modifier = Modifier.size(15.dp)
                     )
@@ -455,7 +457,7 @@ private fun CategoryHeader(category: ToolCategory, count: Int) {
 @Composable
 private fun ResultCount(count: Int) {
     Text(
-        text = "$count ${if (count == 1) "RESULT" else "RESULTS"}",
+        text = pluralStringResource(R.plurals.tools_result_count, count, count),
         modifier = Modifier.padding(start = 2.dp, top = 2.dp),
         fontSize = 10.sp,
         fontWeight = FontWeight.Black,
@@ -479,14 +481,14 @@ private fun EmptySearchState(modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "No tools found",
+                text = stringResource(R.string.tools_no_results_title),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                text = "Try a different word.",
+                text = stringResource(R.string.tools_try_different_word),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)

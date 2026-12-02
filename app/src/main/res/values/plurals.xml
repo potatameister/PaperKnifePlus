@@ -7,4 +7,24 @@
         <item quantity="one">%1$d PAGE</item>
         <item quantity="other">%1$d PAGES</item>
     </plurals>
+
+    <!-- Tools screen -->
+    <plurals name="tools_pages_ready">
+        <item quantity="one">%1$d page · ready to process</item>
+        <item quantity="other">%1$d pages · ready to process</item>
+    </plurals>
+    <plurals name="tools_result_count">
+        <item quantity="one">%1$d RESULT</item>
+        <item quantity="other">%1$d RESULTS</item>
+    </plurals>
+
+    <!-- About screen -->
+    <plurals name="about_supporters_desc">
+        <item quantity="one">%1$d supporter who made this possible</item>
+        <item quantity="other">%1$d supporters who made this possible</item>
+    </plurals>
+    <plurals name="about_hall_people">
+        <item quantity="one">%1$d person who made PaperKnife+ possible.</item>
+        <item quantity="other">%1$d people who made PaperKnife+ possible.</item>
+    </plurals>
 </resources>

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -109,7 +110,7 @@ fun HomeView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "CORE TOOLS",
+                        text = stringResource(R.string.home_core_tools),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -127,7 +128,7 @@ fun HomeView(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "EDIT",
+                            text = stringResource(R.string.home_edit),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -166,13 +167,13 @@ fun HomeView(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    "No core tools yet",
+                                    stringResource(R.string.home_no_core_tools),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Black,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    "Tap to add tools to Home",
+                                    stringResource(R.string.home_no_core_tools_hint),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                 )
@@ -231,7 +232,7 @@ fun HomeView(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Favorite,
-                                contentDescription = "Support PaperKnife",
+                                contentDescription = stringResource(R.string.home_support_icon_desc),
                                 tint = Color(0xFFF43F5E),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -239,14 +240,14 @@ fun HomeView(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Support PaperKnife+",
+                                stringResource(R.string.home_support_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
                                 color = supportText
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                "HELP FUEL DEVELOPMENT",
+                                stringResource(R.string.home_support_subtitle),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = supportSub,
@@ -305,7 +306,7 @@ fun HomeHeader(isDarkMode: Boolean, onThemeToggle: () -> Unit) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (isDarkMode) Icons.Filled.Lightbulb else Icons.Filled.Bedtime,
-                    contentDescription = "Toggle Theme",
+                    contentDescription = stringResource(R.string.home_toggle_theme_desc),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -348,7 +349,7 @@ fun HeroCard(onSelectPdf: () -> Unit) {
         ) {
             Column(modifier = Modifier.align(Alignment.BottomStart)) {
                 Text(
-                    text = "Select PDF",
+                    text = stringResource(R.string.home_select_pdf),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Black,
                     color = textColor,
@@ -356,7 +357,7 @@ fun HeroCard(onSelectPdf: () -> Unit) {
                     lineHeight = 28.sp
                 )
                 Text(
-                    text = "TAP TO LOAD FROM DEVICE",
+                    text = stringResource(R.string.home_select_pdf_hint),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
                     color = subTextColor,
@@ -389,7 +390,7 @@ fun HeroCard(onSelectPdf: () -> Unit) {
                 shape = CircleShape
             ) {
                 Text(
-                    text = "START SESSION",
+                    text = stringResource(R.string.home_start_session),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
@@ -421,17 +422,17 @@ fun MiniHistoryBar(history: List<ActivityEntry>, onHistoryClick: () -> Unit, onO
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.History, null, modifier = Modifier.size(11.dp), tint = Color.Gray)
                 Spacer(Modifier.width(6.dp))
-                Text("RECENT ACTIVITY", fontSize = 10.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), letterSpacing = 0.8.sp)
+                Text(stringResource(R.string.home_recent_activity), fontSize = 10.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), letterSpacing = 0.8.sp)
             }
             if (history.isNotEmpty()) {
-                Text("VIEW ALL", fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 0.8.sp)
+                Text(stringResource(R.string.home_view_all), fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 0.8.sp)
             }
         }
 
         if (history.isEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                "NO RECENT SESSIONS",
+                stringResource(R.string.home_no_recent_sessions),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.Gray.copy(alpha = 0.3f)
@@ -553,14 +554,14 @@ fun MoreToolsCard(onClick: () -> Unit) {
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(
-                            text = "More Tools",
+                            text = stringResource(R.string.home_more_tools),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             letterSpacing = (-0.5).sp
                         )
                         Text(
-                            text = "FULL CATALOG",
+                            text = stringResource(R.string.home_full_catalog),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White.copy(alpha = 0.7f),

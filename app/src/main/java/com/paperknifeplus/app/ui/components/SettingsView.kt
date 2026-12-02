@@ -79,7 +79,7 @@ fun SettingsView(
             ) {
                 Text(
                     text = buildAnnotatedString {
-                        append("Settings")
+                        append(stringResource(R.string.settings_title))
                         withStyle(SpanStyle(color = PaperPink)) { append(".") }
                     },
                     fontWeight = FontWeight.Black,
@@ -113,20 +113,20 @@ fun SettingsView(
             }
 
             item {
-                SettingsGroup("APPEARANCE") {
+                SettingsGroup(stringResource(R.string.settings_appearance)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ThemeOption("System", Icons.Outlined.SettingsSuggest, currentTheme == 0, Modifier.weight(1f)) {
+                        ThemeOption(stringResource(R.string.settings_theme_system), Icons.Outlined.SettingsSuggest, currentTheme == 0, Modifier.weight(1f)) {
                             currentTheme = 0
                             onThemeChange(0)
                         }
-                        ThemeOption("Light", Icons.Outlined.LightMode, currentTheme == 1, Modifier.weight(1f)) {
+                        ThemeOption(stringResource(R.string.settings_theme_light), Icons.Outlined.LightMode, currentTheme == 1, Modifier.weight(1f)) {
                             currentTheme = 1
                             onThemeChange(1)
                         }
-                        ThemeOption("Dark", Icons.Outlined.DarkMode, currentTheme == 2, Modifier.weight(1f)) {
+                        ThemeOption(stringResource(R.string.settings_theme_dark), Icons.Outlined.DarkMode, currentTheme == 2, Modifier.weight(1f)) {
                             currentTheme = 2
                             onThemeChange(2)
                         }
@@ -135,11 +135,11 @@ fun SettingsView(
             }
 
             item {
-                SettingsGroup("USER PROFILE") {
+                SettingsGroup(stringResource(R.string.settings_user_profile)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                        Text("DEFAULT AUTHOR", fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.settings_default_author), fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text("This name is automatically added to the 'Author' field in the metadata of every PDF you save.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                        Text(stringResource(R.string.settings_default_author_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                         Spacer(Modifier.height(12.dp))
                         TextField(
                             value = autoAuthor,
@@ -147,7 +147,7 @@ fun SettingsView(
                                 autoAuthor = it
                                 PreferencesManager.setDefaultAuthor(context, it)
                             },
-                            placeholder = { Text("e.g. John Doe", fontSize = 14.sp) },
+                            placeholder = { Text(stringResource(R.string.settings_author_placeholder), fontSize = 14.sp) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -163,19 +163,19 @@ fun SettingsView(
             }
 
             item {
-                SettingsGroup("PRIVACY & STORAGE") {
-                    SettingsItem(Icons.Outlined.AutoDelete, "Auto-Delete History", when(historyRetention) {
-                        0 -> "Unlimited (Never delete)"
-                        1 -> "Delete after 24 hours"
-                        7 -> "Delete after 7 days"
-                        else -> "Delete after 30 days"
+                SettingsGroup(stringResource(R.string.settings_privacy_storage)) {
+                    SettingsItem(Icons.Outlined.AutoDelete, stringResource(R.string.settings_auto_delete_title), when(historyRetention) {
+                        0 -> stringResource(R.string.settings_retention_unlimited_summary)
+                        1 -> stringResource(R.string.settings_retention_24h_summary)
+                        7 -> stringResource(R.string.settings_retention_7d_summary)
+                        else -> stringResource(R.string.settings_retention_30d_summary)
                     }) {
                         showRetentionDialog = true
                     }
-                    SettingsItem(Icons.Outlined.DeleteSweep, "Clear History", "Wipe all session history now") {
+                    SettingsItem(Icons.Outlined.DeleteSweep, stringResource(R.string.settings_clear_history_title), stringResource(R.string.settings_clear_history_desc)) {
                         showClearConfirm = true
                     }
-                    SettingsItem(Icons.Outlined.DeleteForever, "Clear Cache", "Purge all temporary documents and previews") {
+                    SettingsItem(Icons.Outlined.DeleteForever, stringResource(R.string.settings_clear_cache_title), stringResource(R.string.settings_clear_cache_desc)) {
                         val cacheDir = context.cacheDir
                         val previewsDir = cacheDir.resolve("pdf_previews")
                         
@@ -204,31 +204,31 @@ fun SettingsView(
                             success = false 
                         }
                         
-                        if (success) Toast.makeText(context, "Cache cleared successfully", Toast.LENGTH_SHORT).show()
-                        else Toast.makeText(context, "Partial cache clear", Toast.LENGTH_SHORT).show()
+                        if (success) Toast.makeText(context, context.getString(R.string.settings_cache_cleared), Toast.LENGTH_SHORT).show()
+                        else Toast.makeText(context, context.getString(R.string.settings_cache_partial), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
 
             item {
-                SettingsGroup("COMMUNITY") {
-                    SettingsItem(Icons.Outlined.Info, "About PaperKnife+", "Our mission and how it works") { onNavigateToAbout("main") }
-                    SettingsItem(Icons.Outlined.FavoriteBorder, "Support Us", "Help support development", accentColor = Color(0xFFE11D48)) {
+                SettingsGroup(stringResource(R.string.settings_community)) {
+                    SettingsItem(Icons.Outlined.Info, stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_desc)) { onNavigateToAbout("main") }
+                    SettingsItem(Icons.Outlined.FavoriteBorder, stringResource(R.string.settings_support_title), stringResource(R.string.settings_support_desc), accentColor = Color(0xFFE11D48)) {
                         try {
                             context.startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse("https://potatameister.github.io/support"))
                             )
                         } catch (_: Exception) {
-                            Toast.makeText(context, "Cannot open link", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_cannot_open_link), Toast.LENGTH_SHORT).show()
                         }
                     }
-                    SettingsItem(Icons.Outlined.StarOutline, "Hall of Fame", "The legends who made this possible", accentColor = Color(0xFFFFD700)) { onNavigateToAbout("hall") }
+                    SettingsItem(Icons.Outlined.StarOutline, stringResource(R.string.settings_hall_title), stringResource(R.string.settings_hall_desc), accentColor = Color(0xFFFFD700)) { onNavigateToAbout("hall") }
                 }
             }
 
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("PaperKnife+ V1.2", fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text(stringResource(R.string.settings_version_footer), fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 }
             }
         }
@@ -238,10 +238,15 @@ fun SettingsView(
     if (showRetentionDialog) {
         AlertDialog(
             onDismissRequest = { showRetentionDialog = false },
-            title = { Text("Auto-Delete History", fontWeight = FontWeight.Black) },
+            title = { Text(stringResource(R.string.settings_auto_delete_title), fontWeight = FontWeight.Black) },
             text = {
                 Column {
-                    val options = listOf(0 to "Unlimited", 1 to "24 Hours", 7 to "7 Days", 30 to "30 Days")
+                    val options = listOf(
+                        0 to stringResource(R.string.settings_retention_unlimited),
+                        1 to stringResource(R.string.settings_retention_24h),
+                        7 to stringResource(R.string.settings_retention_7d),
+                        30 to stringResource(R.string.settings_retention_30d)
+                    )
                     options.forEach { (days, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable {
@@ -265,20 +270,20 @@ fun SettingsView(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Clear History?", fontWeight = FontWeight.Black) },
-            text = { Text("This will permanently remove all entries from your history tab. This cannot be undone.") },
+            title = { Text(stringResource(R.string.settings_clear_history_confirm_title), fontWeight = FontWeight.Black) },
+            text = { Text(stringResource(R.string.settings_clear_history_confirm_body)) },
             confirmButton = {
                 Button(
                     onClick = {
                         SessionManager.clearHistory()
                         showClearConfirm = false
-                        Toast.makeText(context, "History wiped", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.settings_history_wiped), Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Gray.copy(alpha = 0.2f), contentColor = MaterialTheme.colorScheme.onSurface)
-                ) { Text("WIPE EVERYTHING", fontWeight = FontWeight.Black) }
+                ) { Text(stringResource(R.string.settings_wipe_everything), fontWeight = FontWeight.Black) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("CANCEL", color = PaperPink) }
+                TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.settings_cancel), color = PaperPink) }
             }
         )
     }

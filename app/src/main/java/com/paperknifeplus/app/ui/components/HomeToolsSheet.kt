@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 
 private const val MAX_HOME_TOOLS = 8
 
@@ -84,7 +85,7 @@ fun HomeToolsSheet(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.home_tools_close_desc),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -92,7 +93,7 @@ fun HomeToolsSheet(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Home tools",
+                            text = stringResource(R.string.home_tools_title),
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -103,7 +104,7 @@ fun HomeToolsSheet(
                             modifier = Modifier.padding(top = 2.dp)
                         ) {
                             Text(
-                                text = "Choose up to $MAX_HOME_TOOLS",
+                                text = stringResource(R.string.home_tools_choose_up_to, MAX_HOME_TOOLS),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -114,7 +115,7 @@ fun HomeToolsSheet(
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                             ) {
                                 Text(
-                                    text = "${selectedIds.size}/$MAX_HOME_TOOLS",
+                                    text = stringResource(R.string.home_tools_count_selected, selectedIds.size, MAX_HOME_TOOLS),
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
@@ -129,7 +130,7 @@ fun HomeToolsSheet(
                         enabled = !isDefault
                     ) {
                         Text(
-                            text = "RESET",
+                            text = stringResource(R.string.home_tools_reset),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             color = if (isDefault) {
@@ -182,7 +183,7 @@ fun HomeToolsSheet(
                         contentColor = MaterialTheme.colorScheme.background
                     )
                 ) {
-                    Text("DONE", fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.8.sp)
+                    Text(stringResource(R.string.home_tools_done), fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.8.sp)
                 }
             }
         }
