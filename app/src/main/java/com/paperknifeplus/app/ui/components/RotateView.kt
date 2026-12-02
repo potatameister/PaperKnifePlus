@@ -26,10 +26,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -126,12 +128,24 @@ fun RotateView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Rotate", "rotate", "Fixed orientation", ToolCatalog.icon("rotate"), saveUri, pageCount)
+                        SessionManager.addEntry(
+                            fileName,
+                            context.getString(R.string.tool_rotate_name),
+                            "rotate",
+                            context.getString(R.string.tool_rotate_history_size),
+                            ToolCatalog.icon("rotate"),
+                            saveUri,
+                            pageCount
+                        )
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.tool_rotate_error, e.message),
+                            Toast.LENGTH_LONG
+                        ).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -147,7 +161,7 @@ fun RotateView(
                 ToolTopBar(
                     toolId = "rotate",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_rotate_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -156,7 +170,7 @@ fun RotateView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Preparing document...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_rotate_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -164,8 +178,8 @@ fun RotateView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("rotate"),
-                            title = "Tap to enter file",
-                            subtitle = "ROTATE ANY PDF DOCUMENT",
+                            title = stringResource(R.string.tool_rotate_select_title),
+                            subtitle = stringResource(R.string.tool_rotate_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -180,7 +194,7 @@ fun RotateView(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(fileName, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val changed = pageRotations.values.count { it != 0 }
-                                    Text("$changed / $pageCount PAGES MODIFIED", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                                    Text(stringResource(R.string.tool_rotate_modified_count, changed, pageCount), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
                                 }
                                 
                                 TextButton(onClick = { 
@@ -189,7 +203,7 @@ fun RotateView(
                                 }) {
                                     Icon(Icons.Filled.RotateRight, null, modifier = Modifier.size(16.dp), tint = accentColor)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("ROTATE ALL 90°", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor)
+                                    Text(stringResource(R.string.tool_rotate_all), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor)
                                 }
                             }
 
@@ -207,7 +221,7 @@ fun RotateView(
                                     Icon(Icons.Filled.Info, null, tint = accentColor, modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "Tap page to rotate",
+                                        text = stringResource(R.string.tool_rotate_tap_hint),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = accentColor
@@ -237,7 +251,7 @@ fun RotateView(
                                 shape = RoundedCornerShape(20.dp), 
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("SAVE ROTATED PDF", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(stringResource(R.string.tool_rotate_action), fontWeight = FontWeight.Black, color = Color.White)
                             }
                         }
                     }
@@ -246,7 +260,7 @@ fun RotateView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Applying rotations to document...",
+                            text = stringResource(R.string.tool_rotate_processing),
                             current = 0,
                             total = 0,
                             showWarning = showLoadingWarning
@@ -254,8 +268,8 @@ fun RotateView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Rotate Complete",
-                            subMessage = "Orientation updated successfully",
+                            message = stringResource(R.string.tool_rotate_success_title),
+                            subMessage = stringResource(R.string.tool_rotate_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -299,7 +313,7 @@ fun RotateView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) { 
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_rotate_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false 
                                 }
                             }

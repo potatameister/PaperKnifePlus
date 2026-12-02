@@ -28,4 +28,42 @@
         <item quantity="one">%1$d orang yang membuat PaperKnife+ terwujud.</item>
         <item quantity="other">%1$d orang yang membuat PaperKnife+ terwujud.</item>
     </plurals>
+
+    <!-- Tool screens batch 4a: TODO translate to Indonesian (values mirror English for now) -->
+    <plurals name="tool_merge_action_merge">
+        <item quantity="one">MERGE %1$d FILE</item>
+        <item quantity="other">MERGE %1$d FILES</item>
+    </plurals>
+    <plurals name="tool_merge_success_sub">
+        <item quantity="one">Successfully joined %1$d document</item>
+        <item quantity="other">Successfully joined %1$d documents</item>
+    </plurals>
+    <plurals name="tool_merge_history_size">
+        <item quantity="one">%1$d file joined</item>
+        <item quantity="other">%1$d files joined</item>
+    </plurals>
+    <plurals name="tool_split_extract_action">
+        <item quantity="one">EXTRACT %1$d PAGE</item>
+        <item quantity="other">EXTRACT %1$d PAGES</item>
+    </plurals>
+    <plurals name="tool_split_history_size">
+        <item quantity="one">%1$d page extracted</item>
+        <item quantity="other">%1$d pages extracted</item>
+    </plurals>
+    <plurals name="tool_protect_file_meta">
+        <item quantity="one">%1$s • %2$d PAGE</item>
+        <item quantity="other">%1$s • %2$d PAGES</item>
+    </plurals>
+    <plurals name="tool_unlock_file_meta">
+        <item quantity="one">%1$s • %2$d PAGE</item>
+        <item quantity="other">%1$s • %2$d PAGES</item>
+    </plurals>
+    <plurals name="tool_delete_action">
+        <item quantity="one">DELETE %1$d PAGE</item>
+        <item quantity="other">DELETE %1$d PAGES</item>
+    </plurals>
+    <plurals name="tool_delete_history_size">
+        <item quantity="one">%1$d page removed</item>
+        <item quantity="other">%1$d pages removed</item>
+    </plurals>
 </resources>

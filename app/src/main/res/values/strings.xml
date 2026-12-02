@@ -326,4 +326,131 @@
     <string name="home_tools_count_selected">%1$d/%2$d</string>
     <string name="home_tools_reset">RESET</string>
     <string name="home_tools_done">DONE</string>
+
+    <!-- Tool screen: Merge -->
+    <string name="tool_merge_change">CHANGE</string>
+    <string name="tool_merge_loading">Reading files...</string>
+    <string name="tool_merge_select_title">Tap to choose files</string>
+    <string name="tool_merge_select_subtitle">SELECT MULTIPLE PDFS</string>
+    <string name="tool_merge_drag_drop_soon">Drag and drop coming soon</string>
+    <string name="tool_merge_add_more">ADD MORE FILES</string>
+    <string name="tool_merge_unlock_all">UNLOCK ALL FILES FIRST</string>
+    <string name="tool_merge_processing">Merging documents...</string>
+    <string name="tool_merge_success_title">Merge Complete</string>
+    <string name="tool_merge_preview_title">Merged PDF</string>
+    <string name="tool_merge_invalid_password">Invalid Password</string>
+    <string name="tool_merge_locked">LOCKED</string>
+    <string name="tool_merge_failed">Merge failed: %1$s</string>
+
+    <!-- Tool screen: Split -->
+    <string name="tool_split_change">CHANGE</string>
+    <string name="tool_split_loading">Preparing document...</string>
+    <string name="tool_split_select_title">Tap to enter file</string>
+    <string name="tool_split_select_subtitle">SPLIT PDF INTO PARTS</string>
+    <string name="tool_split_selected_count">%1$d / %2$d PAGES SELECTED</string>
+    <string name="tool_split_enter_range">ENTER RANGE</string>
+    <string name="tool_split_hide_range">HIDE RANGE</string>
+    <string name="tool_split_select_all">SELECT ALL</string>
+    <string name="tool_split_clear_all">CLEAR ALL</string>
+    <string name="tool_split_range_label">Example: 1-5, 8, 11-13</string>
+    <string name="tool_split_range_tip">Tip: Use commas for lists and dashes for spans.</string>
+    <string name="tool_split_processing">Extracting specified pages...</string>
+    <string name="tool_split_success_title">Split Complete</string>
+    <string name="tool_split_success_sub">Selected pages saved successfully</string>
+    <string name="tool_split_invalid_password">Invalid Password</string>
+    <string name="tool_split_error">Error: %1$s</string>
+
+    <!-- Tool screen: Compress -->
+    <string name="tool_compress_change">CHANGE</string>
+    <string name="tool_compress_loading">Analyzing file structure...</string>
+    <string name="tool_compress_select_title">Tap to enter file</string>
+    <string name="tool_compress_select_subtitle">OPTIMIZE ANY PDF DOCUMENT</string>
+    <string name="tool_compress_level_title">COMPRESSION LEVEL</string>
+    <string name="tool_compress_level_basic">Basic</string>
+    <string name="tool_compress_level_recommended">Recommended</string>
+    <string name="tool_compress_level_extreme">Extreme</string>
+    <string name="tool_compress_level_basic_desc">Keeps high visual fidelity</string>
+    <string name="tool_compress_level_recommended_desc">Best balance of size and quality</string>
+    <string name="tool_compress_level_extreme_desc">Smallest file, lower image quality</string>
+    <string name="tool_compress_action">COMPRESS &amp; SAVE PDF</string>
+    <string name="tool_compress_processing">Optimizing document size...</string>
+    <string name="tool_compress_success_title">Compression Complete</string>
+    <string name="tool_compress_space_saved">Saved %1$d%% • %2$s</string>
+    <string name="tool_compress_no_reduction">No size reduction</string>
+    <string name="tool_compress_estimate_pending">Estimating compressed size...</string>
+    <string name="tool_compress_estimate_reduction">Estimated reduction</string>
+    <string name="tool_compress_estimate_size">Size estimate</string>
+    <string name="tool_compress_original_size">Original size</string>
+    <string name="tool_compress_size_arrow">%1$s → %2$s</string>
+    <string name="tool_compress_savings_badge">-%1$d%%</string>
+    <string name="tool_compress_percent_badge">%1$d%%</string>
+    <string name="tool_compress_invalid_password">Invalid Password</string>
+    <string name="tool_compress_error">Error: %1$s</string>
+    <string name="tool_compress_output_error">Cannot open output file</string>
+    <string name="tool_compress_history_size">Optimized</string>
+
+    <!-- Tool screen: Protect -->
+    <string name="tool_protect_change">CHANGE</string>
+    <string name="tool_protect_loading">Preparing document...</string>
+    <string name="tool_protect_select_title">Tap to enter file</string>
+    <string name="tool_protect_select_subtitle">PROTECT ANY PDF DOCUMENT</string>
+    <string name="tool_protect_set_title">SET PROTECTION</string>
+    <string name="tool_protect_password_label">New Password</string>
+    <string name="tool_protect_warning">PaperKnife+ cannot recover lost passwords.</string>
+    <string name="tool_protect_action">PROTECT &amp; SAVE</string>
+    <string name="tool_protect_processing">Applying encryption policy...</string>
+    <string name="tool_protect_success_title">Protect Complete</string>
+    <string name="tool_protect_success_sub">Document encrypted with password</string>
+    <string name="tool_protect_invalid_password">Invalid Password</string>
+    <string name="tool_protect_error">Error: %1$s</string>
+    <string name="tool_protect_history_size">Encrypted</string>
+
+    <!-- Tool screen: Unlock -->
+    <string name="tool_unlock_change">CHANGE</string>
+    <string name="tool_unlock_loading">Preparing document...</string>
+    <string name="tool_unlock_select_title">Tap to select locked file</string>
+    <string name="tool_unlock_select_subtitle">REMOVE PASSWORD PROTECTION</string>
+    <string name="tool_unlock_unlocked_title">DOCUMENT UNLOCKED</string>
+    <string name="tool_unlock_ready">Ready to save without restrictions.</string>
+    <string name="tool_unlock_action">SAVE UNRESTRICTED PDF</string>
+    <string name="tool_unlock_processing">Decrypting document...</string>
+    <string name="tool_unlock_success_title">File Unlocked</string>
+    <string name="tool_unlock_success_sub">Password protection removed</string>
+    <string name="tool_unlock_not_encrypted">File is not encrypted</string>
+    <string name="tool_unlock_invalid_password">Invalid Password</string>
+    <string name="tool_unlock_error">Error: %1$s</string>
+    <string name="tool_unlock_history_size">Decrypted</string>
+
+    <!-- Tool screen: Rotate -->
+    <string name="tool_rotate_change">CHANGE</string>
+    <string name="tool_rotate_loading">Preparing document...</string>
+    <string name="tool_rotate_select_title">Tap to enter file</string>
+    <string name="tool_rotate_select_subtitle">ROTATE ANY PDF DOCUMENT</string>
+    <string name="tool_rotate_modified_count">%1$d / %2$d PAGES MODIFIED</string>
+    <string name="tool_rotate_all">ROTATE ALL 90°</string>
+    <string name="tool_rotate_tap_hint">Tap page to rotate</string>
+    <string name="tool_rotate_action">SAVE ROTATED PDF</string>
+    <string name="tool_rotate_processing">Applying rotations to document...</string>
+    <string name="tool_rotate_success_title">Rotate Complete</string>
+    <string name="tool_rotate_success_sub">Orientation updated successfully</string>
+    <string name="tool_rotate_invalid_password">Invalid Password</string>
+    <string name="tool_rotate_error">Error: %1$s</string>
+    <string name="tool_rotate_history_size">Fixed orientation</string>
+
+    <!-- Tool screen: Delete -->
+    <string name="tool_delete_loading">Preparing document...</string>
+    <string name="tool_delete_select_title">Tap to enter file</string>
+    <string name="tool_delete_select_subtitle">DELETE PAGES INSTANTLY</string>
+    <string name="tool_delete_marked_count">%1$d / %2$d MARKED FOR DELETION</string>
+    <string name="tool_delete_enter_range">ENTER RANGE</string>
+    <string name="tool_delete_hide_range">HIDE RANGE</string>
+    <string name="tool_delete_select_all">SELECT ALL</string>
+    <string name="tool_delete_clear_all">CLEAR ALL</string>
+    <string name="tool_delete_range_label">Example: 2, 4-6, 9</string>
+    <string name="tool_delete_range_tip">Tip: Pages selected in grid will be removed.</string>
+    <string name="tool_delete_processing">Removing selected pages...</string>
+    <string name="tool_delete_success_title">Delete Complete</string>
+    <string name="tool_delete_success_sub">Selected pages were removed</string>
+    <string name="tool_delete_invalid_password">Invalid Password</string>
+    <string name="tool_delete_error">Error: %1$s</string>
 </resources>

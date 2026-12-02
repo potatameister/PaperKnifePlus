@@ -19,12 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.LocalImageLoader
 import coil.compose.rememberAsyncImagePainter
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import java.io.File
@@ -122,7 +124,7 @@ fun CompressView(
                 try {
                     if (cached != null && cached.exists()) {
                         val output = context.contentResolver.openOutputStream(saveUri, "w")
-                            ?: throw IllegalStateException("Cannot open output file")
+                            ?: throw IllegalStateException(context.getString(R.string.tool_compress_output_error))
                         output.use { out ->
                             cached.inputStream().use { input -> input.copyTo(out) }
                         }
@@ -151,18 +153,34 @@ fun CompressView(
                         estimatedSizeBytes = 0L
                         processingTime = timeStr
                         spaceSavedText = if (savedPercent > 0) {
-                            "Saved $savedPercent% • ${formatSize(newDetails.sizeBytes)}"
+                            context.getString(
+                                R.string.tool_compress_space_saved,
+                                savedPercent,
+                                formatSize(newDetails.sizeBytes)
+                            )
                         } else {
-                            "No size reduction"
+                            context.getString(R.string.tool_compress_no_reduction)
                         }
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Compress", "compress", "Optimized", ToolCatalog.icon("compress"), saveUri, finalCount)
+                        SessionManager.addEntry(
+                            fileName,
+                            context.getString(R.string.tool_compress_name),
+                            "compress",
+                            context.getString(R.string.tool_compress_history_size),
+                            ToolCatalog.icon("compress"),
+                            saveUri,
+                            finalCount
+                        )
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.tool_compress_error, e.message),
+                            Toast.LENGTH_LONG
+                        ).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -208,7 +226,7 @@ fun CompressView(
                 ToolTopBar(
                     toolId = "compress",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_compress_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -217,7 +235,7 @@ fun CompressView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Analyzing file structure...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_compress_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -225,8 +243,8 @@ fun CompressView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("compress"),
-                            title = "Tap to enter file",
-                            subtitle = "OPTIMIZE ANY PDF DOCUMENT",
+                            title = stringResource(R.string.tool_compress_select_title),
+                            subtitle = stringResource(R.string.tool_compress_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -273,7 +291,7 @@ fun CompressView(
                             )
 
                             Spacer(Modifier.height(12.dp))
-                            Text("COMPRESSION LEVEL", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
+                            Text(stringResource(R.string.tool_compress_level_title), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
                             Spacer(Modifier.height(8.dp))
 
                             Row(
@@ -294,7 +312,13 @@ fun CompressView(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(
-                                                text = level,
+                                                text = stringResource(
+                                                    when (level) {
+                                                        "Extreme" -> R.string.tool_compress_level_extreme
+                                                        "Recommended" -> R.string.tool_compress_level_recommended
+                                                        else -> R.string.tool_compress_level_basic
+                                                    }
+                                                ),
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.Black,
                                                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
@@ -307,11 +331,13 @@ fun CompressView(
 
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = when (compressionLevel) {
-                                    "Extreme" -> "Smallest file, lower image quality"
-                                    "Recommended" -> "Best balance of size and quality"
-                                    else -> "Keeps high visual fidelity"
-                                },
+                                text = stringResource(
+                                    when (compressionLevel) {
+                                        "Extreme" -> R.string.tool_compress_level_extreme_desc
+                                        "Recommended" -> R.string.tool_compress_level_recommended_desc
+                                        else -> R.string.tool_compress_level_basic_desc
+                                    }
+                                ),
                                 modifier = Modifier.fillMaxWidth(),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
@@ -331,7 +357,7 @@ fun CompressView(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("COMPRESS & SAVE PDF", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(stringResource(R.string.tool_compress_action), fontWeight = FontWeight.Black, color = Color.White)
                             }
                             Spacer(Modifier.height(16.dp))
                         }
@@ -341,7 +367,7 @@ fun CompressView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = if (unlockPassword.isEmpty()) null else unlockPassword,
-                            text = "Optimizing document size...",
+                            text = stringResource(R.string.tool_compress_processing),
                             current = progressPage,
                             total = pageCount,
                             showWarning = showLoadingWarning
@@ -349,8 +375,8 @@ fun CompressView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Compression Complete",
-                            subMessage = spaceSavedText.ifBlank { "Saved successfully" },
+                            message = stringResource(R.string.tool_compress_success_title),
+                            subMessage = spaceSavedText.ifBlank { stringResource(R.string.common_saved_successfully) },
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -391,13 +417,13 @@ fun CompressView(
                                         currentState = ToolState.CONFIGURING
                                         fileToUnlock = null
                                     } else {
-                                        Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.tool_compress_invalid_password), Toast.LENGTH_SHORT).show()
                                     }
                                     isFileLoading = false 
                                 }
                             } else {
                                 withContext(Dispatchers.Main) { 
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_compress_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false 
                                 }
                             }
@@ -452,12 +478,14 @@ private fun CompressionEstimateCard(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = when {
-                        isEstimating -> "Estimating compressed size..."
-                        estimatedBytes > 0 && savings > 0 -> "Estimated reduction"
-                        estimatedBytes > 0 -> "Size estimate"
-                        else -> "Original size"
-                    },
+                    text = stringResource(
+                        when {
+                            isEstimating -> R.string.tool_compress_estimate_pending
+                            estimatedBytes > 0 && savings > 0 -> R.string.tool_compress_estimate_reduction
+                            estimatedBytes > 0 -> R.string.tool_compress_estimate_size
+                            else -> R.string.tool_compress_original_size
+                        }
+                    ),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
                     color = accentColor,
@@ -467,7 +495,11 @@ private fun CompressionEstimateCard(
                 Text(
                     text = when {
                         isEstimating -> formatSize(originalBytes)
-                        estimatedBytes > 0 -> "${formatSize(originalBytes)} → ${formatSize(estimatedBytes)}"
+                        estimatedBytes > 0 -> stringResource(
+                            R.string.tool_compress_size_arrow,
+                            formatSize(originalBytes),
+                            formatSize(estimatedBytes)
+                        )
                         else -> formatSize(originalBytes)
                     },
                     fontSize = 13.sp,
@@ -493,7 +525,7 @@ private fun CompressionEstimateCard(
                         }
                     ) {
                         Text(
-                            text = if (savings > 0) "-$savings%" else "0%",
+                            text = if (savings > 0) stringResource(R.string.tool_compress_savings_badge, savings) else stringResource(R.string.tool_compress_percent_badge, 0),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Black,

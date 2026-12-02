@@ -31,11 +31,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.data.image.PdfPageRequest
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -156,12 +159,28 @@ fun MergeView(
                     withContext(Dispatchers.Main) {
                         processingTime = timeStr
                         mergedUri = saveUri
-                        SessionManager.addEntry(getUriDetails(context, saveUri).name, "Merge", "merge", "${selectedFiles.size} files joined", ToolCatalog.icon("merge"), saveUri, finalCount)
+                        SessionManager.addEntry(
+                            getUriDetails(context, saveUri).name,
+                            context.getString(R.string.tool_merge_name),
+                            "merge",
+                            context.resources.getQuantityString(
+                                R.plurals.tool_merge_history_size,
+                                selectedFiles.size,
+                                selectedFiles.size
+                            ),
+                            ToolCatalog.icon("merge"),
+                            saveUri,
+                            finalCount
+                        )
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Merge failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.tool_merge_failed, e.message),
+                            Toast.LENGTH_LONG
+                        ).show()
                         currentState = ToolState.CONFIGURING
                     }
                 } finally {
@@ -179,7 +198,7 @@ fun MergeView(
                 ToolTopBar(
                     toolId = "merge",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_merge_change),
                     onAction = { selectedFiles = emptyList(); currentState = ToolState.SELECTING },
                     showAction = selectedFiles.isNotEmpty() && currentState == ToolState.CONFIGURING,
                 )
@@ -188,7 +207,7 @@ fun MergeView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Reading files...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_merge_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -196,8 +215,8 @@ fun MergeView(
                             onSelect = { pickLauncher.launch("application/pdf") },
                             isDark = isDark,
                             icon = ToolCatalog.icon("merge"),
-                            title = "Tap to choose files",
-                            subtitle = "SELECT MULTIPLE PDFS",
+                            title = stringResource(R.string.tool_merge_select_title),
+                            subtitle = stringResource(R.string.tool_merge_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)
                         )
@@ -212,7 +231,7 @@ fun MergeView(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Drag and drop coming soon", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                                Text(stringResource(R.string.tool_merge_drag_drop_soon), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                             }
 
                             LazyColumn(
@@ -272,7 +291,7 @@ fun MergeView(
                                         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Filled.Add, null, tint = accentColor)
                                             Spacer(Modifier.width(8.dp))
-                                            Text("ADD MORE FILES", fontSize = 11.sp, fontWeight = FontWeight.Black, color = accentColor)
+                                            Text(stringResource(R.string.tool_merge_add_more), fontSize = 11.sp, fontWeight = FontWeight.Black, color = accentColor)
                                         }
                                     }
                                 }
@@ -290,7 +309,18 @@ fun MergeView(
                                     disabledContainerColor = accentColor.copy(alpha = 0.3f)
                                 )
                             ) {
-                                Text(if (allReady) "MERGE ${selectedFiles.size} FILES" else "UNLOCK ALL FILES FIRST", fontWeight = FontWeight.Black)
+                                Text(
+                                    text = if (allReady) {
+                                        pluralStringResource(
+                                            R.plurals.tool_merge_action_merge,
+                                            selectedFiles.size,
+                                            selectedFiles.size
+                                        )
+                                    } else {
+                                        stringResource(R.string.tool_merge_unlock_all)
+                                    },
+                                    fontWeight = FontWeight.Black
+                                )
                             }
                         }
                     }
@@ -300,7 +330,7 @@ fun MergeView(
                             accentColor = accentColor,
                             uri = selectedFiles.firstOrNull()?.decryptedUri ?: selectedFiles.firstOrNull()?.uri,
                             password = if (selectedFiles.firstOrNull()?.decryptedUri != null) null else selectedFiles.firstOrNull()?.password,
-                            text = "Merging documents...",
+                            text = stringResource(R.string.tool_merge_processing),
                             current = progressCount,
                             total = selectedFiles.size,
                             showWarning = false
@@ -308,12 +338,26 @@ fun MergeView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Merge Complete",
-                            subMessage = "Successfully joined ${selectedFiles.size} documents",
+                            message = stringResource(R.string.tool_merge_success_title),
+                            subMessage = pluralStringResource(
+                                R.plurals.tool_merge_success_sub,
+                                selectedFiles.size,
+                                selectedFiles.size
+                            ),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { selectedFiles = emptyList(); mergedUri = null; currentState = ToolState.SELECTING },
-                            onPreview = { mergedUri?.let { uri -> scope.launch { onOpenPreview(uri, "Merged PDF", getPageCount(context, uri, null)) } } },
+                            onPreview = {
+                                mergedUri?.let { uri ->
+                                    scope.launch {
+                                        onOpenPreview(
+                                            uri,
+                                            context.getString(R.string.tool_merge_preview_title),
+                                            getPageCount(context, uri, null)
+                                        )
+                                    }
+                                }
+                            },
                             accentColor = accentColor
                         )
                     }
@@ -339,7 +383,7 @@ fun MergeView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_merge_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false
                                 }
                             }
@@ -405,7 +449,7 @@ fun MergeFileListItem(
                     color = Color.Black.copy(0.6f),
                     shape = CircleShape
                 ) {
-                    Text("${index + 1}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
+                    Text(text = "${index + 1}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
                 }
             }
             
@@ -414,7 +458,7 @@ fun MergeFileListItem(
                 Text(file.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(file.size, fontSize = 11.sp, color = Color.Gray)
                 if (file.isLocked && !file.isUnlocked) {
-                    Text("LOCKED", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor)
+                    Text(stringResource(R.string.tool_merge_locked), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor)
                 }
             }
             
