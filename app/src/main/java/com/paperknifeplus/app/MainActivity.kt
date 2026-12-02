@@ -1,6 +1,9 @@
 package com.paperknifeplus.app
 
+import android.content.Context
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -42,6 +45,24 @@ import com.paperknifeplus.app.ui.theme.PaperPink
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        // API 33+ uses the framework per-app LocaleManager (and the system-provided
+        // configuration). Below 33, apply the saved language by wrapping the base
+        // context; the settings picker calls recreate() to pick this up.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            super.attachBaseContext(newBase)
+            return
+        }
+        val tag = PreferencesManager.getAppLanguage(newBase)
+        if (tag == "system") {
+            super.attachBaseContext(newBase)
+            return
+        }
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(java.util.Locale.forLanguageTag(tag))
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

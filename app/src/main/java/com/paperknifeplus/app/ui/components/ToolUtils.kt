@@ -88,8 +88,8 @@ object PreferencesManager {
         return raw.split(",").filter { it.isNotBlank() }
     }
 
-    // TODO(locale): wire a picker in SettingsView and apply the choice through
-    // AppCompatDelegate/AndroidX LocaleManager once the UI is added.
+    // Persisted app language. Applied by LocaleManager on API 33+ and by
+    // MainActivity.attachBaseContext on API 24-32 (see SettingsView picker).
     fun setAppLanguage(context: Context, languageTag: String) {
         val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("app_language", languageTag).apply()

@@ -3,4 +3,6 @@
     <string name="language_section_title">Bahasa</string>
     <string name="language_system_default">Ikuti pengaturan sistem</string>
     <string name="language_name">Bahasa Indonesia</string>
+    <string name="language_option_english">Inggris</string>
+    <string name="language_option_indonesian">Bahasa Indonesia</string>
 </resources>

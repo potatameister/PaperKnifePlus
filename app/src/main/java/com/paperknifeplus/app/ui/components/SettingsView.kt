@@ -2,6 +2,8 @@ package com.paperknifeplus.app.ui.components
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.LocaleList
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 
 @Composable
@@ -43,6 +47,24 @@ fun SettingsView(
     var autoAuthor by remember { mutableStateOf(PreferencesManager.getDefaultAuthor(context)) }
     var currentTheme by remember { mutableIntStateOf(PreferencesManager.getTheme(context)) }
     var historyRetention by remember { mutableIntStateOf(PreferencesManager.getHistoryRetention(context)) }
+    var currentLanguage by remember { mutableStateOf(PreferencesManager.getAppLanguage(context)) }
+
+    val applyLanguage: (String) -> Unit = { tag ->
+        currentLanguage = tag
+        PreferencesManager.setAppLanguage(context, tag)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+ per-app locale: the system recreates the activity with
+            // the new configuration and records the choice in system settings.
+            context.getSystemService(android.app.LocaleManager::class.java)
+                ?.setApplicationLocales(
+                    if (tag == "system") LocaleList.getEmptyLocaleList()
+                    else LocaleList.forLanguageTags(tag)
+                )
+        } else {
+            // API 24-32: preference is re-applied in attachBaseContext on recreate.
+            (context as? android.app.Activity)?.recreate()
+        }
+    }
     
     var showRetentionDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -75,6 +97,22 @@ fun SettingsView(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
+                SettingsGroup(stringResource(R.string.language_section_title).uppercase()) {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        LanguageOption(stringResource(R.string.language_system_default), currentLanguage == "system") {
+                            applyLanguage("system")
+                        }
+                        LanguageOption(stringResource(R.string.language_option_english), currentLanguage == "en") {
+                            applyLanguage("en")
+                        }
+                        LanguageOption(stringResource(R.string.language_option_indonesian), currentLanguage == "in") {
+                            applyLanguage("in")
+                        }
+                    }
+                }
+            }
+
+            item {
                 SettingsGroup("APPEARANCE") {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -96,8 +134,6 @@ fun SettingsView(
                 }
             }
 
-            // TODO(locale): add a LANGUAGE settings group here once the full string
-            // extraction is done. Backend key: PreferencesManager.get/setAppLanguage.
             item {
                 SettingsGroup("USER PROFILE") {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
@@ -265,6 +301,30 @@ fun ThemeOption(label: String, icon: ImageVector, selected: Boolean, modifier: M
             Spacer(Modifier.height(8.dp))
             Text(label, fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (selected) PaperPink else Color.Gray)
         }
+    }
+}
+
+@Composable
+fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = PaperPink)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
