@@ -1,6 +1,5 @@
 package com.paperknifeplus.app.ui.components
 
-import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -10,36 +9,30 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.paperknifeplus.app.R
-import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -97,6 +90,7 @@ private fun PageSizeChip(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ImageToPdfView(
     onBack: () -> Unit,
@@ -107,6 +101,7 @@ fun ImageToPdfView(
     val isDark = MaterialTheme.colorScheme.background == Color.Black
     val accentColor = Color(0xFF14B8A6)
     val createdPdfName = stringResource(R.string.tool_img2pdf_created_name)
+    val clearLabel = stringResource(R.string.tool_img2pdf_clear_all)
 
     var currentState by remember { mutableStateOf<ToolState>(ToolState.CONFIGURING) }
     var selectedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -188,6 +183,9 @@ fun ImageToPdfView(
                 ToolTopBar(
                     toolId = "img2pdf",
                     onBack = onBack,
+                    actionLabel = clearLabel,
+                    onAction = { selectedUris = emptyList() },
+                    showAction = selectedUris.isNotEmpty() && currentState == ToolState.CONFIGURING,
                 )
             }
         }
@@ -208,21 +206,36 @@ fun ImageToPdfView(
                     } else {
                         var selectedIndex by remember { mutableStateOf<Int?>(null) }
 
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(stringResource(R.string.tool_img2pdf_reorder_assets), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
-                                Text(stringResource(R.string.tool_img2pdf_images_selected, selectedUris.size), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                            Text(
+                                stringResource(R.string.tool_img2pdf_reorder_assets),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Gray,
+                                letterSpacing = 1.sp
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.tool_img2pdf_images_selected, selectedUris.size),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor
+                                )
+                                if (selectedIndex == null) {
+                                    Text(
+                                        " · " + stringResource(R.string.tool_img2pdf_tap_reorder),
+                                        fontSize = 9.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             PageSizeChip(stringResource(R.string.tool_img2pdf_original), pageSize == "Fit", accentColor) { pageSize = "Fit" }
                             PageSizeChip(stringResource(R.string.tool_img2pdf_a4), pageSize == "A4", accentColor) { pageSize = "A4" }
@@ -232,81 +245,107 @@ fun ImageToPdfView(
                         }
 
                         if (pageSize == "Custom") {
-                            Row(
+                            val minLabel = formatDimension(if (customUnit == "in") MIN_CUSTOM_MM / 25.4f else MIN_CUSTOM_MM)
+                            val maxLabel = formatDimension(if (customUnit == "in") MAX_CUSTOM_MM / 25.4f else MAX_CUSTOM_MM)
+
+                            Surface(
                                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(14.dp)
                             ) {
-                                PageSizeChip(stringResource(R.string.tool_img2pdf_unit_mm), customUnit == "mm", accentColor) { customUnit = "mm" }
-                                PageSizeChip(stringResource(R.string.tool_img2pdf_unit_in), customUnit == "in", accentColor) { customUnit = "in" }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = customWidth,
-                                    onValueChange = { customWidth = it },
-                                    label = { Text(stringResource(R.string.tool_img2pdf_width), fontSize = 10.sp) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    singleLine = true,
-                                    isError = !customWidthValid,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accentColor, focusedLabelColor = accentColor)
-                                )
-                                Text("×", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.Gray)
-                                OutlinedTextField(
-                                    value = customHeight,
-                                    onValueChange = { customHeight = it },
-                                    label = { Text(stringResource(R.string.tool_img2pdf_height), fontSize = 10.sp) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    singleLine = true,
-                                    isError = !customHeightValid,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accentColor, focusedLabelColor = accentColor)
-                                )
-                            }
-                            if (!customValid) {
-                                Text(
-                                    stringResource(
-                                        R.string.tool_img2pdf_custom_error,
-                                        formatDimension(if (customUnit == "in") MIN_CUSTOM_MM / 25.4f else MIN_CUSTOM_MM),
-                                        formatDimension(if (customUnit == "in") MAX_CUSTOM_MM / 25.4f else MAX_CUSTOM_MM),
-                                        customUnit
-                                    ),
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.tool_img2pdf_custom_size),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color.Gray,
+                                            letterSpacing = 1.sp
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            PageSizeChip(stringResource(R.string.tool_img2pdf_unit_mm), customUnit == "mm", accentColor) { customUnit = "mm" }
+                                            PageSizeChip(stringResource(R.string.tool_img2pdf_unit_in), customUnit == "in", accentColor) { customUnit = "in" }
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedTextField(
+                                            value = customWidth,
+                                            onValueChange = { customWidth = it },
+                                            label = { Text(stringResource(R.string.tool_img2pdf_width), fontSize = 10.sp) },
+                                            suffix = { Text(customUnit, fontSize = 10.sp, color = Color.Gray) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            singleLine = true,
+                                            isError = !customWidthValid,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accentColor, focusedLabelColor = accentColor)
+                                        )
+                                        Text("×", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.Gray)
+                                        OutlinedTextField(
+                                            value = customHeight,
+                                            onValueChange = { customHeight = it },
+                                            label = { Text(stringResource(R.string.tool_img2pdf_height), fontSize = 10.sp) },
+                                            suffix = { Text(customUnit, fontSize = 10.sp, color = Color.Gray) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            singleLine = true,
+                                            isError = !customHeightValid,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accentColor, focusedLabelColor = accentColor)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (customValid) {
+                                            stringResource(R.string.tool_img2pdf_custom_hint, minLabel, maxLabel, customUnit)
+                                        } else {
+                                            stringResource(R.string.tool_img2pdf_custom_error, minLabel, maxLabel, customUnit)
+                                        },
+                                        fontSize = 9.sp,
+                                        color = if (customValid) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f) else MaterialTheme.colorScheme.error,
+                                        fontWeight = if (customValid) FontWeight.Normal else FontWeight.Bold,
+                                        modifier = Modifier.padding(top = 6.dp)
+                                    )
+                                }
                             }
                         }
 
+                        val sizeValid = pageSize != "Custom" || customValid
                         Surface(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     Modifier
-                                        .height(30.dp)
-                                        .width((30f * previewAspect).coerceIn(14f, 64f).dp)
+                                        .height(32.dp)
+                                        .width((32f * previewAspect).coerceIn(14f, 64f).dp)
                                         .clip(RoundedCornerShape(3.dp))
                                         .background(accentColor.copy(alpha = 0.12f))
                                         .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
                                 )
                                 Spacer(Modifier.width(10.dp))
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(stringResource(R.string.tool_img2pdf_page_size), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp)
-                                    Text(pageSizeText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(pageSizeText, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
+                                Icon(
+                                    imageVector = if (sizeValid) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                                    contentDescription = null,
+                                    tint = if (sizeValid) accentColor.copy(alpha = 0.75f) else MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
 
@@ -315,7 +354,7 @@ fun ImageToPdfView(
                             modifier = Modifier.weight(1f),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(bottom = 16.dp)
+                            contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)
                         ) {
                             itemsIndexed(selectedUris) { index, uri ->
                                 val isSelected = selectedIndex == index
@@ -327,8 +366,13 @@ fun ImageToPdfView(
                                         .border(BorderStroke(2.dp, if (isSelected) accentColor else Color.Transparent), RoundedCornerShape(16.dp))
                                         .clickable { selectedIndex = if (isSelected) null else index }
                                 ) {
-                                    Image(painter = rememberAsyncImagePainter(ImageRequest.Builder(context).data(uri).size(200).build()), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                    
+                                    Image(
+                                        painter = rememberAsyncImagePainter(ImageRequest.Builder(context).data(uri).size(200).build()),
+                                        contentDescription = stringResource(R.string.tool_img2pdf_image_desc, index + 1),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+
                                     if (isSelected) {
                                         Box(modifier = Modifier.fillMaxSize().background(accentColor.copy(alpha = 0.1f)))
                                         Surface(
@@ -347,27 +391,62 @@ fun ImageToPdfView(
                                     ) {
                                         Text((index + 1).toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                                     }
-                                    
+
                                     IconButton(
-                                        onClick = { selectedUris = selectedUris.filterIndexed { i, _ -> i != index }; if (isSelected) selectedIndex = null },
+                                        onClick = {
+                                            selectedUris = selectedUris.filterIndexed { i, _ -> i != index }
+                                            selectedIndex = when {
+                                                isSelected -> null
+                                                selectedIndex != null && index < selectedIndex!! -> selectedIndex!! - 1
+                                                else -> selectedIndex
+                                            }
+                                        },
                                         modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(28.dp).background(Color.Black.copy(0.4f), CircleShape)
                                     ) {
-                                        Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.tool_img2pdf_remove_image),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Surface(
+                                    onClick = { pickLauncher.launch("image/*") },
+                                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = accentColor.copy(alpha = 0.05f),
+                                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.2f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Filled.Add, null, tint = accentColor, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            stringResource(R.string.tool_img2pdf_add_more),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = accentColor
+                                        )
                                     }
                                 }
                             }
                         }
 
-                        // REORDER CONTROLS (Floating style)
                         if (selectedIndex != null) {
                             Surface(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 shape = RoundedCornerShape(20.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(8.dp),
-                                    horizontalArrangement = Arrangement.SpaceAround,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     IconButton(
@@ -383,10 +462,20 @@ fun ImageToPdfView(
                                         },
                                         enabled = selectedIndex!! > 0
                                     ) {
-                                        Icon(Icons.Filled.ArrowBackIos, null, tint = if (selectedIndex!! > 0) accentColor else Color.Gray)
+                                        Icon(
+                                            Icons.Filled.ArrowUpward,
+                                            contentDescription = stringResource(R.string.tool_img2pdf_move_up),
+                                            tint = if (selectedIndex!! > 0) accentColor else Color.Gray
+                                        )
                                     }
 
-                                    Text(stringResource(R.string.tool_img2pdf_position, selectedIndex!! + 1), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                    Text(
+                                        stringResource(R.string.tool_img2pdf_position_of, selectedIndex!! + 1, selectedUris.size),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.weight(1f)
+                                    )
 
                                     IconButton(
                                         onClick = {
@@ -401,17 +490,35 @@ fun ImageToPdfView(
                                         },
                                         enabled = selectedIndex!! < selectedUris.size - 1
                                     ) {
-                                        Icon(Icons.Filled.ArrowForwardIos, null, tint = if (selectedIndex!! < selectedUris.size - 1) accentColor else Color.Gray)
+                                        Icon(
+                                            Icons.Filled.ArrowDownward,
+                                            contentDescription = stringResource(R.string.tool_img2pdf_move_down),
+                                            tint = if (selectedIndex!! < selectedUris.size - 1) accentColor else Color.Gray
+                                        )
+                                    }
+
+                                    IconButton(onClick = { selectedIndex = null }) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.tool_img2pdf_done_reorder),
+                                            tint = Color.Gray,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }
                         }
-                        
+
                         Button(
                             onClick = { saveLauncher.launch("images.pdf") },
-                            enabled = pageSize != "Custom" || customValid,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(56.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White),
+                            enabled = selectedUris.isNotEmpty() && sizeValid,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).height(56.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accentColor,
+                                contentColor = Color.White,
+                                disabledContainerColor = accentColor.copy(alpha = 0.3f),
+                                disabledContentColor = Color.White.copy(alpha = 0.8f)
+                            ),
                             shape = RoundedCornerShape(20.dp)
                         ) {
                             Text(stringResource(R.string.tool_img2pdf_action, selectedUris.size), fontWeight = FontWeight.Black)

@@ -712,6 +712,17 @@
     <string name="tool_img2pdf_size_letter">Letter · 216 × 279 mm</string>
     <string name="tool_img2pdf_size_legal">Legal · 216 × 356 mm</string>
     <string name="tool_img2pdf_size_custom">%1$s × %2$s %3$s</string>
+    <string name="tool_img2pdf_add_more">ADD MORE</string>
+    <string name="tool_img2pdf_clear_all">CLEAR</string>
+    <string name="tool_img2pdf_tap_reorder">TAP AN IMAGE TO REORDER</string>
+    <string name="tool_img2pdf_position_of">POSITION %1$d OF %2$d</string>
+    <string name="tool_img2pdf_move_up">Move earlier</string>
+    <string name="tool_img2pdf_move_down">Move later</string>
+    <string name="tool_img2pdf_done_reorder">Finish reordering</string>
+    <string name="tool_img2pdf_remove_image">Remove image</string>
+    <string name="tool_img2pdf_image_desc">Image %1$d</string>
+    <string name="tool_img2pdf_custom_size">CUSTOM SIZE</string>
+    <string name="tool_img2pdf_custom_hint">Valid size: %1$s–%2$s %3$s</string>
     <string name="tool_img2pdf_success_sub_size">Images merged into %1$s</string>
 
     <!-- Tool screen: PDF to ZIP -->

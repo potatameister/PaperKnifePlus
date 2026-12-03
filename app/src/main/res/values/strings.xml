@@ -702,6 +702,17 @@
     <string name="tool_img2pdf_unit_in">IN</string>
     <string name="tool_img2pdf_width">WIDTH</string>
     <string name="tool_img2pdf_height">HEIGHT</string>
+    <string name="tool_img2pdf_add_more">ADD MORE</string>
+    <string name="tool_img2pdf_clear_all">CLEAR</string>
+    <string name="tool_img2pdf_tap_reorder">TAP AN IMAGE TO REORDER</string>
+    <string name="tool_img2pdf_position_of">POSITION %1$d OF %2$d</string>
+    <string name="tool_img2pdf_move_up">Move earlier</string>
+    <string name="tool_img2pdf_move_down">Move later</string>
+    <string name="tool_img2pdf_done_reorder">Finish reordering</string>
+    <string name="tool_img2pdf_remove_image">Remove image</string>
+    <string name="tool_img2pdf_image_desc">Image %1$d</string>
+    <string name="tool_img2pdf_custom_size">CUSTOM SIZE</string>
+    <string name="tool_img2pdf_custom_hint">Valid size: %1$s–%2$s %3$s</string>
     <string name="tool_img2pdf_custom_error">Enter a size between %1$s and %2$s %3$s</string>
     <string name="tool_img2pdf_page_size">PAGE SIZE</string>
     <string name="tool_img2pdf_size_original">Original image size</string>
