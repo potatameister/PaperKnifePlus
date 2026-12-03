@@ -77,7 +77,9 @@ fun SettingsView(
         "system" to stringResource(R.string.language_system_default),
         "en" to stringResource(R.string.language_option_english),
         "in" to stringResource(R.string.language_option_indonesian),
-        "fr" to stringResource(R.string.language_option_french)
+        "fr" to stringResource(R.string.language_option_french),
+        "it" to stringResource(R.string.language_option_italian),
+        "es" to stringResource(R.string.language_option_spanish)
     )
     val sortedLanguageOptions = languageOptions.sortedWith(
         compareBy({ it.first != "system" }, { it.second.lowercase() })
@@ -113,16 +115,6 @@ fun SettingsView(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
-                SettingsGroup(stringResource(R.string.language_section_title)) {
-                    SettingsItem(
-                        Icons.Outlined.Translate,
-                        stringResource(R.string.settings_language_title),
-                        currentLanguageLabel
-                    ) { showLanguageDialog = true }
-                }
-            }
-
-            item {
                 SettingsGroup(stringResource(R.string.settings_appearance)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -141,6 +133,16 @@ fun SettingsView(
                             onThemeChange(2)
                         }
                     }
+                }
+            }
+
+            item {
+                SettingsGroup(stringResource(R.string.language_section_title)) {
+                    SettingsItem(
+                        Icons.Outlined.Translate,
+                        stringResource(R.string.settings_language_title),
+                        currentLanguageLabel
+                    ) { showLanguageDialog = true }
                 }
             }
 

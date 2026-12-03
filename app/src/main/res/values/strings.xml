@@ -7,6 +7,8 @@
     <string name="language_option_english">English</string>
     <string name="language_option_indonesian">Bahasa Indonesia</string>
     <string name="language_option_french">Français</string>
+    <string name="language_option_italian">Italiano</string>
+    <string name="language_option_spanish">Español</string>
 
     <!-- Shared chrome -->
     <string name="common_task_complete">Task Complete</string>
