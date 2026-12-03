@@ -1,0 +1,8 @@
+PaperKnife+ adalah utilitas PDF Android yang mengutamakan privasi dan bekerja 100% offline.
+
+• Gabung & Pisah, putar, dan atur ulang halaman.
+• Lindungi PDF dengan kata sandi, sepenuhnya di perangkat.
+• Konversi gambar ke PDF dan ekspor halaman PDF sebagai gambar (ZIP).
+
+Tanpa izin internet, tanpa pelacak, tanpa server. Semua diproses di perangkat Anda.
+Deskripsi lengkap tersedia pada versi bahasa Inggris.

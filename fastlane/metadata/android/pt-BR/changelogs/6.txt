@@ -1,0 +1,2 @@
+PaperKnife+ v1.2
+- Nova navegação plana, ferramentas da tela inicial personalizáveis, melhorias no visualizador e correções de bugs.

@@ -1,0 +1,2 @@
+PaperKnife+ v1.2
+- Navigasi datar baru, alat beranda yang dapat disesuaikan, peningkatan penampil, dan perbaikan bug.

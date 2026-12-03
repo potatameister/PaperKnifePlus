@@ -1,0 +1,8 @@
+PaperKnife+ ist ein datenschutzfreundliches PDF-Tool für Android, das 100 % offline funktioniert.
+
+• Zusammenführen und Teilen, Drehen und Neuordnen von Seiten.
+• PDFs mit Passwort schützen – vollständig auf dem Gerät.
+• Bilder in PDF umwandeln und PDF-Seiten als Bilder exportieren (ZIP).
+
+Keine Internet-Berechtigung, keine Tracker, keine Server. Alles wird auf deinem Gerät verarbeitet.
+Die vollständige Beschreibung ist in der englischen Version verfügbar.

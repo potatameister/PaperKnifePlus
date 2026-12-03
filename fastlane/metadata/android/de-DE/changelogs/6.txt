@@ -1,0 +1,2 @@
+PaperKnife+ v1.2
+- Neue flache Navigation, anpassbare Start-Tools, Viewer-Verbesserungen und Fehlerbehebungen.
