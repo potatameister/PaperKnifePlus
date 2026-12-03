@@ -763,7 +763,7 @@
     <string name="tool_pdf2text_history_size">%1$d caractères</string>
     <string name="tool_pdf2text_error">Erreur : %1$s</string>
     <string name="tool_pdf2text_invalid_password">Mot de passe invalide</string>
-    <string name="tool_pdf2text_save_failed">Impossible d'enregistrer le fichier texte</string>
+    <string name="tool_pdf2text_save_failed">Impossible d\'enregistrer le fichier texte</string>
 
     <!-- Tool screen: Metadata -->
     <string name="tool_metadata_change">CHANGER</string>

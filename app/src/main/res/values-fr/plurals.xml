@@ -106,8 +106,8 @@
     </plurals>
 
     <plurals name="tool_extract_images_skipped">
-        <item quantity="one">%1$d image n'a pas pu être extraite</item>
-        <item quantity="other">%1$d images n'ont pas pu être extraites</item>
+        <item quantity="one">%1$d image n\'a pas pu être extraite</item>
+        <item quantity="other">%1$d images n\'ont pas pu être extraites</item>
     </plurals>
     <plurals name="tool_bookmarks_unresolved">
         <item quantity="one">%1$d signet sans page ; page 1 utilisée</item>
