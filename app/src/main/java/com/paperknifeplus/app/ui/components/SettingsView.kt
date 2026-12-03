@@ -261,6 +261,7 @@ fun SettingsView(
                             Modifier.fillMaxWidth().clickable {
                                 historyRetention = days
                                 PreferencesManager.setHistoryRetention(context, days)
+                                SessionManager.purgeHistory(days)
                                 showRetentionDialog = false
                             }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically

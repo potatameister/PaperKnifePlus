@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
@@ -49,6 +50,10 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
     var textEntry by remember { mutableStateOf<ActivityEntry?>(null) }
     
     val historyItems = SessionManager.history
+
+    LaunchedEffect(Unit) {
+        SessionManager.purgeHistory(PreferencesManager.getHistoryRetention(context))
+    }
 
     val filteredItems = remember(searchQuery, historyItems.size) {
         historyItems.filter { 
@@ -170,6 +175,10 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
                             } catch (e: Exception) {
                                 Toast.makeText(context, context.getString(R.string.history_export_failed), Toast.LENGTH_SHORT).show()
                             }
+                        },
+                        onDelete = {
+                            SessionManager.removeEntry(item.id)
+                            Toast.makeText(context, context.getString(R.string.history_deleted), Toast.LENGTH_SHORT).show()
                         }
                     )
                 }
@@ -184,7 +193,7 @@ fun HistoryView(onItemClick: (ActivityEntry) -> Unit) {
 }
 
 @Composable
-fun HistoryItem(entry: ActivityEntry, onClick: () -> Unit, onDownload: () -> Unit) {
+fun HistoryItem(entry: ActivityEntry, onClick: () -> Unit, onDownload: () -> Unit, onDelete: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.background == Color.Black
     val entryColor = remember(entry.toolId) { ToolCatalog.colorForById(entry.toolId) }
 
@@ -226,8 +235,17 @@ fun HistoryItem(entry: ActivityEntry, onClick: () -> Unit, onDownload: () -> Uni
                 IconButton(onClick = onDownload, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Filled.Share, null, tint = entryColor.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(4.dp))
             }
+            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    Icons.Outlined.Delete,
+                    contentDescription = stringResource(R.string.history_delete_desc),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
 
             // REMADE OPEN BUTTON: Modern pill style
             Surface(

@@ -238,6 +238,8 @@
     <string name="history_clipboard_label">PaperKnife+ text</string>
     <string name="history_text_copied">Text copied</string>
     <string name="history_copy_text">COPY TEXT</string>
+    <string name="history_delete_desc">Delete from history</string>
+    <string name="history_deleted">Removed from history</string>
 
     <!-- Settings screen -->
     <string name="settings_title">Settings</string>

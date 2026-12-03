@@ -239,6 +239,8 @@
     <string name="history_clipboard_label">PaperKnife+ 文本</string>
     <string name="history_text_copied">文本已复制</string>
     <string name="history_copy_text">复制文本</string>
+    <string name="history_delete_desc">Delete from history</string>
+    <string name="history_deleted">Removed from history</string>
 
     <!-- Settings screen -->
     <string name="settings_title">设置</string>

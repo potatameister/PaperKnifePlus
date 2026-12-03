@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext)
+        SessionManager.init(applicationContext)
         
         val nitroImageLoader = ImageLoader.Builder(applicationContext)
             .components { add(PdfPageFetcher.Factory(applicationContext)) }
