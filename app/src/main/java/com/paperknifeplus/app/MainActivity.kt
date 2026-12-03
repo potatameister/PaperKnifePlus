@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -24,13 +25,18 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.WindowRecomposerPolicy
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,7 +70,12 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(newBase.createConfigurationContext(config))
     }
 
-    @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+    @OptIn(
+        ExperimentalFoundationApi::class,
+        ExperimentalMaterial3Api::class,
+        ExperimentalComposeUiApi::class,
+        InternalComposeUiApi::class
+    )
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -85,6 +96,15 @@ class MainActivity : ComponentActivity() {
             }
             .crossfade(false)
             .build()
+
+        // Issue #28: keep in-app transitions animating even when the OS animator
+        // duration scale is set to 0x. Non-zero scales pass through unchanged.
+        val animatorScale = AnimatorScaleFloor(applicationContext)
+        WindowRecomposerPolicy.setFactory { rootView ->
+            rootView.createLifecycleAwareWindowRecomposer(
+                coroutineContext = animatorScale
+            )
+        }
 
         setContent {
             // NITRO: Dynamic Theme Engine
@@ -494,4 +514,20 @@ fun NavItem(
                 .background(if (selected) PaperPink else Color.Transparent)
         )
     }
+}
+
+/**
+ * Mirrors the system animator duration scale for Compose, except that a 0x system
+ * setting is treated as 1x so in-app transitions stay visible (issue #28).
+ */
+private class AnimatorScaleFloor(private val appContext: Context) : MotionDurationScale {
+    override val scaleFactor: Float
+        get() {
+            val systemScale = Settings.Global.getFloat(
+                appContext.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+            return if (systemScale > 0f) systemScale else 1f
+        }
 }
