@@ -20,7 +20,7 @@
     <string name="common_file_meta">%1$s • %2$s</string>
     <string name="common_page_of">Page %1$d sur %2$d</string>
     <string name="common_processing_may_take_moment">Le traitement peut prendre un moment selon l\'appareil.</string>
-    <string name="common_complex_operation_keep_open">C\'est une opération complexe. Garde l\'appli ouverte.</string>
+    <string name="common_complex_operation_keep_open">C\'est une opération complexe. Garde l\'application ouverte.</string>
     <string name="common_password_required">Mot de passe requis</string>
     <string name="common_pdf_locked">Ce PDF est verrouillé</string>
     <string name="common_pdf_password_label">Mot de passe du PDF</string>
@@ -41,7 +41,7 @@
     <!-- Errors and toasts -->
     <string name="error_wrong_password">Ce mot de passe ne fonctionne pas. Réessaie.</string>
     <string name="error_enter_password_first">Saisis d\'abord le mot de passe du PDF.</string>
-    <string name="toast_no_app_can_open">Aucune appli ne peut ouvrir ce fichier</string>
+    <string name="toast_no_app_can_open">Aucune application ne peut ouvrir ce fichier</string>
 
     <!-- Accessibility -->
     <string name="a11y_back">Retour</string>
@@ -109,7 +109,7 @@
     <!-- Tool catalog: Bookmarks -->
     <string name="tool_bookmarks_name">Signets</string>
     <string name="tool_bookmarks_desc">Modifier les signets</string>
-    <string name="tool_bookmarks_subtitle">Ancres de nav.</string>
+    <string name="tool_bookmarks_subtitle">Ancres de navigation</string>
     <string name="tool_bookmarks_headersub">MODIFIER LA NAVIGATION DU DOCUMENT</string>
 
     <!-- Tool catalog: Compress -->
@@ -144,8 +144,8 @@
 
     <!-- Tool catalog: Unlock -->
     <string name="tool_unlock_name">Déverrouiller</string>
-    <string name="tool_unlock_desc">Retirer le mdp</string>
-    <string name="tool_unlock_subtitle">Retirer le mdp</string>
+    <string name="tool_unlock_desc">Retirer le mot de passe</string>
+    <string name="tool_unlock_subtitle">Retirer le mot de passe</string>
     <string name="tool_unlock_headersub">SUPPRIMER LES RESTRICTIONS PDF</string>
 
     <!-- Tool catalog: Metadata -->
@@ -264,7 +264,7 @@
     <string name="settings_support_title">Nous soutenir</string>
     <string name="settings_support_desc">Aide à financer le développement</string>
     <string name="settings_cannot_open_link">Impossible d\'ouvrir le lien</string>
-    <string name="settings_hall_title">Panthéon</string>
+    <string name="settings_hall_title">Tableau d\'honneur</string>
     <string name="settings_hall_desc">Les légendes qui ont rendu cela possible</string>
     <string name="settings_version_footer">PaperKnife+ V1.2</string>
     <string name="settings_retention_unlimited">Illimité</string>
@@ -279,10 +279,10 @@
 
     <!-- About screen -->
     <string name="about_title_about">À propos</string>
-    <string name="about_title_hall">Panthéon</string>
+    <string name="about_title_hall">Tableau d\'honneur</string>
     <string name="about_title_open_source">Open source</string>
     <string name="about_title_license">Licence</string>
-    <string name="about_subtitle_supporters">NOS MÉCÈNES</string>
+    <string name="about_subtitle_supporters">NOS SOUTIENS</string>
     <string name="about_subtitle_built_with">CONSTRUIT AVEC</string>
     <string name="about_subtitle_legal">MENTIONS LÉGALES</string>
     <string name="about_subtitle_tagline">ATELIER PDF PRIVÉ</string>
@@ -290,7 +290,7 @@
     <string name="about_translation_note">Interface traduite automatiquement. Signaler une erreur →</string>
     <string name="about_privacy_title">Conçu pour la confidentialité</string>
     <string name="about_privacy_subtitle">Tes fichiers ne quittent jamais cet appareil.</string>
-    <string name="about_privacy_body">Pas de compte, pas d\'envoi, pas de suivi. Chaque outil fonctionne entièrement sur ton téléphone grâce au moteur PDF natif. Tes documents restent privés, et l\'appli marche même sans connexion.</string>
+    <string name="about_privacy_body">Pas de compte, pas d\'envoi, pas de suivi. Chaque outil fonctionne entièrement sur ton téléphone grâce au moteur PDF natif. Tes documents restent privés, et l\'application fonctionne même sans connexion.</string>
     <string name="about_feature_offline">Hors ligne</string>
     <string name="about_feature_no_tracking">Aucun suivi</string>
     <string name="about_feature_open_source">Open source</string>
@@ -325,7 +325,7 @@
     <string name="about_lib_coil_desc">Moteur de chargement d\'images haute performance</string>
     <string name="about_become_supporter">Devenir mécène</string>
     <string name="about_become_supporter_desc">Aide à garder PaperKnife+ gratuit et hors ligne.</string>
-    <string name="about_supporter_badge">MÉCÈNE</string>
+    <string name="about_supporter_badge">SOUTIEN</string>
     <string name="about_license_text" translatable="false">GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nCopyright (C) 2007 Free Software Foundation, Inc.\nhttps://www.gnu.org/licenses/gpl-3.0.html\n\nThis program is free software: you can redistribute it\nand/or modify it under the terms of the GNU General Public\nLicense as published by the Free Software Foundation,\neither version 3 of the License\nany later version.\n\nThis program is distributed in the hope that it will be\nuseful, but WITHOUT ANY WARRANTY; without even the implied\nwarranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR\nPURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public\nLicense along with this program. If not, see\nhttps://www.gnu.org/licenses/.</string>
 
     <!-- Home tools editor -->
@@ -339,7 +339,7 @@
     <!-- Tool screen: Merge -->
     <string name="tool_merge_change">CHANGER</string>
     <string name="tool_merge_loading">Lecture des fichiers...</string>
-    <string name="tool_merge_select_title">Touche pour choisir des fichiers</string>
+    <string name="tool_merge_select_title">Appuie pour choisir des fichiers</string>
     <string name="tool_merge_select_subtitle">SÉLECTIONNE PLUSIEURS PDF</string>
     <string name="tool_merge_drag_drop_soon">Glisser-déposer bientôt disponible</string>
     <string name="tool_merge_add_more">AJOUTER DES FICHIERS</string>
@@ -354,7 +354,7 @@
     <!-- Tool screen: Split -->
     <string name="tool_split_change">CHANGER</string>
     <string name="tool_split_loading">Préparation du document...</string>
-    <string name="tool_split_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_split_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_split_select_subtitle">DIVISE LE PDF EN PARTIES</string>
     <string name="tool_split_selected_count">%1$d / %2$d PAGES SÉLECTIONNÉES</string>
     <string name="tool_split_enter_range">SAISIR UNE PLAGE</string>
@@ -372,7 +372,7 @@
     <!-- Tool screen: Compress -->
     <string name="tool_compress_change">CHANGER</string>
     <string name="tool_compress_loading">Analyse de la structure du fichier...</string>
-    <string name="tool_compress_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_compress_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_compress_select_subtitle">OPTIMISE N\'IMPORTE QUEL PDF</string>
     <string name="tool_compress_level_title">NIVEAU DE COMPRESSION</string>
     <string name="tool_compress_level_basic">Basique</string>
@@ -384,7 +384,7 @@
     <string name="tool_compress_action">COMPRESSER ET ENREGISTRER LE PDF</string>
     <string name="tool_compress_processing">Optimisation de la taille du document...</string>
     <string name="tool_compress_success_title">Compression terminée</string>
-    <string name="tool_compress_space_saved">%1$d%% gagnés • %2$s</string>
+    <string name="tool_compress_space_saved">%1$d%% économisés • %2$s</string>
     <string name="tool_compress_no_reduction">Aucune réduction de taille</string>
     <string name="tool_compress_estimate_pending">Estimation de la taille compressée...</string>
     <string name="tool_compress_estimate_reduction">Réduction estimée</string>
@@ -401,7 +401,7 @@
     <!-- Tool screen: Protect -->
     <string name="tool_protect_change">CHANGER</string>
     <string name="tool_protect_loading">Préparation du document...</string>
-    <string name="tool_protect_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_protect_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_protect_select_subtitle">PROTÈGE N\'IMPORTE QUEL PDF</string>
     <string name="tool_protect_set_title">DÉFINIR LA PROTECTION</string>
     <string name="tool_protect_password_label">Nouveau mot de passe</string>
@@ -417,7 +417,7 @@
     <!-- Tool screen: Unlock -->
     <string name="tool_unlock_change">CHANGER</string>
     <string name="tool_unlock_loading">Préparation du document...</string>
-    <string name="tool_unlock_select_title">Touche pour choisir un fichier verrouillé</string>
+    <string name="tool_unlock_select_title">Appuie pour choisir un fichier verrouillé</string>
     <string name="tool_unlock_select_subtitle">SUPPRIMER LA PROTECTION PAR MOT DE PASSE</string>
     <string name="tool_unlock_unlocked_title">DOCUMENT DÉVERROUILLÉ</string>
     <string name="tool_unlock_ready">Prêt à enregistrer sans restrictions.</string>
@@ -433,7 +433,7 @@
     <!-- Tool screen: Rotate -->
     <string name="tool_rotate_change">CHANGER</string>
     <string name="tool_rotate_loading">Préparation du document...</string>
-    <string name="tool_rotate_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_rotate_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_rotate_select_subtitle">PIVOTE N\'IMPORTE QUEL PDF</string>
     <string name="tool_rotate_modified_count">%1$d / %2$d PAGES MODIFIÉES</string>
     <string name="tool_rotate_all">TOUT PIVOTER DE 90°</string>
@@ -448,7 +448,7 @@
 
     <!-- Tool screen: Delete -->
     <string name="tool_delete_loading">Préparation du document...</string>
-    <string name="tool_delete_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_delete_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_delete_select_subtitle">SUPPRIME DES PAGES INSTANTANÉMENT</string>
     <string name="tool_delete_marked_count">%1$d / %2$d MARQUÉES POUR SUPPRESSION</string>
     <string name="tool_delete_enter_range">SAISIR UNE PLAGE</string>
@@ -468,10 +468,10 @@
     <!-- Tool screen: Rearrange -->
     <string name="tool_rearrange_change">CHANGER</string>
     <string name="tool_rearrange_loading">Préparation de la grille de réorganisation...</string>
-    <string name="tool_rearrange_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_rearrange_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_rearrange_select_subtitle">RÉORGANISE LES PAGES FACILEMENT</string>
     <string name="tool_rearrange_pages_hint">%1$d PAGES • TOUCHE POUR SÉLECTIONNER</string>
-    <string name="tool_rearrange_clear">Effacer</string>
+    <string name="tool_rearrange_clear">Tout désélectionner</string>
     <string name="tool_rearrange_move_back">Reculer</string>
     <string name="tool_rearrange_move_forward">Avancer</string>
     <string name="tool_rearrange_move_to">DÉPLACER VERS...</string>
@@ -492,7 +492,7 @@
     <!-- Tool screen: Sign -->
     <string name="tool_sign_change">CHANGER</string>
     <string name="tool_sign_loading">Préparation du document...</string>
-    <string name="tool_sign_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_sign_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_sign_select_subtitle">SIGNE N\'IMPORTE QUEL PDF</string>
     <string name="tool_sign_save">ENREGISTRER LE PDF SIGNÉ</string>
     <string name="tool_sign_select_page">CHOISIS UNE PAGE À SIGNER</string>
@@ -516,20 +516,20 @@
     <string name="tool_sign_export_desc">Exporter la signature</string>
     <string name="tool_sign_pad_title">Dessiner la signature</string>
     <string name="tool_sign_save_signature">Enregistrer la signature</string>
-    <string name="tool_sign_clear">EFFACER</string>
-    <string name="tool_sign_adopt">ADOPTER</string>
+    <string name="tool_sign_clear">TOUT DÉSÉLECTIONNER</string>
+    <string name="tool_sign_adopt">VALIDER</string>
 
     <!-- Tool screen: Watermark -->
     <string name="tool_watermark_change">CHANGER</string>
     <string name="tool_watermark_loading">Lecture du document...</string>
-    <string name="tool_watermark_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_watermark_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_watermark_select_subtitle">AJOUTER UN FILIGRANE</string>
     <string name="tool_watermark_save">ENREGISTRER LE PDF FILIGRANÉ</string>
     <string name="tool_watermark_select_page">CHOISIS UNE PAGE À FILIGRANER</string>
     <string name="tool_watermark_processing">Application des filigranes...</string>
     <string name="tool_watermark_success_title">Filigrane terminé</string>
     <string name="tool_watermark_success_sub">Filigranes appliqués</string>
-    <string name="tool_watermark_history_size">Image de marque appliquée en local</string>
+    <string name="tool_watermark_history_size">Filigrane appliqué localement</string>
     <string name="tool_watermark_invalid_password">Mot de passe invalide</string>
     <string name="tool_watermark_error">Erreur : %1$s</string>
     <string name="tool_watermark_opacity">Opacité</string>
@@ -554,7 +554,7 @@
     <!-- Tool screen: Page Numbers -->
     <string name="tool_page_numbers_change">CHANGER</string>
     <string name="tool_page_numbers_loading">Préparation du document...</string>
-    <string name="tool_page_numbers_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_page_numbers_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_page_numbers_select_subtitle">AJOUTER DES NUMÉROS DE PAGE</string>
     <string name="tool_page_numbers_save">ENREGISTRER LE DOCUMENT</string>
     <string name="tool_page_numbers_processing">Application de la numérotation...</string>
@@ -566,7 +566,7 @@
     <string name="tool_page_numbers_live_preview">APERÇU EN DIRECT</string>
     <string name="tool_page_numbers_format_label">Format ({n})</string>
     <string name="tool_page_numbers_color">COULEUR</string>
-    <string name="tool_page_numbers_font_size">TAILLE : %1$d PT</string>
+    <string name="tool_page_numbers_font_size">TAILLE DE POLICE : %1$d PT</string>
     <string name="tool_page_numbers_position">POSITION</string>
     <string name="tool_page_numbers_select_position">CHOISIR LA POSITION</string>
     <string name="tool_page_numbers_select_color">CHOISIR LA COULEUR</string>
@@ -587,7 +587,7 @@
     <!-- Tool screen: Bookmarks -->
     <string name="tool_bookmarks_change">CHANGER</string>
     <string name="tool_bookmarks_loading">Lecture des signets...</string>
-    <string name="tool_bookmarks_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_bookmarks_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_bookmarks_select_subtitle">GÈRE LES SIGNETS DU PDF</string>
     <string name="tool_bookmarks_count">%1$d SIGNETS</string>
     <string name="tool_bookmarks_add">AJOUTER</string>
@@ -607,7 +607,7 @@
     <!-- Tool screen: Grayscale -->
     <string name="tool_grayscale_change">CHANGER</string>
     <string name="tool_grayscale_loading">Lecture des calques du document...</string>
-    <string name="tool_grayscale_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_grayscale_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_grayscale_select_subtitle">CONVERTIS N\'IMPORTE QUEL PDF EN NOIR ET BLANC</string>
     <string name="tool_grayscale_preview">APERÇU</string>
     <string name="tool_grayscale_preview_sub">Aperçu instantané en noir et blanc</string>
@@ -622,7 +622,7 @@
     <!-- Tool screen: Repair -->
     <string name="tool_repair_change">CHANGER</string>
     <string name="tool_repair_loading">Analyse de la structure...</string>
-    <string name="tool_repair_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_repair_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_repair_select_subtitle">RÉPARE LA STRUCTURE PDF CASSÉE</string>
     <string name="tool_repair_ready">PRÊT À RÉPARER</string>
     <string name="tool_repair_description">PaperKnife+ reconstruit l\'index et la table de références croisées du PDF pour restaurer son accessibilité.</string>
@@ -651,7 +651,7 @@
 
     <!-- Tool screen: PDF to Image -->
     <string name="tool_pdf2img_change">CHANGER</string>
-    <string name="tool_pdf2img_select_title">Touche pour choisir un PDF</string>
+    <string name="tool_pdf2img_select_title">Appuie pour choisir un PDF</string>
     <string name="tool_pdf2img_select_subtitle">CONVERTIS LE DOCUMENT EN IMAGES</string>
     <string name="tool_pdf2img_export_config">CONFIGURATION DE L\'EXPORT</string>
     <string name="tool_pdf2img_format">FORMAT</string>
@@ -670,7 +670,7 @@
     <string name="tool_pdf2img_error">Erreur : %1$s</string>
 
     <!-- Tool screen: Image to PDF -->
-    <string name="tool_img2pdf_select_title">Touche pour choisir des images</string>
+    <string name="tool_img2pdf_select_title">Appuie pour choisir des images</string>
     <string name="tool_img2pdf_select_subtitle">JPG, PNG OU WEBP</string>
     <string name="tool_img2pdf_reorder_assets">RÉORGANISER LES IMAGES</string>
     <string name="tool_img2pdf_images_selected">%1$d IMAGES SÉLECTIONNÉES</string>
@@ -687,7 +687,7 @@
     <!-- Tool screen: PDF to ZIP -->
     <string name="tool_pdf2zip_change">CHANGER</string>
     <string name="tool_pdf2zip_loading">Préparation du document...</string>
-    <string name="tool_pdf2zip_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_pdf2zip_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_pdf2zip_select_subtitle">CRÉER UNE ARCHIVE DE PAGES</string>
     <string name="tool_pdf2zip_archive_info">INFOS ARCHIVE</string>
     <string name="tool_pdf2zip_archive_desc">Regroupe toutes les pages du document en PDF individuels dans une seule archive ZIP.</string>
@@ -701,7 +701,7 @@
     <!-- Tool screen: Extract Images -->
     <string name="tool_extract_images_change">CHANGER</string>
     <string name="tool_extract_images_loading">Préparation du document...</string>
-    <string name="tool_extract_images_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_extract_images_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_extract_images_select_subtitle">EXTRAIRE LES IMAGES DU PDF</string>
     <string name="tool_extract_images_ready">PRÊT À EXTRAIRE LES IMAGES</string>
     <string name="tool_extract_images_description">Extrait et enregistre toutes les images brutes du document.</string>
@@ -709,14 +709,14 @@
     <string name="tool_extract_images_processing">Extraction des images...</string>
     <string name="tool_extract_images_success_title">Extraction terminée</string>
     <string name="tool_extract_images_no_images">Aucune image trouvée dans le PDF</string>
-    <string name="tool_extract_images_bitmap_null">Bitmap vide</string>
+    <string name="tool_extract_images_bitmap_null">Image vide</string>
     <string name="tool_extract_images_invalid_password">Mot de passe invalide</string>
     <string name="tool_extract_images_error">Erreur : %1$s</string>
 
     <!-- Tool screen: PDF to Text -->
     <string name="tool_pdf2text_change">CHANGER</string>
     <string name="tool_pdf2text_loading">Préparation du document...</string>
-    <string name="tool_pdf2text_select_title">Touche pour choisir un PDF</string>
+    <string name="tool_pdf2text_select_title">Appuie pour choisir un PDF</string>
     <string name="tool_pdf2text_select_subtitle">EXTRAIRE LE TEXTE</string>
     <string name="tool_pdf2text_ready">PRÊT À EXTRAIRE</string>
     <string name="tool_pdf2text_description">Analyse les calques de texte du PDF et génère un fichier .txt brut.</string>
@@ -730,14 +730,14 @@
     <string name="tool_pdf2text_done">TERMINÉ</string>
     <string name="tool_pdf2text_clipboard_label">Texte PDF</string>
     <string name="tool_pdf2text_page_marker">--- PAGE %1$d ---</string>
-    <string name="tool_pdf2text_history_size">%1$d car.</string>
+    <string name="tool_pdf2text_history_size">%1$d caractères</string>
     <string name="tool_pdf2text_error">Erreur : %1$s</string>
     <string name="tool_pdf2text_invalid_password">Mot de passe invalide</string>
 
     <!-- Tool screen: Metadata -->
     <string name="tool_metadata_change">CHANGER</string>
     <string name="tool_metadata_loading">Lecture des propriétés du fichier...</string>
-    <string name="tool_metadata_select_title">Touche pour choisir un fichier</string>
+    <string name="tool_metadata_select_title">Appuie pour choisir un fichier</string>
     <string name="tool_metadata_select_subtitle">MODIFIER LES PROPRIÉTÉS DU PDF</string>
     <string name="tool_metadata_group_core">MÉTADONNÉES PRINCIPALES</string>
     <string name="tool_metadata_group_additional">BALISES SUPPLÉMENTAIRES</string>
