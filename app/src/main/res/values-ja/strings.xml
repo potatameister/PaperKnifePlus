@@ -695,6 +695,22 @@
     <string name="tool_img2pdf_success_sub">画像をドキュメントに結合しました</string>
     <string name="tool_img2pdf_created_name">作成した PDF</string>
     <string name="tool_img2pdf_error">エラー：%1$s</string>
+    <!-- TODO: translate Image to PDF page size strings -->
+    <string name="tool_img2pdf_letter">LETTER</string>
+    <string name="tool_img2pdf_legal">LEGAL</string>
+    <string name="tool_img2pdf_custom">CUSTOM</string>
+    <string name="tool_img2pdf_unit_mm">MM</string>
+    <string name="tool_img2pdf_unit_in">IN</string>
+    <string name="tool_img2pdf_width">WIDTH</string>
+    <string name="tool_img2pdf_height">HEIGHT</string>
+    <string name="tool_img2pdf_custom_error">Enter a size between %1$s and %2$s %3$s</string>
+    <string name="tool_img2pdf_page_size">PAGE SIZE</string>
+    <string name="tool_img2pdf_size_original">Original image size</string>
+    <string name="tool_img2pdf_size_a4">A4 · 210 × 297 mm</string>
+    <string name="tool_img2pdf_size_letter">Letter · 216 × 279 mm</string>
+    <string name="tool_img2pdf_size_legal">Legal · 216 × 356 mm</string>
+    <string name="tool_img2pdf_size_custom">%1$s × %2$s %3$s</string>
+    <string name="tool_img2pdf_success_sub_size">Images merged into %1$s</string>
 
     <!-- Tool screen: PDF to ZIP -->
     <string name="tool_pdf2zip_change">変更</string>

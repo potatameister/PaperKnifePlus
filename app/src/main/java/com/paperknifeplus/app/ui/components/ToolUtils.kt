@@ -452,18 +452,41 @@ private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHei
     return sampleSize
 }
 
-suspend fun convertImagesToPdf(context: Context, imageUris: List<Uri>, outputUri: Uri, pageSize: String, onProgress: (Int, Int) -> Unit) = withContext(Dispatchers.IO) {
+const val MM_TO_POINTS = 72f / 25.4f
+
+fun pageRectForSize(pageSize: String, customWidthPt: Float? = null, customHeightPt: Float? = null): PDRectangle? = when (pageSize) {
+    "A4" -> PDRectangle.A4
+    "Letter" -> PDRectangle.LETTER
+    "Legal" -> PDRectangle.LEGAL
+    "Custom" -> PDRectangle(
+        (customWidthPt ?: PDRectangle.A4.width).coerceAtLeast(1f),
+        (customHeightPt ?: PDRectangle.A4.height).coerceAtLeast(1f)
+    )
+    else -> null
+}
+
+suspend fun convertImagesToPdf(
+    context: Context,
+    imageUris: List<Uri>,
+    outputUri: Uri,
+    pageSize: String,
+    customWidthPt: Float? = null,
+    customHeightPt: Float? = null,
+    onProgress: (Int, Int) -> Unit
+) = withContext(Dispatchers.IO) {
     val document = PDDocument()
     val (targetWidth, targetHeight) = displayTargetSize(context)
+    val fixedRect = pageRectForSize(pageSize, customWidthPt, customHeightPt)
     imageUris.forEachIndexed { index, uri ->
         onProgress(index + 1, imageUris.size)
         val bitmap = decodeSampledBitmap(context, uri, targetWidth, targetHeight) ?: return@forEachIndexed
         val pdImage = JPEGFactory.createFromImage(document, bitmap, 0.8f)
-        val rect = if (pageSize == "A4") PDRectangle.A4 else PDRectangle(pdImage.width.toFloat(), pdImage.height.toFloat())
+        val rect = fixedRect ?: PDRectangle(pdImage.width.toFloat(), pdImage.height.toFloat())
         val page = PDPage(rect)
         document.addPage(page)
         PDPageContentStream(document, page).use { cs ->
-            if (pageSize == "A4") {
+            if (fixedRect != null) {
+                // Centre the image and scale it to fit the selected page size.
                 val sc = Math.min(rect.width / pdImage.width, rect.height / pdImage.height)
                 val x = (rect.width - pdImage.width * sc) / 2
                 val y = (rect.height - pdImage.height * sc) / 2
