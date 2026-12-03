@@ -105,4 +105,13 @@
         <item quantity="other">%1$d risorse</item>
     </plurals>
 
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">Impossibile estrarre %1$d immagine</item>
+        <item quantity="other">Impossibile estrarre %1$d immagini</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d segnalibro senza pagina; uso la pagina 1</item>
+        <item quantity="other">%1$d segnalibri senza pagina; uso la pagina 1</item>
+    </plurals>
+
 </resources>

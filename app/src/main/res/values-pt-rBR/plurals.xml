@@ -105,4 +105,13 @@
         <item quantity="other">%1$d ativos</item>
     </plurals>
 
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">Não foi possível extrair %1$d imagem</item>
+        <item quantity="other">Não foi possível extrair %1$d imagens</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d favorito sem página; usando a página 1</item>
+        <item quantity="other">%1$d favoritos sem página; usando a página 1</item>
+    </plurals>
+
 </resources>

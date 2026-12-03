@@ -100,9 +100,15 @@ fun PdfToTextView(
         uri?.let { saveUri ->
             scope.launch(Dispatchers.IO) {
                 try {
-                    context.contentResolver.openOutputStream(saveUri)?.use { it.write(extractedText.toByteArray()) }
+                    val outputStream = context.contentResolver.openOutputStream(saveUri)
+                        ?: throw IllegalStateException(context.getString(R.string.tool_pdf2text_save_failed))
+                    outputStream.use { it.write(extractedText.toByteArray()) }
                     withContext(Dispatchers.Main) { Toast.makeText(context, context.getString(R.string.tool_pdf2text_saved), Toast.LENGTH_SHORT).show() }
-                } catch (e: Exception) { }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(R.string.tool_pdf2text_save_failed), Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
     }

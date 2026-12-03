@@ -113,6 +113,7 @@ fun ExtractImagesView(
             val startTime = System.currentTimeMillis()
             scope.launch(Dispatchers.IO) {
                 try {
+                    var failedImages = 0
                     context.contentResolver.openOutputStream(saveUri)?.use { outputStream ->
                         ZipOutputStream(outputStream).use { zipOut ->
                             context.contentResolver.openInputStream(selectedUri!!)?.use { inputStream ->
@@ -159,7 +160,9 @@ fun ExtractImagesView(
                                             } else if (xobject is PDFormXObject) {
                                                 extractFromResources(xobject.resources, pIdx)
                                             }
-                                        } catch (e: Exception) { }
+                                        } catch (e: Exception) {
+                                            failedImages++
+                                        }
                                     }
                                 }
 
@@ -182,6 +185,13 @@ fun ExtractImagesView(
                         fileName = getUriDetails(context, saveUri).name
                         SessionManager.addEntry(fileName, context.getString(R.string.tool_extract_images_name), "extract-images", context.resources.getQuantityString(R.plurals.tool_extract_images_history_size, extractedCount, extractedCount), ToolCatalog.icon("extract-images"), saveUri, mimeType = "application/zip")
                         currentState = ToolState.SUCCESS
+                        if (failedImages > 0) {
+                            Toast.makeText(
+                                context,
+                                context.resources.getQuantityString(R.plurals.tool_extract_images_skipped, failedImages, failedImages),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {

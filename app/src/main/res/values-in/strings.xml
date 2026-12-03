@@ -760,6 +760,7 @@
     <string name="tool_pdf2text_history_size">%1$d karakter</string>
     <string name="tool_pdf2text_error">Kesalahan: %1$s</string>
     <string name="tool_pdf2text_invalid_password">Kata sandi salah</string>
+    <string name="tool_pdf2text_save_failed">Tidak dapat menyimpan file teks</string>
 
     <!-- Tool screen: Metadata -->
     <string name="tool_metadata_change">GANTI</string>
@@ -823,9 +824,5 @@
     <string name="comparison_subtitle">SEBELUM (KIRI) VS SESUDAH (KANAN)</string>
     <string name="comparison_commit">TERAPKAN</string>
 
-    <!-- Viewer: ComingSoonView -->
-    <string name="coming_soon_title">Segera Hadir</string>
-    <string name="coming_soon_subtitle">KAMI SEDANG MENGGARAP MESIN INI</string>
-    <string name="coming_soon_go_back">KEMBALI</string>
 
 </resources>

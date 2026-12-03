@@ -763,6 +763,7 @@
     <string name="tool_pdf2text_history_size">%1$d 文字</string>
     <string name="tool_pdf2text_error">エラー：%1$s</string>
     <string name="tool_pdf2text_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_pdf2text_save_failed">テキストファイルを保存できませんでした</string>
 
     <!-- Tool screen: Metadata -->
     <string name="tool_metadata_change">変更</string>
@@ -824,9 +825,5 @@
     <string name="comparison_subtitle">変更前（左）と変更後（右）</string>
     <string name="comparison_commit">確定</string>
 
-    <!-- Viewer: ComingSoonView -->
-    <string name="coming_soon_title">近日公開</string>
-    <string name="coming_soon_subtitle">このエンジンは現在開発中です</string>
-    <string name="coming_soon_go_back">戻る</string>
 
 </resources>

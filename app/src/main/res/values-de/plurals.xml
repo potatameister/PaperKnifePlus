@@ -105,4 +105,13 @@
         <item quantity="other">%1$d Assets</item>
     </plurals>
 
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">%1$d Bild konnte nicht extrahiert werden</item>
+        <item quantity="other">%1$d Bilder konnten nicht extrahiert werden</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d Lesezeichen ohne Seitenangabe; Seite 1 wird verwendet</item>
+        <item quantity="other">%1$d Lesezeichen ohne Seitenangabe; Seite 1 wird verwendet</item>
+    </plurals>
+
 </resources>

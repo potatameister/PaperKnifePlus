@@ -763,6 +763,7 @@
     <string name="tool_pdf2text_history_size">%1$d Zeichen</string>
     <string name="tool_pdf2text_error">Fehler: %1$s</string>
     <string name="tool_pdf2text_invalid_password">Ungültiges Passwort</string>
+    <string name="tool_pdf2text_save_failed">Textdatei konnte nicht gespeichert werden</string>
 
     <!-- Tool screen: Metadata -->
     <string name="tool_metadata_change">ÄNDERN</string>
@@ -824,9 +825,5 @@
     <string name="comparison_subtitle">VORHER (LINKS) VS NACHHER (RECHTS)</string>
     <string name="comparison_commit">ÜBERNEHMEN</string>
 
-    <!-- Viewer: ComingSoonView -->
-    <string name="coming_soon_title">Demnächst</string>
-    <string name="coming_soon_subtitle">WIR ARBEITEN AN DIESER ENGINE</string>
-    <string name="coming_soon_go_back">ZURÜCK</string>
 
 </resources>

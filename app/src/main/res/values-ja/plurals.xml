@@ -105,4 +105,13 @@
         <item quantity="other">%1$d 個のアセット</item>
     </plurals>
 
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">%1$d 個の画像を抽出できませんでした</item>
+        <item quantity="other">%1$d 個の画像を抽出できませんでした</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d 個のブックマークにページ指定がないため、1 ページ目を使用します</item>
+        <item quantity="other">%1$d 個のブックマークにページ指定がないため、1 ページ目を使用します</item>
+    </plurals>
+
 </resources>

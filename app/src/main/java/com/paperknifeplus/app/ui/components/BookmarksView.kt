@@ -73,14 +73,17 @@ fun BookmarksView(
                 if (document != null) {
                     val outline = document.documentCatalog.documentOutline
                     val list = mutableListOf<Bookmark>()
+                    var unresolvedBookmarks = 0
                     
                     fun resolvePage(item: PDOutlineItem): Int {
                         try {
                             val dest = item.destination
                             if (dest is com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination) {
-                                return document.pages.indexOf(dest.page)
+                                val pageIndex = document.pages.indexOf(dest.page)
+                                if (pageIndex >= 0) return pageIndex
                             }
                         } catch (e: Exception) {}
+                        unresolvedBookmarks++
                         return 0
                     }
 
@@ -94,6 +97,7 @@ fun BookmarksView(
                     }
                     
                     if (outline != null) traverse(outline.firstChild)
+                    val unresolved = unresolvedBookmarks
                     
                     withContext(Dispatchers.Main) {
                         bookmarks = list
@@ -101,6 +105,13 @@ fun BookmarksView(
                         currentState = ToolState.CONFIGURING
                         isFileLoading = false
                         fileToUnlock = null
+                        if (unresolved > 0) {
+                            Toast.makeText(
+                                context,
+                                context.resources.getQuantityString(R.plurals.tool_bookmarks_unresolved, unresolved, unresolved),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 } else {
                     withContext(Dispatchers.Main) { 

@@ -104,4 +104,13 @@
         <item quantity="other">%1$d assets</item>
     </plurals>
 
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">%1$d image could not be extracted</item>
+        <item quantity="other">%1$d images could not be extracted</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d bookmark had no page; using page 1</item>
+        <item quantity="other">%1$d bookmarks had no page; using page 1</item>
+    </plurals>
+
 </resources>

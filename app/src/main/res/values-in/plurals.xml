@@ -105,4 +105,13 @@
         <item quantity="other">%1$d aset</item>
     </plurals>
 
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">%1$d gambar tidak dapat diekstrak</item>
+        <item quantity="other">%1$d gambar tidak dapat diekstrak</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d bookmark tanpa halaman; memakai halaman 1</item>
+        <item quantity="other">%1$d bookmark tanpa halaman; memakai halaman 1</item>
+    </plurals>
+
 </resources>
