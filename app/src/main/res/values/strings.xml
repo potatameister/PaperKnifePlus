@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">PaperKnife+</string>
-    <string name="language_section_title">Language</string>
+    <string name="language_section_title">LANGUAGE</string>
+    <string name="settings_language_title">App language</string>
     <string name="language_system_default">System default</string>
     <string name="language_name">English</string>
     <string name="language_option_english">English</string>

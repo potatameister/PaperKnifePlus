@@ -67,7 +67,22 @@ fun SettingsView(
     }
     
     var showRetentionDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+
+    // Language picker options. "system" is pinned first; the remaining options
+    // are sorted by their localized display name so adding a language (for
+    // example French) needs no manual ordering.
+    val languageOptions = listOf(
+        "system" to stringResource(R.string.language_system_default),
+        "en" to stringResource(R.string.language_option_english),
+        "in" to stringResource(R.string.language_option_indonesian)
+    )
+    val sortedLanguageOptions = languageOptions.sortedWith(
+        compareBy({ it.first != "system" }, { it.second.lowercase() })
+    )
+    val currentLanguageLabel = languageOptions.firstOrNull { it.first == currentLanguage }?.second
+        ?: stringResource(R.string.language_system_default)
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // Standardized Header
@@ -97,18 +112,12 @@ fun SettingsView(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
-                SettingsGroup(stringResource(R.string.language_section_title).uppercase()) {
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        LanguageOption(stringResource(R.string.language_system_default), currentLanguage == "system") {
-                            applyLanguage("system")
-                        }
-                        LanguageOption(stringResource(R.string.language_option_english), currentLanguage == "en") {
-                            applyLanguage("en")
-                        }
-                        LanguageOption(stringResource(R.string.language_option_indonesian), currentLanguage == "in") {
-                            applyLanguage("in")
-                        }
-                    }
+                SettingsGroup(stringResource(R.string.language_section_title)) {
+                    SettingsItem(
+                        Icons.Outlined.Translate,
+                        stringResource(R.string.settings_language_title),
+                        currentLanguageLabel
+                    ) { showLanguageDialog = true }
                 }
             }
 
@@ -276,6 +285,31 @@ fun SettingsView(
         )
     }
 
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(stringResource(R.string.settings_language_title), fontWeight = FontWeight.Black) },
+            text = {
+                Column {
+                    sortedLanguageOptions.forEach { (tag, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                applyLanguage(tag)
+                                showLanguageDialog = false
+                            }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = currentLanguage == tag, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(label, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
@@ -315,30 +349,6 @@ fun ThemeOption(label: String, icon: ImageVector, selected: Boolean, modifier: M
             Spacer(Modifier.height(8.dp))
             Text(label, fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (selected) PaperPink else Color.Gray)
         }
-    }
-}
-
-@Composable
-fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = PaperPink)
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
     }
 }
 

@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">PaperKnife+</string>
-    <string name="language_section_title">Bahasa</string>
+    <string name="language_section_title">BAHASA</string>
+    <string name="settings_language_title">Bahasa aplikasi</string>
     <string name="language_system_default">Ikuti pengaturan sistem</string>
     <string name="language_name">Bahasa Indonesia</string>
     <string name="language_option_english">Inggris</string>
