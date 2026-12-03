@@ -45,7 +45,8 @@ fun PaperKnifePlusTheme(
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val configuration = LocalConfiguration.current
     val language = configuration.locales.get(0)?.language
-    val typography = if (language == "zh") SystemFontTypography else Typography
+    val typography =
+        if (language == "zh" || language == "ja") SystemFontTypography else Typography
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

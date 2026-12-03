@@ -1,0 +1,108 @@
+<resources>
+    <!-- Japanese (ja) — machine translated (AI), needs native review. -->
+    <plurals name="pages_selected">
+        <item quantity="one">%d ページを選択</item>
+        <item quantity="other">%d ページを選択</item>
+    </plurals>
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d ページ</item>
+        <item quantity="other">%1$d ページ</item>
+    </plurals>
+
+    <!-- Tools screen -->
+    <plurals name="tools_pages_ready">
+        <item quantity="one">%1$d ページ · 処理可能</item>
+        <item quantity="other">%1$d ページ · 処理可能</item>
+    </plurals>
+    <plurals name="tools_result_count">
+        <item quantity="one">%1$d 件の結果</item>
+        <item quantity="other">%1$d 件の結果</item>
+    </plurals>
+
+    <!-- About screen -->
+    <plurals name="about_supporters_desc">
+        <item quantity="one">%1$d 人のサポーターがこれを実現しました</item>
+        <item quantity="other">%1$d 人のサポーターがこれを実現しました</item>
+    </plurals>
+    <plurals name="about_hall_people">
+        <item quantity="one">%1$d 人が PaperKnife+ を実現しました。</item>
+        <item quantity="other">%1$d 人が PaperKnife+ を実現しました。</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4a -->
+    <plurals name="tool_merge_action_merge">
+        <item quantity="one">%1$d 個のファイルをマージ</item>
+        <item quantity="other">%1$d 個のファイルをマージ</item>
+    </plurals>
+    <plurals name="tool_merge_success_sub">
+        <item quantity="one">%1$d 個のドキュメントを結合しました</item>
+        <item quantity="other">%1$d 個のドキュメントを結合しました</item>
+    </plurals>
+    <plurals name="tool_merge_history_size">
+        <item quantity="one">%1$d 個のファイルを結合</item>
+        <item quantity="other">%1$d 個のファイルを結合</item>
+    </plurals>
+    <plurals name="tool_split_extract_action">
+        <item quantity="one">%1$d ページを抽出</item>
+        <item quantity="other">%1$d ページを抽出</item>
+    </plurals>
+    <plurals name="tool_split_history_size">
+        <item quantity="one">%1$d ページを抽出</item>
+        <item quantity="other">%1$d ページを抽出</item>
+    </plurals>
+    <plurals name="tool_protect_file_meta">
+        <item quantity="one">%1$s • %2$d ページ</item>
+        <item quantity="other">%1$s • %2$d ページ</item>
+    </plurals>
+    <plurals name="tool_unlock_file_meta">
+        <item quantity="one">%1$s • %2$d ページ</item>
+        <item quantity="other">%1$s • %2$d ページ</item>
+    </plurals>
+    <plurals name="tool_delete_action">
+        <item quantity="one">%1$d ページを削除</item>
+        <item quantity="other">%1$d ページを削除</item>
+    </plurals>
+    <plurals name="tool_delete_history_size">
+        <item quantity="one">%1$d ページを削除</item>
+        <item quantity="other">%1$d ページを削除</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4b -->
+    <plurals name="tool_pdf2img_history_size">
+        <item quantity="one">%1$d 枚の画像</item>
+        <item quantity="other">%1$d 枚の画像</item>
+    </plurals>
+    <plurals name="tool_pdf2img_success_sub">
+        <item quantity="one">%1$d ページを ZIP に保存</item>
+        <item quantity="other">%1$d ページを ZIP に保存</item>
+    </plurals>
+    <plurals name="tool_img2pdf_history_size">
+        <item quantity="one">%1$d 枚の画像</item>
+        <item quantity="other">%1$d 枚の画像</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_file_meta">
+        <item quantity="one">%1$s • %2$d ページ</item>
+        <item quantity="other">%1$s • %2$d ページ</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_success_sub">
+        <item quantity="one">%1$d ページを ZIP に保存</item>
+        <item quantity="other">%1$d ページを ZIP に保存</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_history_size">
+        <item quantity="one">%1$d ページをアーカイブ</item>
+        <item quantity="other">%1$d ページをアーカイブ</item>
+    </plurals>
+    <plurals name="tool_extract_images_file_meta">
+        <item quantity="one">%1$s • %2$d ページ</item>
+        <item quantity="other">%1$s • %2$d ページ</item>
+    </plurals>
+    <plurals name="tool_extract_images_success_sub">
+        <item quantity="one">ドキュメント内に %1$d 個のアセットが見つかりました</item>
+        <item quantity="other">ドキュメント内に %1$d 個のアセットが見つかりました</item>
+    </plurals>
+    <plurals name="tool_extract_images_history_size">
+        <item quantity="one">%1$d 個のアセット</item>
+        <item quantity="other">%1$d 個のアセット</item>
+    </plurals>
+
+</resources>
