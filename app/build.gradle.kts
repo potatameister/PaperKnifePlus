@@ -25,7 +25,7 @@ android {
     androidResources {
         // Ship only the locales we actually translate. Add new codes here
         // together with a matching values-<code>/ folder and locales_config.xml entry.
-        localeFilters += listOf("en", "in")
+        localeFilters += listOf("en", "in", "fr")
     }
 
     signingConfigs {

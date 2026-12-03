@@ -6,6 +6,7 @@
     <string name="language_name">English</string>
     <string name="language_option_english">English</string>
     <string name="language_option_indonesian">Bahasa Indonesia</string>
+    <string name="language_option_french">Français</string>
 
     <!-- Shared chrome -->
     <string name="common_task_complete">Task Complete</string>
