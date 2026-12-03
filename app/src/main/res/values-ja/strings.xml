@@ -12,6 +12,8 @@
     <string name="language_option_spanish">スペイン語</string>
     <string name="language_option_chinese">中国語（簡体字）</string>
     <string name="language_option_japanese">日本語</string>
+    <string name="language_option_german">ドイツ語</string>
+    <string name="language_option_portuguese">ポルトガル語（ブラジル）</string>
 
     <!-- Shared chrome -->
     <string name="common_task_complete">完了</string>

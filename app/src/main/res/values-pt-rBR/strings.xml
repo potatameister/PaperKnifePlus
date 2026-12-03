@@ -1,0 +1,808 @@
+<resources>
+    <!-- Portuguese (Brazil) (pt-rBR) — machine translated (AI), needs native review. -->
+    <string name="app_name" translatable="false">PaperKnife+</string>
+    <string name="language_section_title">IDIOMA</string>
+    <string name="settings_language_title">Idioma do app</string>
+    <string name="language_system_default">Padrão do sistema</string>
+    <string name="language_name">Português (Brasil)</string>
+    <string name="language_option_english">Inglês</string>
+    <string name="language_option_indonesian">Indonésio</string>
+    <string name="language_option_french">Francês</string>
+    <string name="language_option_italian">Italiano</string>
+    <string name="language_option_spanish">Espanhol</string>
+    <string name="language_option_chinese">Chinês (Simplificado)</string>
+    <string name="language_option_japanese">Japonês</string>
+    <string name="language_option_german">Alemão</string>
+    <string name="language_option_portuguese">Português (Brasil)</string>
+
+    <!-- Shared chrome -->
+    <string name="common_task_complete">Tarefa concluída</string>
+    <string name="common_saved_successfully">Salvo com sucesso</string>
+    <string name="common_done_in">CONCLUÍDO EM %1$s</string>
+    <string name="common_process_another_file">PROCESSAR OUTRO ARQUIVO</string>
+    <string name="common_open_preview">ABRIR PRÉVIA</string>
+    <string name="common_preview_unavailable">PRÉVIA (INDISPONÍVEL)</string>
+    <string name="common_back_to_tools_catalog">VOLTAR AO CATÁLOGO DE FERRAMENTAS</string>
+    <string name="common_file_meta">%1$s • %2$s</string>
+    <string name="common_page_of">Página %1$d de %2$d</string>
+    <string name="common_processing_may_take_moment">O processamento pode levar um momento, dependendo do dispositivo.</string>
+    <string name="common_complex_operation_keep_open">Esta é uma operação complexa. Mantenha o app aberto.</string>
+    <string name="common_password_required">Senha necessária</string>
+    <string name="common_pdf_locked">Este PDF está bloqueado</string>
+    <string name="common_pdf_password_label">Senha do PDF</string>
+    <string name="common_enter_password_placeholder">Digite a senha</string>
+    <string name="common_unlocking">DESBLOQUEANDO...</string>
+    <string name="common_unlock_pdf">DESBLOQUEAR PDF</string>
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_password_privacy_note">As senhas são verificadas no seu dispositivo e nunca saem dele.</string>
+    <string name="common_document">Documento</string>
+    <string name="common_open_with">Abrir com</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Início</string>
+    <string name="nav_tools">Ferramentas</string>
+    <string name="nav_history">Histórico</string>
+    <string name="nav_settings">Configurações</string>
+
+    <!-- Errors and toasts -->
+    <string name="error_wrong_password">Essa senha não funcionou. Tente novamente.</string>
+    <string name="error_enter_password_first">Digite a senha do PDF primeiro.</string>
+    <string name="toast_no_app_can_open">Nenhum app consegue abrir este arquivo</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_back">Voltar</string>
+    <string name="a11y_hide_password">Ocultar senha</string>
+    <string name="a11y_show_password">Mostrar senha</string>
+
+    <!-- Tool categories -->
+    <string name="cat_edit_label">Editar</string>
+    <string name="cat_edit_desc">Organizar e modificar</string>
+    <string name="cat_optimize_label">Otimizar</string>
+    <string name="cat_optimize_desc">Reduzir e reparar</string>
+    <string name="cat_secure_label">Proteger</string>
+    <string name="cat_secure_desc">Proteger e desbloquear</string>
+    <string name="cat_convert_label">Converter</string>
+    <string name="cat_convert_desc">Exportar ativos</string>
+
+    <!-- Tool catalog: Merge -->
+    <string name="tool_merge_name">Mesclar</string>
+    <string name="tool_merge_desc">Combinar PDFs</string>
+    <string name="tool_merge_subtitle">Unir arquivos</string>
+    <string name="tool_merge_headersub">JUNTAR VÁRIOS DOCUMENTOS</string>
+
+    <!-- Tool catalog: Split -->
+    <string name="tool_split_name">Dividir</string>
+    <string name="tool_split_desc">Extrair páginas</string>
+    <string name="tool_split_subtitle">Extrair páginas</string>
+    <string name="tool_split_headersub">EXTRAIR PÁGINAS DO PDF</string>
+
+    <!-- Tool catalog: Delete -->
+    <string name="tool_delete_name">Excluir</string>
+    <string name="tool_delete_desc">Remover páginas</string>
+    <string name="tool_delete_subtitle">Apagar páginas</string>
+    <string name="tool_delete_headersub">REMOVER PÁGINAS DO PDF</string>
+
+    <!-- Tool catalog: Rearrange -->
+    <string name="tool_rearrange_name">Reordenar</string>
+    <string name="tool_rearrange_desc">Ordenar páginas</string>
+    <string name="tool_rearrange_subtitle">Ordem</string>
+    <string name="tool_rearrange_headersub">MOVER PÁGINAS PARA NOVAS POSIÇÕES</string>
+
+    <!-- Tool catalog: Rotate -->
+    <string name="tool_rotate_name">Girar</string>
+    <string name="tool_rotate_desc">Corrigir orientação</string>
+    <string name="tool_rotate_subtitle">Ajustar ângulo</string>
+    <string name="tool_rotate_headersub">CORRIGIR ORIENTAÇÃO DO DOCUMENTO</string>
+
+    <!-- Tool catalog: Sign -->
+    <string name="tool_sign_name">Assinar PDF</string>
+    <string name="tool_sign_desc">Adicionar assinatura</string>
+    <string name="tool_sign_subtitle">Assinatura</string>
+    <string name="tool_sign_headersub">ASSINATURA SEGURA</string>
+
+    <!-- Tool catalog: Watermark -->
+    <string name="tool_watermark_name">Marca-d\'água</string>
+    <string name="tool_watermark_desc">Adicionar sobreposição</string>
+    <string name="tool_watermark_subtitle">Sobreposição</string>
+    <string name="tool_watermark_headersub">SOBREPOSIÇÃO PERSONALIZADA</string>
+
+    <!-- Tool catalog: Page Numbers -->
+    <string name="tool_page_numbers_name">Números de página</string>
+    <string name="tool_page_numbers_desc">Adicionar paginação</string>
+    <string name="tool_page_numbers_subtitle">Adicionar números</string>
+    <string name="tool_page_numbers_headersub">PAGINAÇÃO PERSONALIZADA</string>
+
+    <!-- Tool catalog: Bookmarks -->
+    <string name="tool_bookmarks_name">Favoritos</string>
+    <string name="tool_bookmarks_desc">Editar favoritos</string>
+    <string name="tool_bookmarks_subtitle">Âncoras</string>
+    <string name="tool_bookmarks_headersub">EDITAR NAVEGAÇÃO DO DOCUMENTO</string>
+
+    <!-- Tool catalog: Compress -->
+    <string name="tool_compress_name">Comprimir</string>
+    <string name="tool_compress_desc">Tamanho menor</string>
+    <string name="tool_compress_subtitle">Reduzir tamanho</string>
+    <string name="tool_compress_headersub">OTIMIZAR TAMANHO DO PDF</string>
+
+    <!-- Tool catalog: Grayscale -->
+    <string name="tool_grayscale_name">Escala de cinza</string>
+    <string name="tool_grayscale_desc">Tons de cinza</string>
+    <string name="tool_grayscale_subtitle">Preto e branco</string>
+    <string name="tool_grayscale_headersub">CONVERTER PDF PARA P&amp;B</string>
+
+    <!-- Tool catalog: Repair -->
+    <string name="tool_repair_name">Reparar</string>
+    <string name="tool_repair_desc">Corrigir corrupção</string>
+    <string name="tool_repair_subtitle">Corrigir defeitos</string>
+    <string name="tool_repair_headersub">RECUPERAR DOCUMENTOS CORROMPIDOS</string>
+
+    <!-- Tool catalog: Compare -->
+    <string name="tool_compare_name">Comparar</string>
+    <string name="tool_compare_desc">Diferença visual</string>
+    <string name="tool_compare_subtitle">Lado a lado</string>
+    <string name="tool_compare_headersub">FERRAMENTA DE DIFERENÇA VISUAL</string>
+
+    <!-- Tool catalog: Protect -->
+    <string name="tool_protect_name">Bloquear</string>
+    <string name="tool_protect_desc">Senha</string>
+    <string name="tool_protect_subtitle">Definir senha</string>
+    <string name="tool_protect_headersub">CRIPTOGRAFAR SEU DOCUMENTO</string>
+
+    <!-- Tool catalog: Unlock -->
+    <string name="tool_unlock_name">Desbloquear</string>
+    <string name="tool_unlock_desc">Remover senha</string>
+    <string name="tool_unlock_subtitle">Remover senha</string>
+    <string name="tool_unlock_headersub">REMOVER RESTRIÇÕES DO PDF</string>
+
+    <!-- Tool catalog: Metadata -->
+    <string name="tool_metadata_name">Metadados</string>
+    <string name="tool_metadata_desc">Editar propriedades</string>
+    <string name="tool_metadata_subtitle">Editar informações</string>
+    <string name="tool_metadata_headersub">EDITAR PROPRIEDADES DO DOCUMENTO</string>
+
+    <!-- Tool catalog: PDF to Image -->
+    <string name="tool_pdf2img_name">PDF para imagem</string>
+    <string name="tool_pdf2img_desc">Exportação em alta resolução</string>
+    <string name="tool_pdf2img_subtitle">Exportar quadros</string>
+    <string name="tool_pdf2img_headersub">MOTOR DE EXPORTAÇÃO NATIVO</string>
+
+    <!-- Tool catalog: Image to PDF -->
+    <string name="tool_img2pdf_name">Imagem para PDF</string>
+    <string name="tool_img2pdf_desc">Criar a partir de fotos</string>
+    <string name="tool_img2pdf_subtitle">Criar PDF</string>
+    <string name="tool_img2pdf_headersub">CONVERSOR DE FOTOS EM DOCUMENTO</string>
+
+    <!-- Tool catalog: PDF to ZIP -->
+    <string name="tool_pdf2zip_name">PDF para ZIP</string>
+    <string name="tool_pdf2zip_desc">Arquivar documentos</string>
+    <string name="tool_pdf2zip_subtitle">Compactar páginas</string>
+    <string name="tool_pdf2zip_headersub">PÁGINAS EM ARQUIVO</string>
+
+    <!-- Tool catalog: Extract Images -->
+    <string name="tool_extract_images_name">Extrair imagens</string>
+    <string name="tool_extract_images_desc">Salvar ativos</string>
+    <string name="tool_extract_images_subtitle">Extrair brutos</string>
+    <string name="tool_extract_images_headersub">EXTRAIR ATIVOS DE PDFS</string>
+
+    <!-- Tool catalog: PDF to Text -->
+    <string name="tool_pdf2text_name">PDF para texto</string>
+    <string name="tool_pdf2text_desc">Extrair texto</string>
+    <string name="tool_pdf2text_subtitle">Texto simples</string>
+    <string name="tool_pdf2text_headersub">EXTRAIR CONTEÚDO BRUTO</string>
+
+    <!-- Home screen -->
+    <string name="home_core_tools">FERRAMENTAS PRINCIPAIS</string>
+    <string name="home_edit">EDITAR</string>
+    <string name="home_no_core_tools">Nenhuma ferramenta principal ainda</string>
+    <string name="home_no_core_tools_hint">Toque para adicionar ferramentas ao Início</string>
+    <string name="home_support_icon_desc">Apoiar o PaperKnife</string>
+    <string name="home_support_title">Apoie o PaperKnife+</string>
+    <string name="home_support_subtitle">AJUDE A IMPULSIONAR O DESENVOLVIMENTO</string>
+    <string name="home_toggle_theme_desc">Alternar tema</string>
+    <string name="home_select_pdf">Selecionar PDF</string>
+    <string name="home_select_pdf_hint">TOQUE PARA CARREGAR DO DISPOSITIVO</string>
+    <string name="home_start_session">INICIAR SESSÃO</string>
+    <string name="home_recent_activity">ATIVIDADE RECENTE</string>
+    <string name="home_view_all">VER TUDO</string>
+    <string name="home_no_recent_sessions">NENHUMA SESSÃO RECENTE</string>
+    <string name="home_more_tools">Mais ferramentas</string>
+    <string name="home_full_catalog">CATÁLOGO COMPLETO</string>
+    <string name="translation_notice">Interface traduzida por máquina. Encontrou um erro?</string>
+    <string name="translation_report">Reportar</string>
+    <string name="translation_dismiss">Não mostrar novamente</string>
+
+    <!-- Tools screen -->
+    <string name="tools_title">Ferramentas</string>
+    <string name="tools_switch_grid_desc">Mudar para visualização em grade</string>
+    <string name="tools_switch_list_desc">Mudar para visualização em lista</string>
+    <string name="tools_search_placeholder">Pesquisar mais de 20 ferramentas...</string>
+    <string name="tools_no_results_title">Nenhuma ferramenta encontrada</string>
+    <string name="tools_no_tools_available">Nenhuma ferramenta disponível.</string>
+    <string name="tools_no_results_query">Nada corresponde a “%1$s”.</string>
+    <string name="tools_new_task_title">Nova tarefa</string>
+    <string name="tools_new_task_subtitle">Escolha uma ferramenta para este PDF</string>
+    <string name="tools_close_new_task_desc">Fechar nova tarefa</string>
+    <string name="tools_pdf_badge">PDF</string>
+    <string name="tools_search_tools_placeholder">Pesquisar ferramentas...</string>
+    <string name="tools_clear_search_desc">Limpar pesquisa</string>
+    <string name="tools_try_different_word">Tente outra palavra.</string>
+
+    <!-- History screen -->
+    <string name="history_title">Histórico</string>
+    <string name="history_search_placeholder">Pesquisar sessões...</string>
+    <string name="history_empty">Nenhuma atividade recente</string>
+    <string name="history_no_results">Nenhum resultado para “%1$s”</string>
+    <string name="history_share_chooser_title">Salvar ou compartilhar arquivo</string>
+    <string name="history_export_failed">Não é possível exportar o arquivo</string>
+    <string name="history_open">ABRIR</string>
+    <string name="history_close_desc">Fechar</string>
+    <string name="history_clipboard_label">Texto do PaperKnife+</string>
+    <string name="history_text_copied">Texto copiado</string>
+    <string name="history_copy_text">COPIAR TEXTO</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Configurações</string>
+    <string name="settings_appearance">APARÊNCIA</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Escuro</string>
+    <string name="settings_user_profile">PERFIL DO USUÁRIO</string>
+    <string name="settings_default_author">AUTOR PADRÃO</string>
+    <string name="settings_default_author_desc">Este nome é adicionado automaticamente ao campo “Autor” nos metadados de todos os PDFs que você salva.</string>
+    <string name="settings_author_placeholder">ex.: João Silva</string>
+    <string name="settings_privacy_storage">PRIVACIDADE E ARMAZENAMENTO</string>
+    <string name="settings_auto_delete_title">Excluir histórico automaticamente</string>
+    <string name="settings_retention_unlimited_summary">Ilimitado (nunca excluir)</string>
+    <string name="settings_retention_24h_summary">Excluir após 24 horas</string>
+    <string name="settings_retention_7d_summary">Excluir após 7 dias</string>
+    <string name="settings_retention_30d_summary">Excluir após 30 dias</string>
+    <string name="settings_clear_history_title">Limpar histórico</string>
+    <string name="settings_clear_history_desc">Apagar todo o histórico de sessões agora</string>
+    <string name="settings_clear_cache_title">Limpar cache</string>
+    <string name="settings_clear_cache_desc">Remover todos os documentos temporários e prévias</string>
+    <string name="settings_cache_cleared">Cache limpo com sucesso</string>
+    <string name="settings_cache_partial">Cache limpo parcialmente</string>
+    <string name="settings_community">COMUNIDADE</string>
+    <string name="settings_translation_title">Tradução</string>
+    <string name="settings_translation_desc">Traduzido por máquina · Ajude a corrigir</string>
+    <string name="settings_about_title">Sobre o PaperKnife+</string>
+    <string name="settings_about_desc">Nossa missão e como funciona</string>
+    <string name="settings_support_title">Apoie-nos</string>
+    <string name="settings_support_desc">Ajude a apoiar o desenvolvimento</string>
+    <string name="settings_cannot_open_link">Não é possível abrir o link</string>
+    <string name="settings_hall_title">Hall da Fama</string>
+    <string name="settings_hall_desc">As lendas que tornaram isso possível</string>
+    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_retention_unlimited">Ilimitado</string>
+    <string name="settings_retention_24h">24 horas</string>
+    <string name="settings_retention_7d">7 dias</string>
+    <string name="settings_retention_30d">30 dias</string>
+    <string name="settings_clear_history_confirm_title">Limpar histórico?</string>
+    <string name="settings_clear_history_confirm_body">Isso removerá permanentemente todas as entradas do histórico. Não é possível desfazer.</string>
+    <string name="settings_history_wiped">Histórico apagado</string>
+    <string name="settings_wipe_everything">APAGAR TUDO</string>
+    <string name="settings_cancel">CANCELAR</string>
+
+    <!-- About screen -->
+    <string name="about_title_about">Sobre</string>
+    <string name="about_title_hall">Hall da Fama</string>
+    <string name="about_title_open_source">Código aberto</string>
+    <string name="about_title_license">Licença</string>
+    <string name="about_subtitle_supporters">NOSSOS APOIADORES</string>
+    <string name="about_subtitle_built_with">FEITO COM</string>
+    <string name="about_subtitle_legal">JURÍDICO</string>
+    <string name="about_subtitle_tagline">OFICINA DE PDF PRIVADA</string>
+    <string name="about_version_line">V1.2 · %1$d ferramentas · 100%% offline</string>
+    <string name="about_translation_note">Interface traduzida por máquina. Reportar erros →</string>
+    <string name="about_privacy_title">Feito para a privacidade</string>
+    <string name="about_privacy_subtitle">Seus arquivos nunca saem deste dispositivo.</string>
+    <string name="about_privacy_body">Sem contas, sem uploads, sem rastreamento. Todas as ferramentas rodam inteiramente no seu celular usando o motor de PDF nativo. Seus documentos permanecem privados, e o app funciona até sem conexão.</string>
+    <string name="about_feature_offline">Offline</string>
+    <string name="about_feature_no_tracking">Sem rastreamento</string>
+    <string name="about_feature_open_source">Código aberto</string>
+    <string name="about_section_community">COMUNIDADE</string>
+    <string name="about_support_title">Apoie o PaperKnife+</string>
+    <string name="about_support_desc">Ajude a manter a oficina gratuita</string>
+    <string name="about_section_connect">CONECTE-SE</string>
+    <string name="about_social_github">GitHub</string>
+    <string name="about_social_x">X</string>
+    <string name="about_social_discord">Discord</string>
+    <string name="about_section_legal">JURÍDICO</string>
+    <string name="about_libraries_title">Bibliotecas de código aberto</string>
+    <string name="about_libraries_desc">A tecnologia por trás do motor</string>
+    <string name="about_license_title">GPL v3</string>
+    <string name="about_license_desc">Ler a licença</string>
+    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_footer_tagline">Feito com cuidado, totalmente offline.</string>
+    <string name="about_core_engine">MOTOR PRINCIPAL</string>
+    <string name="about_license_apache">[Apache 2.0]</string>
+    <string name="about_lib_pdfbox_name">PDFBox-Android</string>
+    <string name="about_lib_pdfbox_desc">O coração nativo do nosso motor</string>
+    <string name="about_lib_coroutines_name">Kotlin Coroutines</string>
+    <string name="about_lib_coroutines_desc">Impulsiona nosso motor de renderização multithread</string>
+    <string name="about_ui_design">UI E DESIGN</string>
+    <string name="about_lib_compose_name">Jetpack Compose</string>
+    <string name="about_lib_compose_desc">Kit de UI moderno para Android nativo</string>
+    <string name="about_lib_material_name">Material 3</string>
+    <string name="about_lib_material_desc">Implementação moderna de design system</string>
+    <string name="about_media">MÍDIA</string>
+    <string name="about_lib_coil_name">Coil</string>
+    <string name="about_license_mit">[MIT]</string>
+    <string name="about_lib_coil_desc">Motor de carregamento de imagens de alto desempenho</string>
+    <string name="about_become_supporter">Torne-se um apoiador</string>
+    <string name="about_become_supporter_desc">Ajude a manter o PaperKnife+ gratuito e offline.</string>
+    <string name="about_supporter_badge">APOIADOR</string>
+    <string name="about_license_text" translatable="false">GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nCopyright (C) 2007 Free Software Foundation, Inc.\nhttps://www.gnu.org/licenses/gpl-3.0.html\n\nThis program is free software: you can redistribute it\nand/or modify it under the terms of the GNU General Public\nLicense as published by the Free Software Foundation,\neither version 3 of the License\nany later version.\n\nThis program is distributed in the hope that it will be\nuseful, but WITHOUT ANY WARRANTY; without even the implied\nwarranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR\nPURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public\nLicense along with this program. If not, see\nhttps://www.gnu.org/licenses/.</string>
+
+    <!-- Home tools editor -->
+    <string name="home_tools_title">Ferramentas do Início</string>
+    <string name="home_tools_close_desc">Fechar</string>
+    <string name="home_tools_choose_up_to">Escolha até %1$d</string>
+    <string name="home_tools_count_selected">%1$d/%2$d</string>
+    <string name="home_tools_reset">REDEFINIR</string>
+    <string name="home_tools_done">PRONTO</string>
+
+    <!-- Tool screen: Merge -->
+    <string name="tool_merge_change">ALTERAR</string>
+    <string name="tool_merge_loading">Lendo arquivos...</string>
+    <string name="tool_merge_select_title">Toque para escolher arquivos</string>
+    <string name="tool_merge_select_subtitle">SELECIONE VÁRIOS PDFS</string>
+    <string name="tool_merge_drag_drop_soon">Arrastar e soltar em breve</string>
+    <string name="tool_merge_add_more">ADICIONAR MAIS ARQUIVOS</string>
+    <string name="tool_merge_unlock_all">DESBLOQUEIE TODOS OS ARQUIVOS PRIMEIRO</string>
+    <string name="tool_merge_processing">Mesclando documentos...</string>
+    <string name="tool_merge_success_title">Mesclagem concluída</string>
+    <string name="tool_merge_preview_title">PDF mesclado</string>
+    <string name="tool_merge_invalid_password">Senha inválida</string>
+    <string name="tool_merge_locked">BLOQUEADO</string>
+    <string name="tool_merge_failed">Falha na mesclagem: %1$s</string>
+
+    <!-- Tool screen: Split -->
+    <string name="tool_split_change">ALTERAR</string>
+    <string name="tool_split_loading">Preparando documento...</string>
+    <string name="tool_split_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_split_select_subtitle">DIVIDIR PDF EM PARTES</string>
+    <string name="tool_split_selected_count">%1$d / %2$d PÁGINAS SELECIONADAS</string>
+    <string name="tool_split_enter_range">INSERIR INTERVALO</string>
+    <string name="tool_split_hide_range">OCULTAR INTERVALO</string>
+    <string name="tool_split_select_all">SELECIONAR TUDO</string>
+    <string name="tool_split_clear_all">LIMPAR TUDO</string>
+    <string name="tool_split_range_label">Exemplo: 1-5, 8, 11-13</string>
+    <string name="tool_split_range_tip">Dica: use vírgulas para listas e hífens para intervalos.</string>
+    <string name="tool_split_processing">Extraindo páginas selecionadas...</string>
+    <string name="tool_split_success_title">Divisão concluída</string>
+    <string name="tool_split_success_sub">Páginas selecionadas salvas com sucesso</string>
+    <string name="tool_split_invalid_password">Senha inválida</string>
+    <string name="tool_split_error">Erro: %1$s</string>
+
+    <!-- Tool screen: Compress -->
+    <string name="tool_compress_change">ALTERAR</string>
+    <string name="tool_compress_loading">Analisando estrutura do arquivo...</string>
+    <string name="tool_compress_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_compress_select_subtitle">OTIMIZAR QUALQUER DOCUMENTO PDF</string>
+    <string name="tool_compress_level_title">NÍVEL DE COMPRESSÃO</string>
+    <string name="tool_compress_level_basic">Básico</string>
+    <string name="tool_compress_level_recommended">Recomendado</string>
+    <string name="tool_compress_level_extreme">Extremo</string>
+    <string name="tool_compress_level_basic_desc">Mantém alta fidelidade visual</string>
+    <string name="tool_compress_level_recommended_desc">Melhor equilíbrio entre tamanho e qualidade</string>
+    <string name="tool_compress_level_extreme_desc">Menor arquivo, qualidade de imagem inferior</string>
+    <string name="tool_compress_action">COMPRIMIR E SALVAR PDF</string>
+    <string name="tool_compress_processing">Otimizando tamanho do documento...</string>
+    <string name="tool_compress_success_title">Compressão concluída</string>
+    <string name="tool_compress_space_saved">%1$d%% economizados • %2$s</string>
+    <string name="tool_compress_no_reduction">Sem redução de tamanho</string>
+    <string name="tool_compress_estimate_pending">Estimando tamanho comprimido...</string>
+    <string name="tool_compress_estimate_reduction">Redução estimada</string>
+    <string name="tool_compress_estimate_size">Estimativa de tamanho</string>
+    <string name="tool_compress_original_size">Tamanho original</string>
+    <string name="tool_compress_size_arrow">%1$s → %2$s</string>
+    <string name="tool_compress_savings_badge">-%1$d%%</string>
+    <string name="tool_compress_percent_badge">%1$d%%</string>
+    <string name="tool_compress_invalid_password">Senha inválida</string>
+    <string name="tool_compress_error">Erro: %1$s</string>
+    <string name="tool_compress_output_error">Não é possível abrir o arquivo de saída</string>
+    <string name="tool_compress_history_size">Otimizado</string>
+
+    <!-- Tool screen: Protect -->
+    <string name="tool_protect_change">ALTERAR</string>
+    <string name="tool_protect_loading">Preparando documento...</string>
+    <string name="tool_protect_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_protect_select_subtitle">PROTEGER QUALQUER DOCUMENTO PDF</string>
+    <string name="tool_protect_set_title">DEFINIR PROTEÇÃO</string>
+    <string name="tool_protect_password_label">Nova senha</string>
+    <string name="tool_protect_warning">O PaperKnife+ não consegue recuperar senhas perdidas.</string>
+    <string name="tool_protect_action">PROTEGER E SALVAR</string>
+    <string name="tool_protect_processing">Aplicando política de criptografia...</string>
+    <string name="tool_protect_success_title">Proteção concluída</string>
+    <string name="tool_protect_success_sub">Documento criptografado com senha</string>
+    <string name="tool_protect_invalid_password">Senha inválida</string>
+    <string name="tool_protect_error">Erro: %1$s</string>
+    <string name="tool_protect_history_size">Criptografado</string>
+
+    <!-- Tool screen: Unlock -->
+    <string name="tool_unlock_change">ALTERAR</string>
+    <string name="tool_unlock_loading">Preparando documento...</string>
+    <string name="tool_unlock_select_title">Toque para selecionar arquivo bloqueado</string>
+    <string name="tool_unlock_select_subtitle">REMOVER PROTEÇÃO POR SENHA</string>
+    <string name="tool_unlock_unlocked_title">DOCUMENTO DESBLOQUEADO</string>
+    <string name="tool_unlock_ready">Pronto para salvar sem restrições.</string>
+    <string name="tool_unlock_action">SALVAR PDF SEM RESTRIÇÕES</string>
+    <string name="tool_unlock_processing">Descriptografando documento...</string>
+    <string name="tool_unlock_success_title">Arquivo desbloqueado</string>
+    <string name="tool_unlock_success_sub">Proteção por senha removida</string>
+    <string name="tool_unlock_not_encrypted">O arquivo não está criptografado</string>
+    <string name="tool_unlock_invalid_password">Senha inválida</string>
+    <string name="tool_unlock_error">Erro: %1$s</string>
+    <string name="tool_unlock_history_size">Descriptografado</string>
+
+    <!-- Tool screen: Rotate -->
+    <string name="tool_rotate_change">ALTERAR</string>
+    <string name="tool_rotate_loading">Preparando documento...</string>
+    <string name="tool_rotate_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_rotate_select_subtitle">GIRAR QUALQUER DOCUMENTO PDF</string>
+    <string name="tool_rotate_modified_count">%1$d / %2$d PÁGINAS ALTERADAS</string>
+    <string name="tool_rotate_all">GIRAR TODAS 90°</string>
+    <string name="tool_rotate_tap_hint">Toque em uma página para girar</string>
+    <string name="tool_rotate_action">SALVAR PDF GIRADO</string>
+    <string name="tool_rotate_processing">Aplicando rotações ao documento...</string>
+    <string name="tool_rotate_success_title">Rotação concluída</string>
+    <string name="tool_rotate_success_sub">Orientação atualizada com sucesso</string>
+    <string name="tool_rotate_invalid_password">Senha inválida</string>
+    <string name="tool_rotate_error">Erro: %1$s</string>
+    <string name="tool_rotate_history_size">Orientação corrigida</string>
+
+    <!-- Tool screen: Delete -->
+    <string name="tool_delete_loading">Preparando documento...</string>
+    <string name="tool_delete_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_delete_select_subtitle">EXCLUIR PÁGINAS NA HORA</string>
+    <string name="tool_delete_marked_count">%1$d / %2$d MARCADAS PARA EXCLUSÃO</string>
+    <string name="tool_delete_enter_range">INSERIR INTERVALO</string>
+    <string name="tool_delete_hide_range">OCULTAR INTERVALO</string>
+    <string name="tool_delete_select_all">SELECIONAR TUDO</string>
+    <string name="tool_delete_clear_all">LIMPAR TUDO</string>
+    <string name="tool_delete_range_label">Exemplo: 2, 4-6, 9</string>
+    <string name="tool_delete_range_tip">Dica: páginas selecionadas na grade serão removidas.</string>
+    <string name="tool_delete_processing">Removendo páginas selecionadas...</string>
+    <string name="tool_delete_success_title">Exclusão concluída</string>
+    <string name="tool_delete_success_sub">As páginas selecionadas foram removidas</string>
+    <string name="tool_delete_invalid_password">Senha inválida</string>
+    <string name="tool_delete_error">Erro: %1$s</string>
+
+    <!-- Tool screens: batch 4b -->
+
+    <!-- Tool screen: Rearrange -->
+    <string name="tool_rearrange_change">ALTERAR</string>
+    <string name="tool_rearrange_loading">Preparando grade de reordenação...</string>
+    <string name="tool_rearrange_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_rearrange_select_subtitle">REORDENAR PÁGINAS COM SEGURANÇA</string>
+    <string name="tool_rearrange_pages_hint">%1$d PÁGINAS • TOQUE PARA SELECIONAR</string>
+    <string name="tool_rearrange_clear">Limpar</string>
+    <string name="tool_rearrange_move_back">Mover para trás</string>
+    <string name="tool_rearrange_move_forward">Mover para frente</string>
+    <string name="tool_rearrange_move_to">MOVER PARA...</string>
+    <string name="tool_rearrange_save_order">SALVAR NOVA ORDEM</string>
+    <string name="tool_rearrange_processing">Aplicando nova ordem...</string>
+    <string name="tool_rearrange_success_title">Reordenação concluída</string>
+    <string name="tool_rearrange_success_sub">Ordem das páginas atualizada com sucesso</string>
+    <string name="tool_rearrange_dialog_title">Mover página para a posição</string>
+    <string name="tool_rearrange_dialog_current">Posição atual: %1$d</string>
+    <string name="tool_rearrange_dialog_target">Página de destino (1-%1$d)</string>
+    <string name="tool_rearrange_dialog_move">MOVER</string>
+    <string name="tool_rearrange_dialog_cancel">CANCELAR</string>
+    <string name="tool_rearrange_invalid_page">Número de página inválido</string>
+    <string name="tool_rearrange_invalid_password">Senha inválida</string>
+    <string name="tool_rearrange_error">Erro: %1$s</string>
+    <string name="tool_rearrange_history_size">Páginas reordenadas</string>
+
+    <!-- Tool screen: Sign -->
+    <string name="tool_sign_change">ALTERAR</string>
+    <string name="tool_sign_loading">Preparando documento...</string>
+    <string name="tool_sign_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_sign_select_subtitle">ASSINAR QUALQUER DOCUMENTO PDF</string>
+    <string name="tool_sign_save">SALVAR PDF ASSINADO</string>
+    <string name="tool_sign_select_page">SELECIONE UMA PÁGINA PARA ASSINAR</string>
+    <string name="tool_sign_processing">Sintetizando PDF...</string>
+    <string name="tool_sign_success_title">Assinatura concluída</string>
+    <string name="tool_sign_success_sub">Assinatura posicionada com sucesso</string>
+    <string name="tool_sign_history_size">Documento assinado localmente</string>
+    <string name="tool_sign_invalid_password">Senha inválida</string>
+    <string name="tool_sign_error">Erro: %1$s</string>
+    <string name="tool_sign_exported">Assinatura exportada</string>
+    <string name="tool_sign_export_failed">Falha na exportação: %1$s</string>
+    <string name="tool_sign_cancel">CANCELAR</string>
+    <string name="tool_sign_apply">APLICAR</string>
+    <string name="tool_sign_add_sign">ADICIONAR ASSINATURA</string>
+    <string name="tool_sign_more">ASSINAR MAIS</string>
+    <string name="tool_sign_save_short">SALVAR</string>
+    <string name="tool_sign_dialog_title">Adicionar assinatura</string>
+    <string name="tool_sign_option_draw">Desenhar</string>
+    <string name="tool_sign_option_upload">Enviar</string>
+    <string name="tool_sign_saved_signatures">ASSINATURAS SALVAS</string>
+    <string name="tool_sign_export_desc">Exportar assinatura</string>
+    <string name="tool_sign_pad_title">Desenhar assinatura</string>
+    <string name="tool_sign_save_signature">Salvar assinatura</string>
+    <string name="tool_sign_clear">LIMPAR</string>
+    <string name="tool_sign_adopt">USAR</string>
+
+    <!-- Tool screen: Watermark -->
+    <string name="tool_watermark_change">ALTERAR</string>
+    <string name="tool_watermark_loading">Lendo documento...</string>
+    <string name="tool_watermark_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_watermark_select_subtitle">PÁGINAS COM MARCA-D\'ÁGUA</string>
+    <string name="tool_watermark_save">SALVAR PDF COM MARCA-D\'ÁGUA</string>
+    <string name="tool_watermark_select_page">SELECIONE UMA PÁGINA PARA MARCA-D\'ÁGUA</string>
+    <string name="tool_watermark_processing">Aplicando marcas-d\'água...</string>
+    <string name="tool_watermark_success_title">Marca-d\'água concluída</string>
+    <string name="tool_watermark_success_sub">Marcas-d\'água aplicadas com sucesso</string>
+    <string name="tool_watermark_history_size">Identidade visual aplicada localmente</string>
+    <string name="tool_watermark_invalid_password">Senha inválida</string>
+    <string name="tool_watermark_error">Erro: %1$s</string>
+    <string name="tool_watermark_opacity">Opacidade</string>
+    <string name="tool_watermark_cancel">CANCELAR</string>
+    <string name="tool_watermark_all_pages">TODAS AS PÁGINAS</string>
+    <string name="tool_watermark_apply">APLICAR</string>
+    <string name="tool_watermark_add">ADICIONAR MARCA-D\'ÁGUA</string>
+    <string name="tool_watermark_add_more">ADICIONAR MAIS</string>
+    <string name="tool_watermark_save_short">SALVAR</string>
+    <string name="tool_watermark_dialog_title">Selecionar marca-d\'água</string>
+    <string name="tool_watermark_color">COR</string>
+    <string name="tool_watermark_templates">MODELOS</string>
+    <string name="tool_watermark_template_draft">RASCUNHO</string>
+    <string name="tool_watermark_template_confidential">CONFIDENCIAL</string>
+    <string name="tool_watermark_template_approved">APROVADO</string>
+    <string name="tool_watermark_text">Marca-d\'água de texto</string>
+    <string name="tool_watermark_upload_image">Enviar imagem</string>
+    <string name="tool_watermark_text_title">Marca-d\'água de texto</string>
+    <string name="tool_watermark_text_field">Digite o texto da marca-d\'água</string>
+    <string name="tool_watermark_continue">CONTINUAR</string>
+
+    <!-- Tool screen: Page Numbers -->
+    <string name="tool_page_numbers_change">ALTERAR</string>
+    <string name="tool_page_numbers_loading">Preparando documento...</string>
+    <string name="tool_page_numbers_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_page_numbers_select_subtitle">ADICIONAR NÚMEROS DE PÁGINA</string>
+    <string name="tool_page_numbers_save">SALVAR DOCUMENTO</string>
+    <string name="tool_page_numbers_processing">Aplicando numeração...</string>
+    <string name="tool_page_numbers_success_title">Numeração concluída</string>
+    <string name="tool_page_numbers_success_sub">Números de página adicionados com sucesso</string>
+    <string name="tool_page_numbers_invalid_password">Senha inválida</string>
+    <string name="tool_page_numbers_error">Erro: %1$s</string>
+    <string name="tool_page_numbers_settings_title">CONFIGURAÇÕES DE NÚMEROS DE PÁGINA</string>
+    <string name="tool_page_numbers_live_preview">PRÉVIA AO VIVO</string>
+    <string name="tool_page_numbers_format_label">Formato ({n})</string>
+    <string name="tool_page_numbers_color">COR</string>
+    <string name="tool_page_numbers_font_size">TAMANHO DA FONTE: %1$d PT</string>
+    <string name="tool_page_numbers_position">POSIÇÃO</string>
+    <string name="tool_page_numbers_select_position">SELECIONAR POSIÇÃO</string>
+    <string name="tool_page_numbers_select_color">SELECIONAR COR</string>
+    <string name="tool_page_numbers_default_format">Página {n}</string>
+    <string name="tool_page_numbers_position_top_left">Superior esquerdo</string>
+    <string name="tool_page_numbers_position_top_center">Superior central</string>
+    <string name="tool_page_numbers_position_top_right">Superior direito</string>
+    <string name="tool_page_numbers_position_bottom_left">Inferior esquerdo</string>
+    <string name="tool_page_numbers_position_bottom_center">Inferior central</string>
+    <string name="tool_page_numbers_position_bottom_right">Inferior direito</string>
+    <string name="tool_page_numbers_color_black">Preto</string>
+    <string name="tool_page_numbers_color_white">Branco</string>
+    <string name="tool_page_numbers_color_red">Vermelho</string>
+    <string name="tool_page_numbers_color_blue">Azul</string>
+    <string name="tool_page_numbers_color_indigo">Índigo</string>
+    <string name="tool_page_numbers_color_emerald">Esmeralda</string>
+
+    <!-- Tool screen: Bookmarks -->
+    <string name="tool_bookmarks_change">ALTERAR</string>
+    <string name="tool_bookmarks_loading">Lendo estrutura...</string>
+    <string name="tool_bookmarks_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_bookmarks_select_subtitle">GERENCIAR FAVORITOS DO PDF</string>
+    <string name="tool_bookmarks_count">%1$d FAVORITOS</string>
+    <string name="tool_bookmarks_add">ADICIONAR</string>
+    <string name="tool_bookmarks_empty">Nenhum favorito encontrado</string>
+    <string name="tool_bookmarks_page">Página %1$d</string>
+    <string name="tool_bookmarks_save_pdf">SALVAR PDF</string>
+    <string name="tool_bookmarks_extract_pages">EXTRAIR PÁGINAS</string>
+    <string name="tool_bookmarks_processing">Atualizando documento...</string>
+    <string name="tool_bookmarks_success_sub">Documento atualizado com sucesso</string>
+    <string name="tool_bookmarks_dialog_title">Adicionar favorito</string>
+    <string name="tool_bookmarks_title_label">Título</string>
+    <string name="tool_bookmarks_page_label">Página (1-%1$d)</string>
+    <string name="tool_bookmarks_invalid_password">Senha inválida</string>
+    <string name="tool_bookmarks_error">Erro: %1$s</string>
+    <string name="tool_bookmarks_extraction_failed">Falha na extração: %1$s</string>
+
+    <!-- Tool screen: Grayscale -->
+    <string name="tool_grayscale_change">ALTERAR</string>
+    <string name="tool_grayscale_loading">Lendo camadas do documento...</string>
+    <string name="tool_grayscale_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_grayscale_select_subtitle">CONVERTER QUALQUER PDF PARA CINZA</string>
+    <string name="tool_grayscale_preview">PRÉVIA</string>
+    <string name="tool_grayscale_preview_sub">Prévia instantânea em preto e branco</string>
+    <string name="tool_grayscale_action">CONVERTER E SALVAR PDF</string>
+    <string name="tool_grayscale_processing">Aplicando filtro de escala de cinza...</string>
+    <string name="tool_grayscale_success_title">Escala de cinza concluída</string>
+    <string name="tool_grayscale_success_sub">Cores removidas de todos os elementos</string>
+    <string name="tool_grayscale_history_size">Convertido para P&amp;B</string>
+    <string name="tool_grayscale_invalid_password">Senha inválida</string>
+    <string name="tool_grayscale_error">Erro: %1$s</string>
+
+    <!-- Tool screen: Repair -->
+    <string name="tool_repair_change">ALTERAR</string>
+    <string name="tool_repair_loading">Analisando estrutura...</string>
+    <string name="tool_repair_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_repair_select_subtitle">REPARAR ESTRUTURA PDF DANIFICADA</string>
+    <string name="tool_repair_ready">PRONTO PARA REPARAR</string>
+    <string name="tool_repair_description">O PaperKnife+ reconstruirá o índice do PDF e a tabela de referências cruzadas para restaurar a acessibilidade.</string>
+    <string name="tool_repair_action">REPARAR E SALVAR PDF</string>
+    <string name="tool_repair_processing">Reconstruindo tabelas XRef...</string>
+    <string name="tool_repair_success_title">Reparo concluído</string>
+    <string name="tool_repair_success_sub">Estrutura reconstruída com sucesso</string>
+    <string name="tool_repair_history_size">Restaurado</string>
+    <string name="tool_repair_invalid_password">Senha inválida</string>
+    <string name="tool_repair_error">Erro: %1$s</string>
+
+    <!-- Tool screen: Compare -->
+    <string name="tool_compare_change">ALTERAR</string>
+    <string name="tool_compare_reset">REDEFINIR</string>
+    <string name="tool_compare_view_sync">VISUALIZAÇÃO SINCRONIZADA</string>
+    <string name="tool_compare_loading">Analisando documento...</string>
+    <string name="tool_compare_select_documents">SELECIONAR DOCUMENTOS</string>
+    <string name="tool_compare_original">ORIGINAL (A)</string>
+    <string name="tool_compare_revised">REVISADO (B)</string>
+    <string name="tool_compare_pick_two">Escolha dois arquivos para iniciar a comparação.</string>
+    <string name="tool_compare_start">INICIAR COMPARAÇÃO</string>
+    <string name="tool_compare_end_of_file_a">FIM DO ARQUIVO A</string>
+    <string name="tool_compare_end_of_file_b">FIM DO ARQUIVO B</string>
+    <string name="tool_compare_select_file">Selecionar arquivo</string>
+    <string name="tool_compare_invalid_password">Senha inválida</string>
+
+    <!-- Tool screen: PDF to Image -->
+    <string name="tool_pdf2img_change">ALTERAR</string>
+    <string name="tool_pdf2img_select_title">Toque para selecionar PDF</string>
+    <string name="tool_pdf2img_select_subtitle">CONVERTER DOCUMENTO EM IMAGENS</string>
+    <string name="tool_pdf2img_export_config">CONFIGURAÇÃO DE EXPORTAÇÃO</string>
+    <string name="tool_pdf2img_format">FORMATO</string>
+    <string name="tool_pdf2img_format_jpg">JPG</string>
+    <string name="tool_pdf2img_format_png">PNG</string>
+    <string name="tool_pdf2img_format_webp">WebP</string>
+    <string name="tool_pdf2img_quality">QUALIDADE</string>
+    <string name="tool_pdf2img_quality_standard">Padrão</string>
+    <string name="tool_pdf2img_quality_hd">HD</string>
+    <string name="tool_pdf2img_quality_ultra">Ultra+</string>
+    <string name="tool_pdf2img_select_pages">SELECIONE AS PÁGINAS PARA EXPORTAR</string>
+    <string name="tool_pdf2img_action">Converter %1$d páginas em %2$s</string>
+    <string name="tool_pdf2img_processing">Renderizando página %1$d de %2$d...</string>
+    <string name="tool_pdf2img_success_title">Imagens exportadas</string>
+    <string name="tool_pdf2img_invalid_password">Senha inválida</string>
+    <string name="tool_pdf2img_error">Erro: %1$s</string>
+
+    <!-- Tool screen: Image to PDF -->
+    <string name="tool_img2pdf_select_title">Toque para selecionar imagens</string>
+    <string name="tool_img2pdf_select_subtitle">JPG, PNG OU WEBP</string>
+    <string name="tool_img2pdf_reorder_assets">REORDENAR ATIVOS</string>
+    <string name="tool_img2pdf_images_selected">%1$d IMAGENS SELECIONADAS</string>
+    <string name="tool_img2pdf_original">ORIGINAL</string>
+    <string name="tool_img2pdf_a4">PAPEL A4</string>
+    <string name="tool_img2pdf_position">POSIÇÃO: %1$d</string>
+    <string name="tool_img2pdf_action">Criar PDF a partir de %1$d imagens</string>
+    <string name="tool_img2pdf_processing">Empacotando documento em alta resolução...</string>
+    <string name="tool_img2pdf_success_title">PDF criado</string>
+    <string name="tool_img2pdf_success_sub">Imagens mescladas no documento</string>
+    <string name="tool_img2pdf_created_name">PDF criado</string>
+    <string name="tool_img2pdf_error">Erro: %1$s</string>
+
+    <!-- Tool screen: PDF to ZIP -->
+    <string name="tool_pdf2zip_change">ALTERAR</string>
+    <string name="tool_pdf2zip_loading">Preparando documento...</string>
+    <string name="tool_pdf2zip_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_pdf2zip_select_subtitle">CRIAR ARQUIVO DE PÁGINAS</string>
+    <string name="tool_pdf2zip_archive_info">INFO DO ARQUIVO</string>
+    <string name="tool_pdf2zip_archive_desc">Agrupa todas as páginas do documento como PDFs individuais em um único arquivo ZIP.</string>
+    <string name="tool_pdf2zip_action">CONVERTER E SALVAR ZIP</string>
+    <string name="tool_pdf2zip_processing">Arquivando página %1$d de %2$d...</string>
+    <string name="tool_pdf2zip_success_title">Arquivo criado</string>
+    <string name="tool_pdf2zip_read_failed">Falha ao ler o arquivo de origem</string>
+    <string name="tool_pdf2zip_invalid_password">Senha inválida</string>
+    <string name="tool_pdf2zip_error">Erro: %1$s</string>
+
+    <!-- Tool screen: Extract Images -->
+    <string name="tool_extract_images_change">ALTERAR</string>
+    <string name="tool_extract_images_loading">Preparando documento...</string>
+    <string name="tool_extract_images_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_extract_images_select_subtitle">EXTRAIR ATIVOS DO PDF</string>
+    <string name="tool_extract_images_ready">PRONTO PARA EXTRAIR</string>
+    <string name="tool_extract_images_description">Extrair e salvar todos os arquivos de imagem brutos do documento.</string>
+    <string name="tool_extract_images_action">EXTRAIR IMAGENS (ZIP)</string>
+    <string name="tool_extract_images_processing">Extraindo ativos de imagem...</string>
+    <string name="tool_extract_images_success_title">Extração concluída</string>
+    <string name="tool_extract_images_no_images">Nenhuma imagem encontrada no PDF</string>
+    <string name="tool_extract_images_bitmap_null">Bitmap nulo</string>
+    <string name="tool_extract_images_invalid_password">Senha inválida</string>
+    <string name="tool_extract_images_error">Erro: %1$s</string>
+
+    <!-- Tool screen: PDF to Text -->
+    <string name="tool_pdf2text_change">ALTERAR</string>
+    <string name="tool_pdf2text_loading">Preparando documento...</string>
+    <string name="tool_pdf2text_select_title">Toque para selecionar PDF</string>
+    <string name="tool_pdf2text_select_subtitle">EXTRAIR DADOS DE TEXTO</string>
+    <string name="tool_pdf2text_ready">PRONTO PARA EXTRAIR</string>
+    <string name="tool_pdf2text_description">Verifica as camadas de texto do PDF e gera um arquivo .txt simples.</string>
+    <string name="tool_pdf2text_action">EXTRAIR TEXTO</string>
+    <string name="tool_pdf2text_processing">Lendo camadas de texto...</string>
+    <string name="tool_pdf2text_extracted">CONTEÚDO EXTRAÍDO</string>
+    <string name="tool_pdf2text_chars">%1$d CARACTERES ENCONTRADOS</string>
+    <string name="tool_pdf2text_copied">Copiado para a área de transferência</string>
+    <string name="tool_pdf2text_saved">Salvo como TXT</string>
+    <string name="tool_pdf2text_no_text">Nenhum texto detectado. O documento pode ser um scan de alta resolução.</string>
+    <string name="tool_pdf2text_done">PRONTO</string>
+    <string name="tool_pdf2text_clipboard_label">Texto do PDF</string>
+    <string name="tool_pdf2text_page_marker">--- PÁGINA %1$d ---</string>
+    <string name="tool_pdf2text_history_size">%1$d caracteres</string>
+    <string name="tool_pdf2text_error">Erro: %1$s</string>
+    <string name="tool_pdf2text_invalid_password">Senha inválida</string>
+
+    <!-- Tool screen: Metadata -->
+    <string name="tool_metadata_change">ALTERAR</string>
+    <string name="tool_metadata_loading">Lendo propriedades do arquivo...</string>
+    <string name="tool_metadata_select_title">Toque para inserir o arquivo</string>
+    <string name="tool_metadata_select_subtitle">EDITAR PROPRIEDADES DO PDF</string>
+    <string name="tool_metadata_group_core">METADADOS PRINCIPAIS</string>
+    <string name="tool_metadata_group_additional">TAGS ADICIONAIS</string>
+    <string name="tool_metadata_group_source">MOTOR DE ORIGEM</string>
+    <string name="tool_metadata_label_title">Título</string>
+    <string name="tool_metadata_label_author">Autor</string>
+    <string name="tool_metadata_label_subject">Assunto</string>
+    <string name="tool_metadata_label_keywords">Palavras-chave</string>
+    <string name="tool_metadata_label_creator">Criador</string>
+    <string name="tool_metadata_label_producer">Produtor</string>
+    <string name="tool_metadata_save">SALVAR PROPRIEDADES</string>
+    <string name="tool_metadata_processing">Atualizando metadados do documento...</string>
+    <string name="tool_metadata_success_title">Propriedades atualizadas</string>
+    <string name="tool_metadata_success_sub">Metadados do documento salvos</string>
+    <string name="tool_metadata_history_size">Propriedades editadas</string>
+    <string name="tool_metadata_invalid_password">Senha inválida</string>
+    <string name="tool_metadata_error">Erro: %1$s</string>
+
+    <!-- Viewer: UltraPreview -->
+    <string name="preview_loading_document">Carregando visualização do documento...</string>
+    <string name="preview_pdf_viewer">VISUALIZADOR DE PDF</string>
+    <string name="preview_pages_suffix">\u0020/ %1$d PÁGINAS</string>
+    <string name="preview_find_in_document">Localizar no documento</string>
+    <string name="preview_action_print">Imprimir</string>
+    <string name="preview_action_share_pdf">Compartilhar PDF</string>
+    <string name="preview_new_task">Nova tarefa</string>
+    <string name="preview_previous_match">Ocorrência anterior</string>
+    <string name="preview_next_match">Próxima ocorrência</string>
+    <string name="preview_close_search">Fechar pesquisa</string>
+    <string name="preview_page_content_description">Página %1$d</string>
+    <string name="preview_jump_title">Ir para página</string>
+    <string name="preview_page_number">Número da página (1-%1$d)</string>
+    <string name="preview_go">IR</string>
+    <string name="preview_cancel">CANCELAR</string>
+    <string name="preview_error_share_failed">Não é possível compartilhar o arquivo</string>
+    <string name="preview_error_print_failed">Não é possível imprimir o arquivo</string>
+    <string name="preview_error_load_failed">Falha ao carregar o documento</string>
+    <string name="preview_error_open_link">Não é possível abrir o link</string>
+
+    <!-- Viewer: PageLightbox -->
+    <string name="lightbox_page_counter">%1$d / %2$d</string>
+    <string name="lightbox_select">SELECIONAR</string>
+    <string name="lightbox_selected">SELECIONADO</string>
+    <string name="lightbox_error_share_failed">Não é possível compartilhar este arquivo</string>
+
+    <!-- Viewer: UnifiedPdfPreview -->
+    <string name="unified_preview_document_cover">Capa do documento</string>
+    <string name="unified_preview_drag_drop_soon">ARRASTAR E SOLTAR EM BREVE</string>
+    <string name="unified_preview_page_content_description">Página %1$d</string>
+
+    <!-- Viewer: SynchronizedComparison -->
+    <string name="comparison_back_to_edit">Voltar para edição</string>
+    <string name="comparison_title">Prévia da comparação</string>
+    <string name="comparison_subtitle">ANTES (ESQUERDA) VS DEPOIS (DIREITA)</string>
+    <string name="comparison_commit">CONFIRMAR</string>
+
+    <!-- Viewer: ComingSoonView -->
+    <string name="coming_soon_title">Em breve</string>
+    <string name="coming_soon_subtitle">ESTAMOS TRABALHANDO NESTE MOTOR</string>
+    <string name="coming_soon_go_back">VOLTAR</string>
+
+</resources>
