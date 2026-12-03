@@ -79,7 +79,8 @@ fun SettingsView(
         "in" to stringResource(R.string.language_option_indonesian),
         "fr" to stringResource(R.string.language_option_french),
         "it" to stringResource(R.string.language_option_italian),
-        "es" to stringResource(R.string.language_option_spanish)
+        "es" to stringResource(R.string.language_option_spanish),
+        "zh-CN" to stringResource(R.string.language_option_chinese)
     )
     val sortedLanguageOptions = languageOptions.sortedWith(
         compareBy({ it.first != "system" }, { it.second.lowercase() })

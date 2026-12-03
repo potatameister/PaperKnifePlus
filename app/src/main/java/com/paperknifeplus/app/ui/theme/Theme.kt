@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -42,6 +43,9 @@ fun PaperKnifePlusTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val configuration = LocalConfiguration.current
+    val language = configuration.locales.get(0)?.language
+    val typography = if (language == "zh") SystemFontTypography else Typography
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -60,7 +64,7 @@ fun PaperKnifePlusTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = typography,
         content = content
     )
 }

@@ -1,0 +1,108 @@
+<resources>
+    <!-- Simplified Chinese (zh-rCN) — machine translated (AI), needs native review. -->
+    <plurals name="pages_selected">
+        <item quantity="one">已选择 %d 页</item>
+        <item quantity="other">已选择 %d 页</item>
+    </plurals>
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d 页</item>
+        <item quantity="other">%1$d 页</item>
+    </plurals>
+
+    <!-- Tools screen -->
+    <plurals name="tools_pages_ready">
+        <item quantity="one">%1$d 页 · 可以处理</item>
+        <item quantity="other">%1$d 页 · 可以处理</item>
+    </plurals>
+    <plurals name="tools_result_count">
+        <item quantity="one">%1$d 个结果</item>
+        <item quantity="other">%1$d 个结果</item>
+    </plurals>
+
+    <!-- About screen -->
+    <plurals name="about_supporters_desc">
+        <item quantity="one">%1$d 位支持者让这一切成为可能</item>
+        <item quantity="other">%1$d 位支持者让这一切成为可能</item>
+    </plurals>
+    <plurals name="about_hall_people">
+        <item quantity="one">%1$d 人让 PaperKnife+ 成为可能。</item>
+        <item quantity="other">%1$d 人让 PaperKnife+ 成为可能。</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4a -->
+    <plurals name="tool_merge_action_merge">
+        <item quantity="one">合并 %1$d 个文件</item>
+        <item quantity="other">合并 %1$d 个文件</item>
+    </plurals>
+    <plurals name="tool_merge_success_sub">
+        <item quantity="one">已成功合并 %1$d 个文档</item>
+        <item quantity="other">已成功合并 %1$d 个文档</item>
+    </plurals>
+    <plurals name="tool_merge_history_size">
+        <item quantity="one">已合并 %1$d 个文件</item>
+        <item quantity="other">已合并 %1$d 个文件</item>
+    </plurals>
+    <plurals name="tool_split_extract_action">
+        <item quantity="one">提取 %1$d 页</item>
+        <item quantity="other">提取 %1$d 页</item>
+    </plurals>
+    <plurals name="tool_split_history_size">
+        <item quantity="one">已提取 %1$d 页</item>
+        <item quantity="other">已提取 %1$d 页</item>
+    </plurals>
+    <plurals name="tool_protect_file_meta">
+        <item quantity="one">%1$s • %2$d 页</item>
+        <item quantity="other">%1$s • %2$d 页</item>
+    </plurals>
+    <plurals name="tool_unlock_file_meta">
+        <item quantity="one">%1$s • %2$d 页</item>
+        <item quantity="other">%1$s • %2$d 页</item>
+    </plurals>
+    <plurals name="tool_delete_action">
+        <item quantity="one">删除 %1$d 页</item>
+        <item quantity="other">删除 %1$d 页</item>
+    </plurals>
+    <plurals name="tool_delete_history_size">
+        <item quantity="one">已移除 %1$d 页</item>
+        <item quantity="other">已移除 %1$d 页</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4b -->
+    <plurals name="tool_pdf2img_history_size">
+        <item quantity="one">%1$d 张图片</item>
+        <item quantity="other">%1$d 张图片</item>
+    </plurals>
+    <plurals name="tool_pdf2img_success_sub">
+        <item quantity="one">已将 %1$d 页保存到 ZIP</item>
+        <item quantity="other">已将 %1$d 页保存到 ZIP</item>
+    </plurals>
+    <plurals name="tool_img2pdf_history_size">
+        <item quantity="one">%1$d 张图片</item>
+        <item quantity="other">%1$d 张图片</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_file_meta">
+        <item quantity="one">%1$s • %2$d 页</item>
+        <item quantity="other">%1$s • %2$d 页</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_success_sub">
+        <item quantity="one">已将 %1$d 个单页保存到 ZIP</item>
+        <item quantity="other">已将 %1$d 个单页保存到 ZIP</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_history_size">
+        <item quantity="one">已归档 %1$d 页</item>
+        <item quantity="other">已归档 %1$d 页</item>
+    </plurals>
+    <plurals name="tool_extract_images_file_meta">
+        <item quantity="one">%1$s • %2$d 页</item>
+        <item quantity="other">%1$s • %2$d 页</item>
+    </plurals>
+    <plurals name="tool_extract_images_success_sub">
+        <item quantity="one">文档中找到 %1$d 个资源</item>
+        <item quantity="other">文档中找到 %1$d 个资源</item>
+    </plurals>
+    <plurals name="tool_extract_images_history_size">
+        <item quantity="one">%1$d 个资源</item>
+        <item quantity="other">%1$d 个资源</item>
+    </plurals>
+
+</resources>
