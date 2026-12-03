@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -169,7 +170,7 @@ fun ImageToPdfView(
                                         .border(BorderStroke(2.dp, if (isSelected) accentColor else Color.Transparent), RoundedCornerShape(16.dp))
                                         .clickable { selectedIndex = if (isSelected) null else index }
                                 ) {
-                                    Image(painter = rememberAsyncImagePainter(model = uri), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    Image(painter = rememberAsyncImagePainter(ImageRequest.Builder(context).data(uri).size(200).build()), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     
                                     if (isSelected) {
                                         Box(modifier = Modifier.fillMaxSize().background(accentColor.copy(alpha = 0.1f)))

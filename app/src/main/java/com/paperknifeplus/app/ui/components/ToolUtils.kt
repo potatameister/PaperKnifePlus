@@ -418,26 +418,59 @@ suspend fun compressPdf(context: Context, inputUri: Uri, outputUri: Uri, passwor
     }
 }
 
+fun displayTargetSize(context: Context): Pair<Int, Int> {
+    val metrics = context.resources.displayMetrics
+    return metrics.widthPixels to metrics.heightPixels
+}
+
+fun decodeSampledBitmap(context: Context, uri: Uri, reqWidth: Int, reqHeight: Int): Bitmap? =
+    decodeSampledBitmap(reqWidth, reqHeight) { options ->
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
+fun decodeSampledBitmap(file: File, reqWidth: Int, reqHeight: Int): Bitmap? =
+    decodeSampledBitmap(reqWidth, reqHeight) { options ->
+        BitmapFactory.decodeFile(file.absolutePath, options)
+    }
+
+private fun decodeSampledBitmap(reqWidth: Int, reqHeight: Int, decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    decode(bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+    }
+    return decode(options)
+}
+
+private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
+    var sampleSize = 1
+    if (reqWidth <= 0 || reqHeight <= 0) return sampleSize
+    while (width / (sampleSize * 2) >= reqWidth || height / (sampleSize * 2) >= reqHeight) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
 suspend fun convertImagesToPdf(context: Context, imageUris: List<Uri>, outputUri: Uri, pageSize: String, onProgress: (Int, Int) -> Unit) = withContext(Dispatchers.IO) {
     val document = PDDocument()
+    val (targetWidth, targetHeight) = displayTargetSize(context)
     imageUris.forEachIndexed { index, uri ->
         onProgress(index + 1, imageUris.size)
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            val bitmap = BitmapFactory.decodeStream(inputStream) ?: return@use
-            val pdImage = JPEGFactory.createFromImage(document, bitmap, 0.8f)
-            val rect = if (pageSize == "A4") PDRectangle.A4 else PDRectangle(pdImage.width.toFloat(), pdImage.height.toFloat())
-            val page = PDPage(rect)
-            document.addPage(page)
-            PDPageContentStream(document, page).use { cs ->
-                if (pageSize == "A4") {
-                    val sc = Math.min(rect.width / pdImage.width, rect.height / pdImage.height)
-                    val x = (rect.width - pdImage.width * sc) / 2
-                    val y = (rect.height - pdImage.height * sc) / 2
-                    cs.drawImage(pdImage, x, y, pdImage.width * sc, pdImage.height * sc)
-                } else cs.drawImage(pdImage, 0f, 0f)
-            }
-            bitmap.recycle()
+        val bitmap = decodeSampledBitmap(context, uri, targetWidth, targetHeight) ?: return@forEachIndexed
+        val pdImage = JPEGFactory.createFromImage(document, bitmap, 0.8f)
+        val rect = if (pageSize == "A4") PDRectangle.A4 else PDRectangle(pdImage.width.toFloat(), pdImage.height.toFloat())
+        val page = PDPage(rect)
+        document.addPage(page)
+        PDPageContentStream(document, page).use { cs ->
+            if (pageSize == "A4") {
+                val sc = Math.min(rect.width / pdImage.width, rect.height / pdImage.height)
+                val x = (rect.width - pdImage.width * sc) / 2
+                val y = (rect.height - pdImage.height * sc) / 2
+                cs.drawImage(pdImage, x, y, pdImage.width * sc, pdImage.height * sc)
+            } else cs.drawImage(pdImage, 0f, 0f)
         }
+        bitmap.recycle()
     }
     saveAndFlush(context, document, outputUri)
 }

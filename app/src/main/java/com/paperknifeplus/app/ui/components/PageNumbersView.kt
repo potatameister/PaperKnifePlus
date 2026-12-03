@@ -332,8 +332,7 @@ fun PageNumbersView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp)
-                            .padding(bottom = 48.dp)
-                            .navigationBarsPadding(),
+                            .padding(bottom = 48.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(stringResource(R.string.tool_page_numbers_settings_title), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.sp)
@@ -409,7 +408,7 @@ fun PageNumbersView(
             // NESTED SELECTORS
             if (showPositionSheet) {
                 ModalBottomSheet(onDismissRequest = { showPositionSheet = false }) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 32.dp).navigationBarsPadding()) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
                         Text(stringResource(R.string.tool_page_numbers_select_position), modifier = Modifier.padding(16.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor)
                         listOf("top_left", "top_center", "top_right", "bottom_left", "bottom_center", "bottom_right").forEach { pos ->
                             ListItem(
@@ -424,7 +423,7 @@ fun PageNumbersView(
             
             if (showColorSheet) {
                 ModalBottomSheet(onDismissRequest = { showColorSheet = false }) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 32.dp).navigationBarsPadding()) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
                         Text(stringResource(R.string.tool_page_numbers_select_color), modifier = Modifier.padding(16.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = accentColor)
                         val colors = listOf(Color.Black, Color.White, Color.Red, Color.Blue, Color(0xFF8B5CF6), Color(0xFF10B981))
                         val colorNames = listOf(

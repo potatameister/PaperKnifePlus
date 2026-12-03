@@ -183,8 +183,9 @@ fun WatermarkView(
         uri?.let {
             scope.launch(Dispatchers.IO) {
                 try {
-                    context.contentResolver.openInputStream(it)?.use { stream ->
-                        val bitmap = BitmapFactory.decodeStream(stream)
+                    val (targetWidth, targetHeight) = displayTargetSize(context)
+                    val bitmap = decodeSampledBitmap(context, it, targetWidth, targetHeight)
+                    if (bitmap != null) {
                         withContext(Dispatchers.Main) {
                             activeWatermarkBitmap = bitmap
                             activeOffset = androidx.compose.ui.geometry.Offset.Zero

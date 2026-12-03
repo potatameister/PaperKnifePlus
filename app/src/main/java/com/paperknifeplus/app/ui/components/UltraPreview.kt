@@ -440,7 +440,7 @@ fun UltraPreview(
                 }
 
                 Box(
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
                 ) {
                     Surface(
                         onClick = {
@@ -815,12 +815,12 @@ fun PdfPageReaderItem(
         if (rotation % 180 == 0) it else it.second to it.first
     }
 
-    // NATIVE ENGINE: 12.0f Resolution (Crisp even at 1x)
+    // NATIVE ENGINE: 3.0f high-res cap keeps pages crisp without huge per-page bitmaps
     val lowResRequest = remember(uri, index, password, rotation) {
         PdfPageRequest(uri = uri, pageIndex = index, password = password, scale = 1.8f, rotation = rotation, priority = 1)
     }
     val highResRequest = remember(uri, index, password, rotation) {
-        PdfPageRequest(uri = uri, pageIndex = index, password = password, scale = 12.0f, rotation = rotation, priority = 0)
+        PdfPageRequest(uri = uri, pageIndex = index, password = password, scale = 3.0f, rotation = rotation, priority = 0)
     }
 
     BoxWithConstraints(

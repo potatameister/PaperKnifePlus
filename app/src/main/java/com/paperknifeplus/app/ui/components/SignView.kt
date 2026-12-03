@@ -1,7 +1,6 @@
 package com.paperknifeplus.app.ui.components
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.paperknifeplus.app.R
 import com.paperknifeplus.app.data.image.PdfPageRequest
 import com.paperknifeplus.app.ui.theme.PaperPink
@@ -192,8 +192,9 @@ fun SignView(
         uri?.let {
             scope.launch(Dispatchers.IO) {
                 try {
-                    context.contentResolver.openInputStream(it)?.use { stream ->
-                        val bitmap = BitmapFactory.decodeStream(stream)
+                    val (targetWidth, targetHeight) = displayTargetSize(context)
+                    val bitmap = decodeSampledBitmap(context, it, targetWidth, targetHeight)
+                    if (bitmap != null) {
                         withContext(Dispatchers.Main) {
                             activeSignatureBitmap = bitmap
                             activeOffset = androidx.compose.ui.geometry.Offset.Zero
@@ -599,7 +600,8 @@ fun SignView(
                                 Box {
                                     Surface(
                                         modifier = Modifier.size(100.dp, 60.dp).clickable {
-                                            activeSignatureBitmap = BitmapFactory.decodeFile(file.absolutePath)
+                                            val (targetWidth, targetHeight) = displayTargetSize(context)
+                                            activeSignatureBitmap = decodeSampledBitmap(file, targetWidth, targetHeight)
                                             activeOffset = androidx.compose.ui.geometry.Offset.Zero
                                             activeScale = 1f
                                             activeRotation = 0f
@@ -607,7 +609,7 @@ fun SignView(
                                             showSignOptions = false
                                         },
                                         shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color.Gray.copy(0.2f))
-                                    ) { ComposeImage(painter = rememberAsyncImagePainter(file), contentDescription = null, modifier = Modifier.padding(8.dp)) }
+                                    ) { ComposeImage(painter = rememberAsyncImagePainter(ImageRequest.Builder(context).data(file).size(200).build()), contentDescription = null, modifier = Modifier.padding(8.dp)) }
                                     
                                     IconButton(
                                         onClick = {
