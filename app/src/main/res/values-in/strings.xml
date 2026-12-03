@@ -282,7 +282,7 @@
     <string name="settings_cannot_open_link">Tidak bisa membuka tautan</string>
     <string name="settings_hall_title">Hall of Fame</string>
     <string name="settings_hall_desc">Para legenda di balik ini semua</string>
-    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
     <string name="settings_retention_unlimited">Tanpa batas</string>
     <string name="settings_retention_24h">24 Jam</string>
     <string name="settings_retention_7d">7 Hari</string>
@@ -302,7 +302,7 @@
     <string name="about_subtitle_built_with">DIBANGUN DENGAN</string>
     <string name="about_subtitle_legal">LEGAL</string>
     <string name="about_subtitle_tagline">BENGKEL PDF PRIBADI</string>
-    <string name="about_version_line">V1.2 · %1$d alat · 100%% offline</string>
+    <string name="about_version_line">V1.3 · %1$d alat · 100%% offline</string>
     <string name="about_translation_note">Antarmuka diterjemahkan mesin. Laporkan kesalahan →</string>
     <string name="about_privacy_title">Dibuat untuk privasi</string>
     <string name="about_privacy_subtitle">File Anda tidak pernah keluar dari perangkat ini.</string>
@@ -322,7 +322,7 @@
     <string name="about_libraries_desc">Teknologi di balik mesin ini</string>
     <string name="about_license_title">GPL v3</string>
     <string name="about_license_desc">Baca lisensi</string>
-    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
     <string name="about_footer_tagline">Dibuat dengan sepenuh hati, sepenuhnya offline.</string>
     <string name="about_core_engine">MESIN INTI</string>
     <string name="about_license_apache">[Apache 2.0]</string>

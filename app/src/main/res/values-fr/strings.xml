@@ -280,7 +280,7 @@
     <string name="settings_cannot_open_link">Impossible d\'ouvrir le lien</string>
     <string name="settings_hall_title">Tableau d\'honneur</string>
     <string name="settings_hall_desc">Les légendes qui ont rendu cela possible</string>
-    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
     <string name="settings_retention_unlimited">Illimité</string>
     <string name="settings_retention_24h">24 heures</string>
     <string name="settings_retention_7d">7 jours</string>
@@ -300,7 +300,7 @@
     <string name="about_subtitle_built_with">CONSTRUIT AVEC</string>
     <string name="about_subtitle_legal">MENTIONS LÉGALES</string>
     <string name="about_subtitle_tagline">ATELIER PDF PRIVÉ</string>
-    <string name="about_version_line">V1.2 · %1$d outils · 100%% hors ligne</string>
+    <string name="about_version_line">V1.3 · %1$d outils · 100%% hors ligne</string>
     <string name="about_translation_note">Interface traduite automatiquement. Signaler une erreur →</string>
     <string name="about_privacy_title">Conçu pour la confidentialité</string>
     <string name="about_privacy_subtitle">Tes fichiers ne quittent jamais cet appareil.</string>
@@ -320,7 +320,7 @@
     <string name="about_libraries_desc">La techno derrière le moteur</string>
     <string name="about_license_title">GPL v3</string>
     <string name="about_license_desc">Lire la licence</string>
-    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
     <string name="about_footer_tagline">Fait avec soin, entièrement hors ligne.</string>
     <string name="about_core_engine">MOTEUR PRINCIPAL</string>
     <string name="about_license_apache">[Apache 2.0]</string>

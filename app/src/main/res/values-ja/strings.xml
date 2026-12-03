@@ -280,7 +280,7 @@
     <string name="settings_cannot_open_link">リンクを開けません</string>
     <string name="settings_hall_title">殿堂</string>
     <string name="settings_hall_desc">これを実現した伝説の功労者たち</string>
-    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
     <string name="settings_retention_unlimited">無制限</string>
     <string name="settings_retention_24h">24 時間</string>
     <string name="settings_retention_7d">7 日間</string>
@@ -300,7 +300,7 @@
     <string name="about_subtitle_built_with">使用技術</string>
     <string name="about_subtitle_legal">法的情報</string>
     <string name="about_subtitle_tagline">プライベート PDF ワークショップ</string>
-    <string name="about_version_line">V1.2 · %1$d ツール · 100%% オフライン</string>
+    <string name="about_version_line">V1.3 · %1$d ツール · 100%% オフライン</string>
     <string name="about_translation_note">インターフェースは機械翻訳です。誤りを報告 →</string>
     <string name="about_privacy_title">プライバシーのために設計</string>
     <string name="about_privacy_subtitle">ファイルがこの端末から外に出ることはありません。</string>
@@ -320,7 +320,7 @@
     <string name="about_libraries_desc">エンジンを支える技術</string>
     <string name="about_license_title">GPL v3</string>
     <string name="about_license_desc">ライセンスを読む</string>
-    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
     <string name="about_footer_tagline">心を込めて、完全オフラインで作りました。</string>
     <string name="about_core_engine">コアエンジン</string>
     <string name="about_license_apache">[Apache 2.0]</string>

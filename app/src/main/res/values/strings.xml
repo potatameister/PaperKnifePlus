@@ -278,7 +278,7 @@
     <string name="settings_cannot_open_link">Cannot open link</string>
     <string name="settings_hall_title">Hall of Fame</string>
     <string name="settings_hall_desc">The legends who made this possible</string>
-    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
     <string name="settings_retention_unlimited">Unlimited</string>
     <string name="settings_retention_24h">24 Hours</string>
     <string name="settings_retention_7d">7 Days</string>
@@ -298,7 +298,7 @@
     <string name="about_subtitle_built_with">BUILT WITH</string>
     <string name="about_subtitle_legal">LEGAL</string>
     <string name="about_subtitle_tagline">PRIVATE PDF WORKSHOP</string>
-    <string name="about_version_line">V1.2 · %1$d tools · 100%% offline</string>
+    <string name="about_version_line">V1.3 · %1$d tools · 100%% offline</string>
     <string name="about_translation_note">Interface machine-translated. Report mistakes →</string>
     <string name="about_privacy_title">Built for privacy</string>
     <string name="about_privacy_subtitle">Your files never leave this device.</string>
@@ -318,7 +318,7 @@
     <string name="about_libraries_desc">The tech powering the engine</string>
     <string name="about_license_title">GPL v3</string>
     <string name="about_license_desc">Read the license</string>
-    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
     <string name="about_footer_tagline">Made with care, entirely offline.</string>
     <string name="about_core_engine">CORE ENGINE</string>
     <string name="about_license_apache">[Apache 2.0]</string>

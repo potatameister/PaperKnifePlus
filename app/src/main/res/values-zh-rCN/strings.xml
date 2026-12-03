@@ -280,7 +280,7 @@
     <string name="settings_cannot_open_link">无法打开链接</string>
     <string name="settings_hall_title">名人堂</string>
     <string name="settings_hall_desc">让这一切成为可能的传奇们</string>
-    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
     <string name="settings_retention_unlimited">无限制</string>
     <string name="settings_retention_24h">24 小时</string>
     <string name="settings_retention_7d">7 天</string>
@@ -300,7 +300,7 @@
     <string name="about_subtitle_built_with">构建技术</string>
     <string name="about_subtitle_legal">法律</string>
     <string name="about_subtitle_tagline">私密 PDF 工坊</string>
-    <string name="about_version_line">V1.2 · %1$d 个工具 · 100%% 离线</string>
+    <string name="about_version_line">V1.3 · %1$d 个工具 · 100%% 离线</string>
     <string name="about_translation_note">界面由机器翻译。报告错误 →</string>
     <string name="about_privacy_title">为隐私而生</string>
     <string name="about_privacy_subtitle">你的文件永远不会离开此设备。</string>
@@ -320,7 +320,7 @@
     <string name="about_libraries_desc">驱动引擎的技术</string>
     <string name="about_license_title">GPL v3</string>
     <string name="about_license_desc">阅读许可证</string>
-    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
     <string name="about_footer_tagline">用心打造，完全离线。</string>
     <string name="about_core_engine">核心引擎</string>
     <string name="about_license_apache">[Apache 2.0]</string>

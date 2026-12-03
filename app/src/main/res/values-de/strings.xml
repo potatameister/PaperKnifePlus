@@ -280,7 +280,7 @@
     <string name="settings_cannot_open_link">Link kann nicht geöffnet werden</string>
     <string name="settings_hall_title">Ruhmeshalle</string>
     <string name="settings_hall_desc">Die Legenden, die das möglich gemacht haben</string>
-    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
     <string name="settings_retention_unlimited">Unbegrenzt</string>
     <string name="settings_retention_24h">24 Stunden</string>
     <string name="settings_retention_7d">7 Tage</string>
@@ -300,7 +300,7 @@
     <string name="about_subtitle_built_with">GEBAUT MIT</string>
     <string name="about_subtitle_legal">RECHTLICHES</string>
     <string name="about_subtitle_tagline">PRIVATE PDF-WERKSTATT</string>
-    <string name="about_version_line">V1.2 · %1$d Tools · 100%% offline</string>
+    <string name="about_version_line">V1.3 · %1$d Tools · 100%% offline</string>
     <string name="about_translation_note">Oberfläche maschinell übersetzt. Fehler melden →</string>
     <string name="about_privacy_title">Für Privatsphäre gebaut</string>
     <string name="about_privacy_subtitle">Deine Dateien verlassen nie dieses Gerät.</string>
@@ -320,7 +320,7 @@
     <string name="about_libraries_desc">Die Technik hinter der Engine</string>
     <string name="about_license_title">GPL v3</string>
     <string name="about_license_desc">Lizenz lesen</string>
-    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
     <string name="about_footer_tagline">Mit Sorgfalt gemacht, komplett offline.</string>
     <string name="about_core_engine">KERN-ENGINE</string>
     <string name="about_license_apache">[Apache 2.0]</string>

@@ -280,7 +280,7 @@
     <string name="settings_cannot_open_link">No se puede abrir el enlace</string>
     <string name="settings_hall_title">Salón de la fama</string>
     <string name="settings_hall_desc">Las leyendas que lo hicieron posible</string>
-    <string name="settings_version_footer">PaperKnife+ V1.2</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
     <string name="settings_retention_unlimited">Ilimitado</string>
     <string name="settings_retention_24h">24 horas</string>
     <string name="settings_retention_7d">7 días</string>
@@ -300,7 +300,7 @@
     <string name="about_subtitle_built_with">CREADO CON</string>
     <string name="about_subtitle_legal">LEGAL</string>
     <string name="about_subtitle_tagline">TALLER DE PDF PRIVADO</string>
-    <string name="about_version_line">V1.2 · %1$d herramientas · 100%% sin conexión</string>
+    <string name="about_version_line">V1.3 · %1$d herramientas · 100%% sin conexión</string>
     <string name="about_translation_note">Interfaz traducida automáticamente. Informa de errores →</string>
     <string name="about_privacy_title">Diseñada para la privacidad</string>
     <string name="about_privacy_subtitle">Tus archivos nunca salen de este dispositivo.</string>
@@ -320,7 +320,7 @@
     <string name="about_libraries_desc">La tecnología que impulsa el motor</string>
     <string name="about_license_title">GPL v3</string>
     <string name="about_license_desc">Leer la licencia</string>
-    <string name="about_version_footer">PaperKnife+ V1.2</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
     <string name="about_footer_tagline">Hecha con cuidado, totalmente sin conexión.</string>
     <string name="about_core_engine">MOTOR PRINCIPAL</string>
     <string name="about_license_apache">[Apache 2.0]</string>

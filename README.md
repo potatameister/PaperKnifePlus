@@ -60,10 +60,10 @@ It works on a plane, in a basement, or anywhere else with no signal.
 
 ## Download
 
-**Latest release: v1.2**
+**Latest release: v1.3**
 
 <a href="https://github.com/potatameister/PaperKnifePlus/releases/latest">
-  <img src="https://img.shields.io/badge/GitHub_Releases-v1.2-2ea44f?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases">
+  <img src="https://img.shields.io/badge/GitHub_Releases-v1.3-2ea44f?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases">
 </a>
 <a href="https://apt.izzysoft.de/fdroid/index/apk/com.paperknifeplus.app">
   <img src="https://img.shields.io/badge/IzzyOnDroid-Available-F00000?style=for-the-badge" alt="IzzyOnDroid">
