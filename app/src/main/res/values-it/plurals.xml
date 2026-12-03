@@ -1,108 +1,108 @@
 <resources>
-    <!-- TODO: Italian (it) translation pending. English strings mirrored as placeholders. -->
+    <!-- Italian (it) — machine translated (AI), needs native review. -->
     <plurals name="pages_selected">
-        <item quantity="one">%d page selected</item>
-        <item quantity="other">%d pages selected</item>
+        <item quantity="one">%d pagina selezionata</item>
+        <item quantity="other">%d pagine selezionate</item>
     </plurals>
     <plurals name="common_page_count">
-        <item quantity="one">%1$d PAGE</item>
-        <item quantity="other">%1$d PAGES</item>
+        <item quantity="one">%1$d PAGINA</item>
+        <item quantity="other">%1$d PAGINE</item>
     </plurals>
 
     <!-- Tools screen -->
     <plurals name="tools_pages_ready">
-        <item quantity="one">%1$d page · ready to process</item>
-        <item quantity="other">%1$d pages · ready to process</item>
+        <item quantity="one">%1$d pagina · pronta per l\'elaborazione</item>
+        <item quantity="other">%1$d pagine · pronte per l\'elaborazione</item>
     </plurals>
     <plurals name="tools_result_count">
-        <item quantity="one">%1$d RESULT</item>
-        <item quantity="other">%1$d RESULTS</item>
+        <item quantity="one">%1$d RISULTATO</item>
+        <item quantity="other">%1$d RISULTATI</item>
     </plurals>
 
     <!-- About screen -->
     <plurals name="about_supporters_desc">
-        <item quantity="one">%1$d supporter who made this possible</item>
-        <item quantity="other">%1$d supporters who made this possible</item>
+        <item quantity="one">%1$d sostenitore che ha reso tutto possibile</item>
+        <item quantity="other">%1$d sostenitori che hanno reso tutto possibile</item>
     </plurals>
     <plurals name="about_hall_people">
-        <item quantity="one">%1$d person who made PaperKnife+ possible.</item>
-        <item quantity="other">%1$d people who made PaperKnife+ possible.</item>
+        <item quantity="one">%1$d persona che ha reso possibile PaperKnife+.</item>
+        <item quantity="other">%1$d persone che hanno reso possibile PaperKnife+.</item>
     </plurals>
 
     <!-- Tool screens: batch 4a -->
     <plurals name="tool_merge_action_merge">
-        <item quantity="one">MERGE %1$d FILE</item>
-        <item quantity="other">MERGE %1$d FILES</item>
+        <item quantity="one">UNISCI %1$d FILE</item>
+        <item quantity="other">UNISCI %1$d FILE</item>
     </plurals>
     <plurals name="tool_merge_success_sub">
-        <item quantity="one">Successfully joined %1$d document</item>
-        <item quantity="other">Successfully joined %1$d documents</item>
+        <item quantity="one">Unito con successo %1$d documento</item>
+        <item quantity="other">Uniti con successo %1$d documenti</item>
     </plurals>
     <plurals name="tool_merge_history_size">
-        <item quantity="one">%1$d file joined</item>
-        <item quantity="other">%1$d files joined</item>
+        <item quantity="one">%1$d file unito</item>
+        <item quantity="other">%1$d file uniti</item>
     </plurals>
     <plurals name="tool_split_extract_action">
-        <item quantity="one">EXTRACT %1$d PAGE</item>
-        <item quantity="other">EXTRACT %1$d PAGES</item>
+        <item quantity="one">ESTRAI %1$d PAGINA</item>
+        <item quantity="other">ESTRAI %1$d PAGINE</item>
     </plurals>
     <plurals name="tool_split_history_size">
-        <item quantity="one">%1$d page extracted</item>
-        <item quantity="other">%1$d pages extracted</item>
+        <item quantity="one">%1$d pagina estratta</item>
+        <item quantity="other">%1$d pagine estratte</item>
     </plurals>
     <plurals name="tool_protect_file_meta">
-        <item quantity="one">%1$s • %2$d PAGE</item>
-        <item quantity="other">%1$s • %2$d PAGES</item>
+        <item quantity="one">%1$s • %2$d PAGINA</item>
+        <item quantity="other">%1$s • %2$d PAGINE</item>
     </plurals>
     <plurals name="tool_unlock_file_meta">
-        <item quantity="one">%1$s • %2$d PAGE</item>
-        <item quantity="other">%1$s • %2$d PAGES</item>
+        <item quantity="one">%1$s • %2$d PAGINA</item>
+        <item quantity="other">%1$s • %2$d PAGINE</item>
     </plurals>
     <plurals name="tool_delete_action">
-        <item quantity="one">DELETE %1$d PAGE</item>
-        <item quantity="other">DELETE %1$d PAGES</item>
+        <item quantity="one">ELIMINA %1$d PAGINA</item>
+        <item quantity="other">ELIMINA %1$d PAGINE</item>
     </plurals>
     <plurals name="tool_delete_history_size">
-        <item quantity="one">%1$d page removed</item>
-        <item quantity="other">%1$d pages removed</item>
+        <item quantity="one">%1$d pagina rimossa</item>
+        <item quantity="other">%1$d pagine rimosse</item>
     </plurals>
 
     <!-- Tool screens: batch 4b -->
     <plurals name="tool_pdf2img_history_size">
-        <item quantity="one">%1$d image</item>
-        <item quantity="other">%1$d images</item>
+        <item quantity="one">%1$d immagine</item>
+        <item quantity="other">%1$d immagini</item>
     </plurals>
     <plurals name="tool_pdf2img_success_sub">
-        <item quantity="one">%1$d page saved to ZIP</item>
-        <item quantity="other">%1$d pages saved to ZIP</item>
+        <item quantity="one">%1$d pagina salvata in ZIP</item>
+        <item quantity="other">%1$d pagine salvate in ZIP</item>
     </plurals>
     <plurals name="tool_img2pdf_history_size">
-        <item quantity="one">%1$d image</item>
-        <item quantity="other">%1$d images</item>
+        <item quantity="one">%1$d immagine</item>
+        <item quantity="other">%1$d immagini</item>
     </plurals>
     <plurals name="tool_pdf2zip_file_meta">
-        <item quantity="one">%1$s • %2$d PAGE</item>
-        <item quantity="other">%1$s • %2$d PAGES</item>
+        <item quantity="one">%1$s • %2$d PAGINA</item>
+        <item quantity="other">%1$s • %2$d PAGINE</item>
     </plurals>
     <plurals name="tool_pdf2zip_success_sub">
-        <item quantity="one">%1$d individual page saved to ZIP</item>
-        <item quantity="other">%1$d individual pages saved to ZIP</item>
+        <item quantity="one">%1$d pagina singola salvata in ZIP</item>
+        <item quantity="other">%1$d pagine singole salvate in ZIP</item>
     </plurals>
     <plurals name="tool_pdf2zip_history_size">
-        <item quantity="one">%1$d page archived</item>
-        <item quantity="other">%1$d pages archived</item>
+        <item quantity="one">%1$d pagina archiviata</item>
+        <item quantity="other">%1$d pagine archiviate</item>
     </plurals>
     <plurals name="tool_extract_images_file_meta">
-        <item quantity="one">%1$s • %2$d PAGE</item>
-        <item quantity="other">%1$s • %2$d PAGES</item>
+        <item quantity="one">%1$s • %2$d PAGINA</item>
+        <item quantity="other">%1$s • %2$d PAGINE</item>
     </plurals>
     <plurals name="tool_extract_images_success_sub">
-        <item quantity="one">Found %1$d asset in document</item>
-        <item quantity="other">Found %1$d assets in document</item>
+        <item quantity="one">Trovata %1$d risorsa nel documento</item>
+        <item quantity="other">Trovate %1$d risorse nel documento</item>
     </plurals>
     <plurals name="tool_extract_images_history_size">
-        <item quantity="one">%1$d asset</item>
-        <item quantity="other">%1$d assets</item>
+        <item quantity="one">%1$d risorsa</item>
+        <item quantity="other">%1$d risorse</item>
     </plurals>
 
 </resources>
