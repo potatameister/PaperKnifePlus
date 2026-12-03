@@ -20,7 +20,7 @@
     <string name="common_file_meta">%1$s • %2$s</string>
     <string name="common_page_of">Halaman %1$d dari %2$d</string>
     <string name="common_processing_may_take_moment">Pemrosesan mungkin perlu waktu tergantung perangkat.</string>
-    <string name="common_complex_operation_keep_open">Ini operasi yang berat. Biarkan aplikasi tetap terbuka.</string>
+    <string name="common_complex_operation_keep_open">Ini proses yang rumit. Jangan tutup aplikasi.</string>
     <string name="common_password_required">Kata sandi diperlukan</string>
     <string name="common_pdf_locked">PDF ini terkunci</string>
     <string name="common_pdf_password_label">Kata sandi PDF</string>
@@ -90,7 +90,7 @@
     <string name="tool_rotate_headersub">PERBAIKI ORIENTASI DOKUMEN</string>
 
     <!-- Tool catalog: Sign -->
-    <string name="tool_sign_name">Tanda Tangan PDF</string>
+    <string name="tool_sign_name">Tanda tangan PDF</string>
     <string name="tool_sign_desc">Tambah tanda tangan</string>
     <string name="tool_sign_subtitle">Tambah Tanda Tangan</string>
     <string name="tool_sign_headersub">TANDA TANGAN AMAN</string>
@@ -135,7 +135,7 @@
     <string name="tool_compare_name">Bandingkan</string>
     <string name="tool_compare_desc">Banding visual</string>
     <string name="tool_compare_subtitle">Bersebelahan</string>
-    <string name="tool_compare_headersub">ALAT BANDINGKAN VISUAL</string>
+    <string name="tool_compare_headersub">ALAT PEMBANDING VISUAL</string>
 
     <!-- Tool catalog: Protect -->
     <string name="tool_protect_name">Kunci</string>
@@ -193,7 +193,7 @@
     <string name="home_no_core_tools_hint">Ketuk untuk menambah alat ke Beranda</string>
     <string name="home_support_icon_desc">Dukung PaperKnife</string>
     <string name="home_support_title">Dukung PaperKnife+</string>
-    <string name="home_support_subtitle">BANTU PERKEMBANGAN</string>
+    <string name="home_support_subtitle">BANTU PENGEMBANGAN</string>
     <string name="home_toggle_theme_desc">Ganti Tema</string>
     <string name="home_select_pdf">Pilih PDF</string>
     <string name="home_select_pdf_hint">KETUK UNTUK MUAT DARI PERANGKAT</string>
@@ -344,13 +344,13 @@
     <string name="tool_merge_loading">Membaca file...</string>
     <string name="tool_merge_select_title">Ketuk untuk pilih file</string>
     <string name="tool_merge_select_subtitle">PILIH BEBERAPA PDF</string>
-    <string name="tool_merge_drag_drop_soon">Seret dan lepas segera hadir</string>
+    <string name="tool_merge_drag_drop_soon">Drag &amp; drop segera hadir</string>
     <string name="tool_merge_add_more">TAMBAH FILE LAGI</string>
     <string name="tool_merge_unlock_all">BUKA KUNCI SEMUA FILE DULU</string>
     <string name="tool_merge_processing">Menggabungkan dokumen...</string>
     <string name="tool_merge_success_title">Penggabungan Selesai</string>
     <string name="tool_merge_preview_title">PDF Gabungan</string>
-    <string name="tool_merge_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_merge_invalid_password">Kata sandi salah</string>
     <string name="tool_merge_locked">TERKUNCI</string>
     <string name="tool_merge_failed">Gagal menggabungkan: %1$s</string>
 
@@ -368,7 +368,7 @@
     <string name="tool_split_processing">Mengambil halaman yang dipilih...</string>
     <string name="tool_split_success_title">Pemisahan Selesai</string>
     <string name="tool_split_success_sub">Halaman terpilih berhasil disimpan</string>
-    <string name="tool_split_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_split_invalid_password">Kata sandi salah</string>
     <string name="tool_split_error">Kesalahan: %1$s</string>
 
     <string name="tool_compress_change">GANTI</string>
@@ -394,7 +394,7 @@
     <string name="tool_compress_size_arrow">%1$s → %2$s</string>
     <string name="tool_compress_savings_badge">-%1$d%%</string>
     <string name="tool_compress_percent_badge">%1$d%%</string>
-    <string name="tool_compress_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_compress_invalid_password">Kata sandi salah</string>
     <string name="tool_compress_error">Kesalahan: %1$s</string>
     <string name="tool_compress_output_error">Tidak bisa membuka file output</string>
     <string name="tool_compress_history_size">Dioptimalkan</string>
@@ -404,13 +404,13 @@
     <string name="tool_protect_select_title">Ketuk untuk pilih file</string>
     <string name="tool_protect_select_subtitle">KUNCI PDF APA SAJA</string>
     <string name="tool_protect_set_title">ATUR PROTEKSI</string>
-    <string name="tool_protect_password_label">Kata Sandi Baru</string>
+    <string name="tool_protect_password_label">Kata sandi baru</string>
     <string name="tool_protect_warning">PaperKnife+ tidak bisa memulihkan kata sandi yang hilang.</string>
     <string name="tool_protect_action">KUNCI &amp; SIMPAN</string>
     <string name="tool_protect_processing">Menerapkan enkripsi...</string>
     <string name="tool_protect_success_title">Proteksi Selesai</string>
     <string name="tool_protect_success_sub">Dokumen terenkripsi dengan kata sandi</string>
-    <string name="tool_protect_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_protect_invalid_password">Kata sandi salah</string>
     <string name="tool_protect_error">Kesalahan: %1$s</string>
     <string name="tool_protect_history_size">Terenkripsi</string>
 
@@ -418,14 +418,14 @@
     <string name="tool_unlock_loading">Menyiapkan dokumen...</string>
     <string name="tool_unlock_select_title">Ketuk untuk pilih file terkunci</string>
     <string name="tool_unlock_select_subtitle">HAPUS PROTEKSI KATA SANDI</string>
-    <string name="tool_unlock_unlocked_title">DOKUMEN TERBUKA</string>
+    <string name="tool_unlock_unlocked_title">DOKUMEN TAK TERKUNCI</string>
     <string name="tool_unlock_ready">Siap disimpan tanpa batasan.</string>
     <string name="tool_unlock_action">SIMPAN PDF TANPA BATASAN</string>
     <string name="tool_unlock_processing">Mendekripsi dokumen...</string>
-    <string name="tool_unlock_success_title">File Terbuka</string>
+    <string name="tool_unlock_success_title">Kunci dibuka</string>
     <string name="tool_unlock_success_sub">Proteksi kata sandi dihapus</string>
     <string name="tool_unlock_not_encrypted">File tidak terenkripsi</string>
-    <string name="tool_unlock_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_unlock_invalid_password">Kata sandi salah</string>
     <string name="tool_unlock_error">Kesalahan: %1$s</string>
     <string name="tool_unlock_history_size">Terdekripsi</string>
 
@@ -440,7 +440,7 @@
     <string name="tool_rotate_processing">Menerapkan rotasi ke dokumen...</string>
     <string name="tool_rotate_success_title">Rotasi Selesai</string>
     <string name="tool_rotate_success_sub">Orientasi berhasil diperbarui</string>
-    <string name="tool_rotate_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_rotate_invalid_password">Kata sandi salah</string>
     <string name="tool_rotate_error">Kesalahan: %1$s</string>
     <string name="tool_rotate_history_size">Orientasi diperbaiki</string>
 
@@ -457,7 +457,7 @@
     <string name="tool_delete_processing">Menghapus halaman terpilih...</string>
     <string name="tool_delete_success_title">Penghapusan Selesai</string>
     <string name="tool_delete_success_sub">Halaman terpilih sudah dihapus</string>
-    <string name="tool_delete_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_delete_invalid_password">Kata sandi salah</string>
     <string name="tool_delete_error">Kesalahan: %1$s</string>
 
     <!-- Tool screens batch 4b: machine translated (AI), needs native review -->
@@ -468,7 +468,7 @@
     <string name="tool_rearrange_select_title">Ketuk untuk pilih file</string>
     <string name="tool_rearrange_select_subtitle">SUSUN ULANG HALAMAN DENGAN AMAN</string>
     <string name="tool_rearrange_pages_hint">%1$d HALAMAN • KETUK UNTUK PILIH</string>
-    <string name="tool_rearrange_clear">Hapus</string>
+    <string name="tool_rearrange_clear">Bersihkan</string>
     <string name="tool_rearrange_move_back">Geser Mundur</string>
     <string name="tool_rearrange_move_forward">Geser Maju</string>
     <string name="tool_rearrange_move_to">PINDAH KE...</string>
@@ -482,7 +482,7 @@
     <string name="tool_rearrange_dialog_move">PINDAH</string>
     <string name="tool_rearrange_dialog_cancel">BATAL</string>
     <string name="tool_rearrange_invalid_page">Nomor Halaman Tidak Valid</string>
-    <string name="tool_rearrange_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_rearrange_invalid_password">Kata sandi salah</string>
     <string name="tool_rearrange_error">Kesalahan: %1$s</string>
     <string name="tool_rearrange_history_size">Halaman disusun ulang</string>
 
@@ -497,14 +497,14 @@
     <string name="tool_sign_success_title">Tanda Tangan Selesai</string>
     <string name="tool_sign_success_sub">Tanda tangan berhasil ditempatkan</string>
     <string name="tool_sign_history_size">Dokumen ditandatangani secara lokal</string>
-    <string name="tool_sign_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_sign_invalid_password">Kata sandi salah</string>
     <string name="tool_sign_error">Kesalahan: %1$s</string>
     <string name="tool_sign_exported">Tanda tangan diekspor</string>
     <string name="tool_sign_export_failed">Gagal ekspor: %1$s</string>
     <string name="tool_sign_cancel">BATAL</string>
     <string name="tool_sign_apply">TERAPKAN</string>
     <string name="tool_sign_add_sign">TAMBAH TANDA TANGAN</string>
-    <string name="tool_sign_more">TANDATANGANI LAGI</string>
+    <string name="tool_sign_more">TAMBAH LAGI</string>
     <string name="tool_sign_save_short">SIMPAN</string>
     <string name="tool_sign_dialog_title">Tambah Tanda Tangan</string>
     <string name="tool_sign_option_draw">Gambar</string>
@@ -513,7 +513,7 @@
     <string name="tool_sign_export_desc">Ekspor tanda tangan</string>
     <string name="tool_sign_pad_title">Gambar Tanda Tangan</string>
     <string name="tool_sign_save_signature">Simpan tanda tangan</string>
-    <string name="tool_sign_clear">HAPUS</string>
+    <string name="tool_sign_clear">BERSIHKAN</string>
     <string name="tool_sign_adopt">GUNAKAN</string>
 
     <!-- Tool screen: Watermark -->
@@ -527,7 +527,7 @@
     <string name="tool_watermark_success_title">Watermark Selesai</string>
     <string name="tool_watermark_success_sub">Watermark berhasil diterapkan</string>
     <string name="tool_watermark_history_size">Branding diterapkan secara lokal</string>
-    <string name="tool_watermark_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_watermark_invalid_password">Kata sandi salah</string>
     <string name="tool_watermark_error">Kesalahan: %1$s</string>
     <string name="tool_watermark_opacity">Opasitas</string>
     <string name="tool_watermark_cancel">BATAL</string>
@@ -557,7 +557,7 @@
     <string name="tool_page_numbers_processing">Menerapkan penomoran...</string>
     <string name="tool_page_numbers_success_title">Penomoran Selesai</string>
     <string name="tool_page_numbers_success_sub">Nomor halaman berhasil ditambahkan</string>
-    <string name="tool_page_numbers_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_page_numbers_invalid_password">Kata sandi salah</string>
     <string name="tool_page_numbers_error">Kesalahan: %1$s</string>
     <string name="tool_page_numbers_settings_title">PENGATURAN NOMOR HALAMAN</string>
     <string name="tool_page_numbers_live_preview">PRATINJAU LANGSUNG</string>
@@ -597,7 +597,7 @@
     <string name="tool_bookmarks_dialog_title">Tambah Markah</string>
     <string name="tool_bookmarks_title_label">Judul</string>
     <string name="tool_bookmarks_page_label">Halaman (1-%1$d)</string>
-    <string name="tool_bookmarks_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_bookmarks_invalid_password">Kata sandi salah</string>
     <string name="tool_bookmarks_error">Kesalahan: %1$s</string>
     <string name="tool_bookmarks_extraction_failed">Gagal ekstrak: %1$s</string>
 
@@ -613,7 +613,7 @@
     <string name="tool_grayscale_success_title">Grayscale Selesai</string>
     <string name="tool_grayscale_success_sub">Warna dihapus dari semua elemen</string>
     <string name="tool_grayscale_history_size">Dikonversi ke H&amp;P</string>
-    <string name="tool_grayscale_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_grayscale_invalid_password">Kata sandi salah</string>
     <string name="tool_grayscale_error">Kesalahan: %1$s</string>
 
     <!-- Tool screen: Repair -->
@@ -622,13 +622,13 @@
     <string name="tool_repair_select_title">Ketuk untuk pilih file</string>
     <string name="tool_repair_select_subtitle">PERBAIKI STRUKTUR PDF RUSAK</string>
     <string name="tool_repair_ready">SIAP DIPERBAIKI</string>
-    <string name="tool_repair_description">PaperKnife+ akan membangun ulang indeks PDF dan tabel referensi silang untuk memulihkan aksesibilitas.</string>
+    <string name="tool_repair_description">PaperKnife+ akan membangun ulang indeks PDF dan tabel referensi silang agar bisa dibuka kembali.</string>
     <string name="tool_repair_action">PERBAIKI &amp; SIMPAN PDF</string>
     <string name="tool_repair_processing">Membangun ulang tabel XRef...</string>
     <string name="tool_repair_success_title">Perbaikan Selesai</string>
     <string name="tool_repair_success_sub">Struktur berhasil dibangun ulang</string>
     <string name="tool_repair_history_size">Dipulihkan</string>
-    <string name="tool_repair_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_repair_invalid_password">Kata sandi salah</string>
     <string name="tool_repair_error">Kesalahan: %1$s</string>
 
     <!-- Tool screen: Compare -->
@@ -644,7 +644,7 @@
     <string name="tool_compare_end_of_file_a">AKHIR FILE A</string>
     <string name="tool_compare_end_of_file_b">AKHIR FILE B</string>
     <string name="tool_compare_select_file">Pilih File</string>
-    <string name="tool_compare_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_compare_invalid_password">Kata sandi salah</string>
 
     <!-- Tool screen: PDF to Image -->
     <string name="tool_pdf2img_change">GANTI</string>
@@ -660,10 +660,10 @@
     <string name="tool_pdf2img_quality_hd">HD</string>
     <string name="tool_pdf2img_quality_ultra">Ultra+</string>
     <string name="tool_pdf2img_select_pages">PILIH HALAMAN UNTUK DIEKSPOR</string>
-    <string name="tool_pdf2img_action">Konversi %1$d Halaman ke %2$s</string>
+    <string name="tool_pdf2img_action">Konversi %1$d halaman ke %2$s</string>
     <string name="tool_pdf2img_processing">Merender halaman %1$d dari %2$d...</string>
     <string name="tool_pdf2img_success_title">Gambar Diekspor</string>
-    <string name="tool_pdf2img_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_pdf2img_invalid_password">Kata sandi salah</string>
     <string name="tool_pdf2img_error">Kesalahan: %1$s</string>
 
     <!-- Tool screen: Image to PDF -->
@@ -674,7 +674,7 @@
     <string name="tool_img2pdf_original">ASLI</string>
     <string name="tool_img2pdf_a4">KERTAS A4</string>
     <string name="tool_img2pdf_position">POSISI: %1$d</string>
-    <string name="tool_img2pdf_action">Buat PDF dari %1$d Gambar</string>
+    <string name="tool_img2pdf_action">Buat PDF dari %1$d gambar</string>
     <string name="tool_img2pdf_processing">Mengemas dokumen resolusi tinggi...</string>
     <string name="tool_img2pdf_success_title">PDF Dibuat</string>
     <string name="tool_img2pdf_success_sub">Gambar digabung ke dokumen</string>
@@ -692,7 +692,7 @@
     <string name="tool_pdf2zip_processing">Mengarsipkan halaman %1$d dari %2$d...</string>
     <string name="tool_pdf2zip_success_title">Arsip Dibuat</string>
     <string name="tool_pdf2zip_read_failed">Gagal membaca file sumber</string>
-    <string name="tool_pdf2zip_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_pdf2zip_invalid_password">Kata sandi salah</string>
     <string name="tool_pdf2zip_error">Kesalahan: %1$s</string>
 
     <!-- Tool screen: Extract Images -->
@@ -707,7 +707,7 @@
     <string name="tool_extract_images_success_title">Ekstraksi Selesai</string>
     <string name="tool_extract_images_no_images">Tidak ada gambar ditemukan di PDF</string>
     <string name="tool_extract_images_bitmap_null">Bitmap kosong</string>
-    <string name="tool_extract_images_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_extract_images_invalid_password">Kata sandi salah</string>
     <string name="tool_extract_images_error">Kesalahan: %1$s</string>
 
     <!-- Tool screen: PDF to Text -->
@@ -729,7 +729,7 @@
     <string name="tool_pdf2text_page_marker">--- HALAMAN %1$d ---</string>
     <string name="tool_pdf2text_history_size">%1$d karakter</string>
     <string name="tool_pdf2text_error">Kesalahan: %1$s</string>
-    <string name="tool_pdf2text_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_pdf2text_invalid_password">Kata sandi salah</string>
 
     <!-- Tool screen: Metadata -->
     <string name="tool_metadata_change">GANTI</string>
@@ -750,7 +750,7 @@
     <string name="tool_metadata_success_title">Properti Diperbarui</string>
     <string name="tool_metadata_success_sub">Metadata dokumen disimpan</string>
     <string name="tool_metadata_history_size">Properti diedit</string>
-    <string name="tool_metadata_invalid_password">Kata Sandi Salah</string>
+    <string name="tool_metadata_invalid_password">Kata sandi salah</string>
     <string name="tool_metadata_error">Kesalahan: %1$s</string>
 
     <!-- Preview batch: machine translated (AI), needs native review -->
@@ -769,7 +769,7 @@
     <string name="preview_page_content_description">Halaman %1$d</string>
     <string name="preview_jump_title">Ke Halaman</string>
     <string name="preview_page_number">Nomor Halaman (1-%1$d)</string>
-    <string name="preview_go">BUKA</string>
+    <string name="preview_go">LANJUT</string>
     <string name="preview_cancel">BATAL</string>
     <string name="preview_error_share_failed">Tidak bisa membagikan file</string>
     <string name="preview_error_print_failed">Tidak bisa mencetak file</string>
