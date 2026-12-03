@@ -262,6 +262,12 @@
     <string name="settings_clear_cache_desc">Alle temporären Dokumente und Vorschauen entfernen</string>
     <string name="settings_cache_cleared">Cache erfolgreich geleert</string>
     <string name="settings_cache_partial">Cache teilweise geleert</string>
+    <!-- TODO: translate new cache strings -->
+    <string name="settings_clear_cache_confirm_title">Clear Cache?</string>
+    <string name="settings_clear_cache_confirm_body">This removes cached previews and leftover temporary documents. Files you have already saved are not affected.</string>
+    <string name="settings_wipe_cache">CLEAR CACHE</string>
+    <string name="settings_cache_freed">Freed %1$s</string>
+    <string name="settings_cache_empty">Cache is already empty</string>
     <string name="settings_community">COMMUNITY</string>
     <string name="settings_translation_title">Übersetzung</string>
     <string name="settings_translation_desc">Maschinell übersetzt · Hilf beim Korrigieren</string>

@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
                                         })
                                         "settings" -> SettingsView(
                                             isDarkMode = isDarkMode,
+                                            imageLoader = nitroImageLoader,
                                             onThemeChange = { theme ->
                                                 themePreference = theme
                                                 PreferencesManager.setTheme(applicationContext, theme)

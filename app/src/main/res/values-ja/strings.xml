@@ -262,6 +262,12 @@
     <string name="settings_clear_cache_desc">一時ドキュメントとプレビューをすべて削除</string>
     <string name="settings_cache_cleared">キャッシュを消去しました</string>
     <string name="settings_cache_partial">キャッシュを一部消去しました</string>
+    <!-- TODO: translate new cache strings -->
+    <string name="settings_clear_cache_confirm_title">Clear Cache?</string>
+    <string name="settings_clear_cache_confirm_body">This removes cached previews and leftover temporary documents. Files you have already saved are not affected.</string>
+    <string name="settings_wipe_cache">CLEAR CACHE</string>
+    <string name="settings_cache_freed">Freed %1$s</string>
+    <string name="settings_cache_empty">Cache is already empty</string>
     <string name="settings_community">コミュニティ</string>
     <string name="settings_translation_title">翻訳</string>
     <string name="settings_translation_desc">機械翻訳 · 修正にご協力ください</string>

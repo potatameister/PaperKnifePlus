@@ -1,9 +1,11 @@
 package com.paperknifeplus.app.ui.components
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
+import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,16 +34,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.ImageLoader
 import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsView(
     isDarkMode: Boolean,
+    imageLoader: ImageLoader,
     onThemeChange: (Int) -> Unit,
     onNavigateToAbout: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isDarkBg = MaterialTheme.colorScheme.background == Color.Black
     
     var autoAuthor by remember { mutableStateOf(PreferencesManager.getDefaultAuthor(context)) }
@@ -69,6 +78,10 @@ fun SettingsView(
     var showRetentionDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showCacheConfirm by remember { mutableStateOf(false) }
+
+    val cacheEmptyText = stringResource(R.string.settings_cache_empty)
+    val cachePartialText = stringResource(R.string.settings_cache_partial)
 
     // Language picker options. "system" is pinned first; the remaining options
     // are sorted by their localized display name so adding a language (for
@@ -192,36 +205,7 @@ fun SettingsView(
                         showClearConfirm = true
                     }
                     SettingsItem(Icons.Outlined.DeleteForever, stringResource(R.string.settings_clear_cache_title), stringResource(R.string.settings_clear_cache_desc)) {
-                        val cacheDir = context.cacheDir
-                        val previewsDir = cacheDir.resolve("pdf_previews")
-                        
-                        var success = true
-                        try {
-                            // Clear Coil disk cache
-                            coil.ImageLoader(context).diskCache?.clear()
-                            
-                            // Clear previews directory
-                            if (previewsDir.exists()) previewsDir.deleteRecursively()
-                            
-                            // Clear any decrypted PDFs in cache
-                            cacheDir.listFiles()?.forEach { file ->
-                                if (file.isDirectory) {
-                                    file.deleteRecursively()
-                                } else {
-                                    file.delete()
-                                }
-                            }
-                            
-                            // Clear external cache
-                            context.externalCacheDir?.let { extCache ->
-                                if (extCache.exists()) extCache.deleteRecursively()
-                            }
-                        } catch (e: Exception) { 
-                            success = false 
-                        }
-                        
-                        if (success) Toast.makeText(context, context.getString(R.string.settings_cache_cleared), Toast.LENGTH_SHORT).show()
-                        else Toast.makeText(context, context.getString(R.string.settings_cache_partial), Toast.LENGTH_SHORT).show()
+                        showCacheConfirm = true
                     }
                 }
             }
@@ -337,6 +321,88 @@ fun SettingsView(
             }
         )
     }
+
+    if (showCacheConfirm) {
+        AlertDialog(
+            onDismissRequest = { showCacheConfirm = false },
+            title = { Text(stringResource(R.string.settings_clear_cache_confirm_title), fontWeight = FontWeight.Black) },
+            text = { Text(stringResource(R.string.settings_clear_cache_confirm_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCacheConfirm = false
+                        scope.launch(Dispatchers.IO) {
+                            val freed = clearAppCache(context, imageLoader)
+                            val message = when {
+                                freed < 0L -> cachePartialText
+                                freed == 0L -> cacheEmptyText
+                                else -> context.getString(
+                                    R.string.settings_cache_freed,
+                                    Formatter.formatShortFileSize(context, freed)
+                                )
+                            }
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Gray.copy(alpha = 0.2f), contentColor = MaterialTheme.colorScheme.onSurface)
+                ) { Text(stringResource(R.string.settings_wipe_cache), fontWeight = FontWeight.Black) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCacheConfirm = false }) { Text(stringResource(R.string.settings_cancel), color = PaperPink) }
+            }
+        )
+    }
+}
+
+/**
+ * Clears the ImageLoader's memory and disk caches (including the live
+ * `pdf_previews` directory it owns) and removes only stale, app-created
+ * temporary PDFs. Files touched within the active window are left alone so an
+ * in-flight preview or decrypted document is never pulled out from under a
+ * running tool. Returns the number of bytes freed, or -1 if part of the clear
+ * failed.
+ */
+private suspend fun clearAppCache(context: Context, imageLoader: ImageLoader): Long = withContext(Dispatchers.IO) {
+    val diskCache = imageLoader.diskCache
+    val diskBefore = diskCache?.size ?: 0L
+    val tempFiles = staleTempFiles(context.cacheDir)
+    val tempBefore = tempFiles.sumOf { it.length() }
+
+    var failed = false
+    try {
+        imageLoader.memoryCache?.clear()
+        diskCache?.clear()
+    } catch (_: Exception) {
+        failed = true
+    }
+
+    tempFiles.forEach { file ->
+        try {
+            if (!file.delete() && file.exists()) failed = true
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+
+    val diskAfter = diskCache?.size ?: 0L
+    val tempAfter = tempFiles.filter { it.exists() }.sumOf { it.length() }
+    val freed = ((diskBefore - diskAfter) + (tempBefore - tempAfter)).coerceAtLeast(0L)
+    if (failed) -1L else freed
+}
+
+private const val TEMP_ACTIVE_WINDOW_MS = 10 * 60 * 1000L
+
+private val TEMP_FILE_PREFIXES = listOf("preview_", "decrypted_", "compress_estimate_")
+
+private fun staleTempFiles(cacheDir: File): List<File> {
+    val now = System.currentTimeMillis()
+    return cacheDir.listFiles()?.filter { file ->
+        file.isFile &&
+            TEMP_FILE_PREFIXES.any { file.name.startsWith(it) } &&
+            now - file.lastModified() > TEMP_ACTIVE_WINDOW_MS
+    } ?: emptyList()
 }
 
 @Composable

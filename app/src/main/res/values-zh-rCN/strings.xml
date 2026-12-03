@@ -262,6 +262,12 @@
     <string name="settings_clear_cache_desc">清除所有临时文档和预览</string>
     <string name="settings_cache_cleared">缓存清除成功</string>
     <string name="settings_cache_partial">部分缓存已清除</string>
+    <!-- TODO: translate new cache strings -->
+    <string name="settings_clear_cache_confirm_title">Clear Cache?</string>
+    <string name="settings_clear_cache_confirm_body">This removes cached previews and leftover temporary documents. Files you have already saved are not affected.</string>
+    <string name="settings_wipe_cache">CLEAR CACHE</string>
+    <string name="settings_cache_freed">Freed %1$s</string>
+    <string name="settings_cache_empty">Cache is already empty</string>
     <string name="settings_community">社区</string>
     <string name="settings_translation_title">翻译</string>
     <string name="settings_translation_desc">机器翻译 · 帮助我们改进</string>
