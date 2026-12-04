@@ -50,6 +50,6 @@
 
   <!-- footer -->
   <g font-family="Plus Jakarta Sans, DejaVu Sans, Arial, sans-serif" text-anchor="middle">
-    <text x="540" y="1846" font-size="26" font-weight="600" letter-spacing="2" fill="#A3A3A3">PaperKnife+ <tspan fill="#F43F5E">&#8226;</tspan> 100% offline</text>
+    <text x="540" y="1846" font-size="26" font-weight="600" letter-spacing="2" fill="#A3A3A3">PaperKnife+ <tspan>&#8226;</tspan> 100% offline</text>
   </g>
 </svg>
