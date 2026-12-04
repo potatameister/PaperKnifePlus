@@ -41,7 +41,7 @@
     <rect x="858" y="760" width="8" height="132" rx="4" fill="#2A2A2A"/>
     <rect x="220" y="420" width="640" height="1340" rx="76" fill="#0A0A0A" stroke="#2E2E2E" stroke-width="2"/>
     <rect x="244" y="444" width="592" height="1292" rx="50" fill="#000000"/>
-    <image x="244" y="444" width="592" height="1292" preserveAspectRatio="xMidYMid slice"
+    <image x="244" y="444" width="592" height="1292" preserveAspectRatio="xMidYMin slice"
            clip-path="url(#screenClip4)"
            href="../phoneScreenshots/4.jpg" xlink:href="../phoneScreenshots/4.jpg"/>
     <rect x="474" y="458" width="132" height="32" rx="16" fill="#0A0A0A"/>
