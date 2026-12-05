@@ -231,18 +231,15 @@ fun HomeView(
             item(span = { GridItemSpan(maxLineSpan) }, key = "footer") {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // PaperKnife-style support card
-                val supportDark = MaterialTheme.colorScheme.background == Color.Black
-                val supportCard = if (supportDark) Color.White else Color(0xFF09090B)
-                val supportText = if (supportDark) Color.Black else Color.White
-                val supportSub = if (supportDark) Color(0xFF52525B) else Color(0xFFA1A1AA)
-                val supportIconBg = if (supportDark) Color.Black.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.10f)
+                // Buy Me a Coffee support card
+                val bmcYellow = Color(0xFFFFDD00)
+                val bmcInk = Color.Black
 
                 Surface(
                     onClick = {
                         val intent = android.content.Intent(
                             android.content.Intent.ACTION_VIEW,
-                            Uri.parse("https://potatameister.github.io/support")
+                            Uri.parse("https://buymeacoffee.com/potatameister")
                         )
                         context.startActivity(intent)
                     },
@@ -250,7 +247,7 @@ fun HomeView(
                         .fillMaxWidth()
                         .padding(bottom = 20.dp),
                     shape = RoundedCornerShape(28.dp),
-                    color = supportCard,
+                    color = bmcYellow,
                     shadowElevation = 4.dp
                 ) {
                     Row(
@@ -258,37 +255,37 @@ fun HomeView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(40.dp).background(supportIconBg, RoundedCornerShape(12.dp)),
+                            modifier = Modifier.size(40.dp).background(bmcInk.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Favorite,
-                                contentDescription = stringResource(R.string.home_support_icon_desc),
-                                tint = Color(0xFFF43F5E),
+                                imageVector = Icons.Filled.LocalCafe,
+                                contentDescription = stringResource(R.string.home_bmc_icon_desc),
+                                tint = bmcInk,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                stringResource(R.string.home_support_title),
+                                stringResource(R.string.home_bmc_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
-                                color = supportText
+                                color = bmcInk
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                stringResource(R.string.home_support_subtitle),
+                                stringResource(R.string.home_bmc_subtitle),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = supportSub,
-                                letterSpacing = 1.sp
+                                color = bmcInk.copy(alpha = 0.65f),
+                                letterSpacing = 0.5.sp
                             )
                         }
                         Icon(
                             Icons.Filled.ChevronRight,
                             contentDescription = null,
-                            tint = supportSub,
+                            tint = bmcInk.copy(alpha = 0.55f),
                             modifier = Modifier.size(20.dp)
                         )
                     }

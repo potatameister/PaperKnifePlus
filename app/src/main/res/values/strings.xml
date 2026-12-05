@@ -197,6 +197,9 @@
     <string name="home_support_icon_desc">Support PaperKnife</string>
     <string name="home_support_title">Support PaperKnife+</string>
     <string name="home_support_subtitle">HELP FUEL DEVELOPMENT</string>
+    <string name="home_bmc_icon_desc">Buy me a coffee</string>
+    <string name="home_bmc_title">Buy me a coffee</string>
+    <string name="home_bmc_subtitle">buymeacoffee.com/potatameister</string>
     <string name="home_toggle_theme_desc">Toggle Theme</string>
     <string name="home_select_pdf">Select PDF</string>
     <string name="home_select_pdf_hint">TAP TO LOAD FROM DEVICE</string>
@@ -275,6 +278,8 @@
     <string name="settings_about_desc">Our mission and how it works</string>
     <string name="settings_support_title">Support Us</string>
     <string name="settings_support_desc">Help support development</string>
+    <string name="settings_bmc_title">Buy me a coffee</string>
+    <string name="settings_bmc_desc">buymeacoffee.com/potatameister</string>
     <string name="settings_cannot_open_link">Cannot open link</string>
     <string name="settings_hall_title">Hall of Fame</string>
     <string name="settings_hall_desc">The legends who made this possible</string>
