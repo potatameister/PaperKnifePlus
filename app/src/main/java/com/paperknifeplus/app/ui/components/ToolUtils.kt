@@ -15,7 +15,9 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.LruCache
 import androidx.compose.material.icons.outlined.FolderZip
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
@@ -248,20 +250,16 @@ fun formatSize(bytes: Long): String {
 suspend fun checkIsEncryptedLocal(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
     try {
         context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            val doc = PDDocument.load(inputStream)
-            val isEnc = doc.isEncrypted
-            doc.close()
-            isEnc
+            PDDocument.load(inputStream, MemoryUsageSetting.setupTempFileOnly()).use { false }
         } ?: false
-    } catch (e: Exception) { true }
-}
-
-suspend fun verifyPasswordLocal(context: Context, uri: Uri, password: String): Boolean = withContext(Dispatchers.IO) {
-    try {
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            PDDocument.load(inputStream, password).use { doc -> !doc.isEncrypted || true }
-        } ?: false
-    } catch (e: Exception) { false }
+    } catch (e: InvalidPasswordException) {
+        // A password is genuinely required to open this file.
+        true
+    } catch (e: Exception) {
+        // Not a password problem: damaged file, cloud-only stream, unsupported PDF, etc.
+        // Let the caller report a read error instead of showing a fake password prompt.
+        false
+    }
 }
 
 suspend fun loadPreview(context: Context, uri: Uri, password: String?): Bitmap? = withContext(Dispatchers.IO) {
