@@ -14,7 +14,7 @@
 <a href="https://apt.izzysoft.de/packages/com.paperknifeplus.app">
   <img src="https://img.shields.io/badge/dynamic/json?url=https://dlstats.izzyondroid.org/iod-stats-collector/stats/basic/yearly/rolling.json&amp;query=%24.%5B%27com.paperknifeplus.app%27%5D&amp;label=Yearly%20downloads&amp;style=for-the-badge" alt="Yearly downloads">
 </a>
-<a href="https://discord.gg/7538nAWYx">
+<a href="https://discord.gg/dSPXHWtHAX">
   <img src="https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord">
 </a>
 <a href="https://x.com/potatameister">

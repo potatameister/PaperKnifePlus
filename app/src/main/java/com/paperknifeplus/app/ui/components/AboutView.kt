@@ -245,7 +245,7 @@ fun AboutMain(onNavigate: (String) -> Unit) {
                         openUrl("https://x.com/potatameister")
                     }
                     SocialIcon(painterResource(R.drawable.ic_discord), stringResource(R.string.about_social_discord), Color(0xFF5865F2)) {
-                        openUrl("https://discord.gg/7538nAWYx")
+                        openUrl("https://discord.gg/dSPXHWtHAX")
                     }
                 }
             }
