@@ -14,6 +14,7 @@
     <string name="language_option_japanese">日本語</string>
     <string name="language_option_german">Tedesco</string>
     <string name="language_option_portuguese">Portoghese (Brasile)</string>
+    <string name="language_option_hindi">hindi</string>
 
     <!-- Shared chrome -->
     <string name="common_task_complete">Operazione completata</string>

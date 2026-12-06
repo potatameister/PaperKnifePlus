@@ -9,6 +9,8 @@ import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -96,6 +98,7 @@ fun SettingsView(
         "zh-CN" to stringResource(R.string.language_option_chinese),
         "ja" to stringResource(R.string.language_option_japanese),
         "de" to stringResource(R.string.language_option_german),
+        "hi" to stringResource(R.string.language_option_hindi),
         "pt-BR" to stringResource(R.string.language_option_portuguese)
     )
     val sortedLanguageOptions = languageOptions.sortedWith(
@@ -282,7 +285,7 @@ fun SettingsView(
             onDismissRequest = { showLanguageDialog = false },
             title = { Text(stringResource(R.string.settings_language_title), fontWeight = FontWeight.Black) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     sortedLanguageOptions.forEach { (tag, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable {

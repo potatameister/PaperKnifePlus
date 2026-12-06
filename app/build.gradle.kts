@@ -26,7 +26,7 @@ android {
         // Ship only the locales we actually translate. Add new codes here
         // together with a matching values-<code>/ folder and locales_config.xml entry.
         // Region subtags must use the aapt2 "-r" form (zh-rCN), not BCP-47 (zh-CN).
-        localeFilters += listOf("en", "in", "fr", "it", "es", "zh-rCN", "ja", "de", "pt-rBR")
+        localeFilters += listOf("en", "in", "fr", "it", "es", "zh-rCN", "ja", "de", "pt-rBR", "hi")
     }
 
     signingConfigs {
