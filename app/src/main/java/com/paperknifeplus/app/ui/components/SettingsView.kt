@@ -85,24 +85,20 @@ fun SettingsView(
     val cacheEmptyText = stringResource(R.string.settings_cache_empty)
     val cachePartialText = stringResource(R.string.settings_cache_partial)
 
-    // Language picker options. "system" is pinned first; the remaining options
-    // are sorted by their localized display name so adding a language (for
-    // example French) needs no manual ordering.
+    // Language picker options. Fixed order: system first, English second,
+    // then the rest A–Z by English language name.
     val languageOptions = listOf(
         "system" to stringResource(R.string.language_system_default),
         "en" to stringResource(R.string.language_option_english),
-        "in" to stringResource(R.string.language_option_indonesian),
-        "fr" to stringResource(R.string.language_option_french),
-        "it" to stringResource(R.string.language_option_italian),
-        "es" to stringResource(R.string.language_option_spanish),
         "zh-CN" to stringResource(R.string.language_option_chinese),
-        "ja" to stringResource(R.string.language_option_japanese),
+        "fr" to stringResource(R.string.language_option_french),
         "de" to stringResource(R.string.language_option_german),
         "hi" to stringResource(R.string.language_option_hindi),
-        "pt-BR" to stringResource(R.string.language_option_portuguese)
-    )
-    val sortedLanguageOptions = languageOptions.sortedWith(
-        compareBy({ it.first != "system" }, { it.second.lowercase() })
+        "in" to stringResource(R.string.language_option_indonesian),
+        "it" to stringResource(R.string.language_option_italian),
+        "ja" to stringResource(R.string.language_option_japanese),
+        "pt-BR" to stringResource(R.string.language_option_portuguese),
+        "es" to stringResource(R.string.language_option_spanish)
     )
     val currentLanguageLabel = languageOptions.firstOrNull { it.first == currentLanguage }?.second
         ?: stringResource(R.string.language_system_default)
@@ -286,7 +282,7 @@ fun SettingsView(
             title = { Text(stringResource(R.string.settings_language_title), fontWeight = FontWeight.Black) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    sortedLanguageOptions.forEach { (tag, label) ->
+                    languageOptions.forEach { (tag, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 applyLanguage(tag)
