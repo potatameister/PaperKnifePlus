@@ -25,7 +25,7 @@ jobs:
     - name: Setup Android SDK
       uses: android-actions/setup-android@v3
       with:
-        packages: "platforms;android-36 build-tools;35.0.0"
+        packages: "platforms;android-37.0 build-tools;36.0.0"
 
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v3
@@ -35,16 +35,16 @@ jobs:
 
     - name: Build Release APK and AAB
       run: |
-        gradle clean assembleRelease bundleRelease --stacktrace --no-daemon --console=plain
+        ./gradlew clean assembleRelease bundleRelease --stacktrace --no-daemon --console=plain
 
     - name: Sign APK and AAB
       run: |
         # Locate tools
-        ZIPALIGN=$ANDROID_HOME/build-tools/35.0.0/zipalign
-        APKSIGNER=$ANDROID_HOME/build-tools/35.0.0/apksigner
+        ZIPALIGN=$ANDROID_HOME/build-tools/36.0.0/zipalign
+        APKSIGNER=$ANDROID_HOME/build-tools/36.0.0/apksigner
 
-        # Zipalign
-        $ZIPALIGN -v 4 app/build/outputs/apk/release/app-release-unsigned.apk app/build/outputs/apk/release/app-release-aligned.apk
+        # Zipalign (-P 16 preserves 16 KB page alignment)
+        $ZIPALIGN -P 16 -v 4 app/build/outputs/apk/release/app-release-unsigned.apk app/build/outputs/apk/release/app-release-aligned.apk
 
         # Decode signing key
         echo "${{ secrets.SIGNING_KEY }}" | base64 -d > keystore.jks
