@@ -4,16 +4,6 @@
     <string name="settings_language_title">ऐप की भाषा</string>
     <string name="language_system_default">सिस्टम डिफ़ॉल्ट</string>
     <string name="language_name">हिन्दी</string>
-    <string name="language_option_english">अंग्रेज़ी</string>
-    <string name="language_option_indonesian">इंडोनेशियाई</string>
-    <string name="language_option_french">फ़्रेंच</string>
-    <string name="language_option_italian">इतालवी</string>
-    <string name="language_option_spanish">स्पेनिश</string>
-    <string name="language_option_chinese">चीनी (सरलीकृत)</string>
-    <string name="language_option_japanese">जापानी</string>
-    <string name="language_option_german">जर्मन</string>
-    <string name="language_option_portuguese">पुर्तगाली (ब्राज़ील)</string>
-    <string name="language_option_hindi">हिन्दी</string>
 
     <string name="common_task_complete">काम पूरा हुआ</string>
     <string name="common_saved_successfully">सफलतापूर्वक सेव हो गया</string>

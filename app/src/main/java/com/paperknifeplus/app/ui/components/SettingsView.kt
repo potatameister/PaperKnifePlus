@@ -87,19 +87,20 @@ fun SettingsView(
     val cachePartialText = stringResource(R.string.settings_cache_partial)
 
     // Language picker options. Fixed order: system first, English second,
-    // then the rest A–Z by English language name.
+    // then A–Z by native language name (Latin-script endonyms first, then
+    // native-script languages). Labels are endonyms, never translated.
     val languageOptions = listOf(
         "system" to stringResource(R.string.language_system_default),
-        "en" to stringResource(R.string.language_option_english),
-        "zh-CN" to stringResource(R.string.language_option_chinese),
-        "fr" to stringResource(R.string.language_option_french),
-        "de" to stringResource(R.string.language_option_german),
-        "hi" to stringResource(R.string.language_option_hindi),
-        "in" to stringResource(R.string.language_option_indonesian),
-        "it" to stringResource(R.string.language_option_italian),
-        "ja" to stringResource(R.string.language_option_japanese),
-        "pt-BR" to stringResource(R.string.language_option_portuguese),
-        "es" to stringResource(R.string.language_option_spanish)
+        "en" to "English",
+        "in" to "Bahasa Indonesia",
+        "de" to "Deutsch",
+        "es" to "Español",
+        "fr" to "Français",
+        "it" to "Italiano",
+        "pt-BR" to "Português (Brasil)",
+        "hi" to "हिन्दी",
+        "ja" to "日本語",
+        "zh-CN" to "简体中文"
     )
     val currentLanguageLabel = languageOptions.firstOrNull { it.first == currentLanguage }?.second
         ?: stringResource(R.string.language_system_default)

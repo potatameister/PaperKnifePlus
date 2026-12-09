@@ -5,16 +5,6 @@
     <string name="settings_language_title">Idioma do app</string>
     <string name="language_system_default">Padrão do sistema</string>
     <string name="language_name">Português (Brasil)</string>
-    <string name="language_option_english">Inglês</string>
-    <string name="language_option_indonesian">Indonésio</string>
-    <string name="language_option_french">Francês</string>
-    <string name="language_option_italian">Italiano</string>
-    <string name="language_option_spanish">Espanhol</string>
-    <string name="language_option_chinese">Chinês (Simplificado)</string>
-    <string name="language_option_japanese">Japonês</string>
-    <string name="language_option_german">Alemão</string>
-    <string name="language_option_portuguese">Português (Brasil)</string>
-    <string name="language_option_hindi">hindi</string>
 
     <!-- Shared chrome -->
     <string name="common_task_complete">Tarefa concluída</string>
