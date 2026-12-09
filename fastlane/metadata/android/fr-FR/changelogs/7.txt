@@ -1,2 +1,2 @@
 PaperKnife+ v1.3
-- 10 langues au choix, historique persistant après redémarrage, nouvelles tailles Image vers PDF, page À propos renouvelée, et correction des faux messages de mot de passe sur PDF protégés.
+- 10 langues au choix, historique persistant après redémarrage, nouvelles tailles Image vers PDF, page À propos renouvelée, et correction des faux messages de mot de passe sur PDF protégés et mise à jour vers Android 17 SDK.
