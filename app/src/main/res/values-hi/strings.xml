@@ -174,7 +174,7 @@
     <string name="home_bmc_icon_desc">मुझे कॉफ़ी पिलाएँ</string>
     <string name="home_bmc_title">मुझे कॉफ़ी पिलाएँ</string>
     <string name="home_bmc_subtitle">buymeacoffee.com/potatameister</string>
-    <string name="home_bmc_desc">PaperKnife+ और मेरे दूसरे ओपन-सोर्स ऐप्स के विकास में सहयोग करें।</string>
+    <string name="home_bmc_desc">PaperKnife+ और मेरे दूसरे ओपन-सोर्स ऐप्स को सहयोग देने के लिए एक बार टिप दें।</string>
     <string name="home_toggle_theme_desc">थीम बदलें</string>
     <string name="home_select_pdf">PDF चुनें</string>
     <string name="home_select_pdf_hint">डिवाइस से लोड करने के लिए टैप करें</string>
@@ -783,11 +783,11 @@
     <string name="support_title">PaperKnife+ का सहयोग करें</string>
     <string name="support_header_sub">वर्कशॉप को खुला रखें</string>
     <string name="support_intro_title">मुझे बनाते रहने में मदद करें</string>
-    <string name="support_intro_body">आपका सहयोग PaperKnife+ को बनाए रखने और मेरे दूसरे ओपन-सोर्स Android ऐप्स बनाने में मदद करता है। यह डेवलपमेंट के समय, टेस्टिंग डिवाइस और ऐप्स को मुफ़्त और ऑफ़लाइन रखने में लगता है।</string>
+    <string name="support_intro_body">आपका सहयोग PaperKnife+ को बनाए रखने और मेरे दूसरे ओपन-सोर्स Android ऐप्स बनाने में मदद करता है। यह डेवलपमेंट के समय, टेस्टिंग डिवाइस और ऐप्स को मुफ़्त और ऑफ़लाइन रखने में लगता है। Buy Me a Coffee एक बार की टिप है; GitHub Sponsors हर महीने का आवर्ती दान है।</string>
     <string name="support_ways_title">सहयोग के तरीके</string>
     <string name="support_bmc_title">मुझे कॉफ़ी पिलाएँ</string>
-    <string name="support_bmc_desc">Buy Me a Coffee से एक बार या हर महीने सहयोग करें</string>
+    <string name="support_bmc_desc">Buy Me a Coffee से एक बार टिप दें</string>
     <string name="support_github_title">GitHub Sponsors</string>
-    <string name="support_github_desc">चल रहे ओपन-सोर्स विकास में सहयोग करें</string>
+    <string name="support_github_desc">GitHub Sponsors से हर महीने आवर्ती दान करें</string>
     <string name="support_footer">PaperKnife+ हमेशा मुफ़्त, ऑफ़लाइन और प्राइवेसी-फ़र्स्ट रहेगा। मदद के लिए धन्यवाद।</string>
 </resources>

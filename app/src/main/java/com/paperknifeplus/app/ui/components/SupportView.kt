@@ -129,7 +129,7 @@ fun SupportView(onBack: () -> Unit) {
                 SectionLabel(stringResource(R.string.support_ways_title))
 
                 SupportCard(
-                    icon = painterResource(R.drawable.ic_bmc),
+                    icon = painterResource(R.drawable.ic_bmc_logo),
                     title = stringResource(R.string.support_bmc_title),
                     description = stringResource(R.string.support_bmc_desc),
                     containerColor = if (isDark) Color(0xFF2A2400) else Color(0xFFFFF3C4),

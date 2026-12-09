@@ -262,7 +262,7 @@ fun HomeView(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_bmc),
+                                painter = painterResource(R.drawable.ic_bmc_logo),
                                 contentDescription = stringResource(R.string.home_bmc_icon_desc),
                                 tint = Color.Black,
                                 modifier = Modifier.size(22.dp)
