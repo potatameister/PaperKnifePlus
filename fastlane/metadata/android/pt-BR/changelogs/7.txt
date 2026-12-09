@@ -1,2 +1,2 @@
 PaperKnife+ v1.3
-- 10 idiomas para escolher, Histórico que sobrevive a reinícios, novos tamanhos de Imagem para PDF, página de Suporte e Sobre atualizada, e correção de prompts falsos de senha em PDFs protegidos.
+- 10 idiomas para escolher, Histórico que sobrevive a reinícios, novos tamanhos de Imagem para PDF, página Sobre atualizada, e correção de prompts falsos de senha em PDFs protegidos.

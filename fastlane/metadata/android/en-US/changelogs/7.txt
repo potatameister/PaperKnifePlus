@@ -2,7 +2,7 @@ PaperKnife+ v1.3
 • Now in 10 languages — pick yours in Settings.
 • History now survives closing the app.
 • Image to PDF: A4, Letter, Legal, custom or original size.
-• New Support page: tip via Buy Me a Coffee or GitHub Sponsors; refreshed About page.
+• Refreshed About page.
 • Fixed false password prompts on permission-protected PDFs.
 • Animations now play even with system animations off.
 • Clearer, safer Clear Cache.
