@@ -1,2 +1,2 @@
 PaperKnife+ v1.3
-TODO: add release notes before publishing.
+- 10 lingue a scelta, Cronologia che sopravvive ai riavvii, nuove dimensioni da Immagine a PDF, pagina Supporto e Informazioni rinnovata, e correzione dei falsi prompt di password sui PDF protetti.

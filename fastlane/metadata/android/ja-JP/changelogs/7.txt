@@ -1,2 +1,2 @@
 PaperKnife+ v1.3
-TODO: add release notes before publishing.
+- 選べる10言語、再起動後も残る履歴、新しい画像からPDFへのサイズ、新しいサポートページとリニューアルされた情報ページ、保護されたPDFで誤って表示されていたパスワードプロンプトの修正。

@@ -1,2 +1,2 @@
 PaperKnife+ v1.3
-TODO: add release notes before publishing.
+- 10 bahasa pilihan, Riwayat yang bertahan setelah restart, ukuran Gambar ke PDF baru, halaman Dukungan dan Tentang yang diperbarui, serta perbaikan prompt kata sandi palsu pada PDF terproteksi.
