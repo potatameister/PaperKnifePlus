@@ -174,6 +174,7 @@
     <string name="home_bmc_icon_desc">मुझे कॉफ़ी पिलाएँ</string>
     <string name="home_bmc_title">मुझे कॉफ़ी पिलाएँ</string>
     <string name="home_bmc_subtitle">buymeacoffee.com/potatameister</string>
+    <string name="home_bmc_desc">PaperKnife+ और मेरे दूसरे ओपन-सोर्स ऐप्स के विकास में सहयोग करें।</string>
     <string name="home_toggle_theme_desc">थीम बदलें</string>
     <string name="home_select_pdf">PDF चुनें</string>
     <string name="home_select_pdf_hint">डिवाइस से लोड करने के लिए टैप करें</string>
@@ -247,8 +248,8 @@
     <string name="settings_translation_desc">मशीन अनुवाद · सुधारने में मदद करें</string>
     <string name="settings_about_title">PaperKnife+ के बारे में</string>
     <string name="settings_about_desc">हमारा मिशन और यह कैसे काम करता है</string>
-    <string name="settings_support_title">सहयोग करें</string>
-    <string name="settings_support_desc">डेवलपमेंट में सहयोग करें</string>
+    <string name="settings_support_title">PaperKnife+ का सहयोग करें</string>
+    <string name="settings_support_desc">कॉफ़ी या GitHub Sponsors से सहयोग करें</string>
     <string name="settings_bmc_title">मुझे कॉफ़ी पिलाएँ</string>
     <string name="settings_bmc_desc">buymeacoffee.com/potatameister</string>
     <string name="settings_cannot_open_link">लिंक नहीं खोल सकते</string>
@@ -779,4 +780,14 @@
     <string name="comparison_subtitle">पहले (बाएँ) बनाम बाद में (दाएँ)</string>
     <string name="comparison_commit">लागू करें</string>
     <string name="about_license_text" translatable="false">GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nCopyright (C) 2007 Free Software Foundation, Inc.\nhttps://www.gnu.org/licenses/gpl-3.0.html\n\nThis program is free software: you can redistribute it\nand/or modify it under the terms of the GNU General Public\nLicense as published by the Free Software Foundation,\neither version 3 of the License\nany later version.\n\nThis program is distributed in the hope that it will be\nuseful, but WITHOUT ANY WARRANTY; without even the implied\nwarranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR\nPURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public\nLicense along with this program. If not, see\nhttps://www.gnu.org/licenses/.</string>
+    <string name="support_title">PaperKnife+ का सहयोग करें</string>
+    <string name="support_header_sub">वर्कशॉप को खुला रखें</string>
+    <string name="support_intro_title">मुझे बनाते रहने में मदद करें</string>
+    <string name="support_intro_body">आपका सहयोग PaperKnife+ को बनाए रखने और मेरे दूसरे ओपन-सोर्स Android ऐप्स बनाने में मदद करता है। यह डेवलपमेंट के समय, टेस्टिंग डिवाइस और ऐप्स को मुफ़्त और ऑफ़लाइन रखने में लगता है।</string>
+    <string name="support_ways_title">सहयोग के तरीके</string>
+    <string name="support_bmc_title">मुझे कॉफ़ी पिलाएँ</string>
+    <string name="support_bmc_desc">Buy Me a Coffee से एक बार या हर महीने सहयोग करें</string>
+    <string name="support_github_title">GitHub Sponsors</string>
+    <string name="support_github_desc">चल रहे ओपन-सोर्स विकास में सहयोग करें</string>
+    <string name="support_footer">PaperKnife+ हमेशा मुफ़्त, ऑफ़लाइन और प्राइवेसी-फ़र्स्ट रहेगा। मदद के लिए धन्यवाद।</string>
 </resources>

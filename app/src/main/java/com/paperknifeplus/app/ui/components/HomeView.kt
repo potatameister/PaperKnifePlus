@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -232,8 +233,10 @@ fun HomeView(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Buy Me a Coffee support card
-                val bmcYellow = Color(0xFFFFDD00)
-                val bmcInk = Color.Black
+                val isDark = MaterialTheme.colorScheme.background == Color.Black
+                val bmcCard = if (isDark) Color(0xFF2A2400) else Color(0xFFFFF3C4)
+                val bmcTitle = if (isDark) Color(0xFFFFF3B0) else Color(0xFF3B2F00)
+                val bmcDesc = if (isDark) Color(0xFFD6C77A) else Color(0xFF6B5A00)
 
                 Surface(
                     onClick = {
@@ -247,7 +250,7 @@ fun HomeView(
                         .fillMaxWidth()
                         .padding(bottom = 20.dp),
                     shape = RoundedCornerShape(28.dp),
-                    color = bmcYellow,
+                    color = bmcCard,
                     shadowElevation = 4.dp
                 ) {
                     Row(
@@ -255,14 +258,14 @@ fun HomeView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(40.dp).background(bmcInk.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
+                            modifier = Modifier.size(40.dp).background(Color(0xFFFFDD00), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.LocalCafe,
+                                painter = painterResource(R.drawable.ic_bmc),
                                 contentDescription = stringResource(R.string.home_bmc_icon_desc),
-                                tint = bmcInk,
-                                modifier = Modifier.size(20.dp)
+                                tint = Color.Black,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(Modifier.width(14.dp))
@@ -271,21 +274,21 @@ fun HomeView(
                                 stringResource(R.string.home_bmc_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
-                                color = bmcInk
+                                color = bmcTitle
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                stringResource(R.string.home_bmc_subtitle),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = bmcInk.copy(alpha = 0.65f),
-                                letterSpacing = 0.5.sp
+                                stringResource(R.string.home_bmc_desc),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = bmcDesc,
+                                lineHeight = 15.sp
                             )
                         }
                         Icon(
                             Icons.Filled.ChevronRight,
                             contentDescription = null,
-                            tint = bmcInk.copy(alpha = 0.55f),
+                            tint = bmcTitle.copy(alpha = 0.55f),
                             modifier = Modifier.size(20.dp)
                         )
                     }

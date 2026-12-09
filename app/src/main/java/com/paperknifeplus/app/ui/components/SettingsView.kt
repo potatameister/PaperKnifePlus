@@ -49,7 +49,8 @@ fun SettingsView(
     isDarkMode: Boolean,
     imageLoader: ImageLoader,
     onThemeChange: (Int) -> Unit,
-    onNavigateToAbout: (String) -> Unit
+    onNavigateToAbout: (String) -> Unit,
+    onNavigateToSupport: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -221,14 +222,8 @@ fun SettingsView(
                         }
                     }
                     SettingsItem(Icons.Outlined.Info, stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_desc)) { onNavigateToAbout("main") }
-                    SettingsItem(Icons.Outlined.LocalCafe, stringResource(R.string.settings_bmc_title), stringResource(R.string.settings_bmc_desc), accentColor = Color(0xFFCA8A04)) {
-                        try {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://buymeacoffee.com/potatameister"))
-                            )
-                        } catch (_: Exception) {
-                            Toast.makeText(context, context.getString(R.string.settings_cannot_open_link), Toast.LENGTH_SHORT).show()
-                        }
+                    SettingsItem(Icons.Outlined.FavoriteBorder, stringResource(R.string.settings_support_title), stringResource(R.string.settings_support_desc), accentColor = PaperPink) {
+                        onNavigateToSupport()
                     }
                     SettingsItem(Icons.Outlined.StarOutline, stringResource(R.string.settings_hall_title), stringResource(R.string.settings_hall_desc), accentColor = Color(0xFFFFD700)) { onNavigateToAbout("hall") }
                 }
