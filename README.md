@@ -71,6 +71,9 @@ It works on a plane, in a basement, or anywhere else with no signal.
 <a href="https://f-droid.org/packages/com.paperknifeplus.app">
   <img src="https://img.shields.io/badge/F--Droid-Available-1976D2?style=for-the-badge&logo=fdroid&logoColor=white" alt="F-Droid">
 </a>
+<a href="https://play.google.com/store/apps/details?id=com.paperknifeplus.app">
+  <img src="https://img.shields.io/badge/Google_Play-Available-01875F?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play">
+</a>
 
 - **Android:** 7.0+ (minSdk 24)
 - **Target:** Android 16 (API 36)
@@ -105,9 +108,6 @@ PaperKnife+ is free, ad-free, and built in spare time. If it saves you a little 
 
 <a href="https://github.com/sponsors/potatameister">
   <img src="https://img.shields.io/badge/GitHub_Sponsors-Support-EA4AAA?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Sponsors">
-</a>
-<a href="https://liberapay.com/potatameister/">
-  <img src="https://img.shields.io/badge/Liberapay-Support-F6C915?style=for-the-badge&logo=liberapay&logoColor=black" alt="Liberapay">
 </a>
 <a href="https://buymeacoffee.com/potatameister">
   <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee">
