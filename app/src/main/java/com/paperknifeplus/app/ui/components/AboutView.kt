@@ -321,17 +321,18 @@ fun AboutMain(onNavigate: (String) -> Unit, onOpenSupport: () -> Unit) {
 
         item {
             AboutSection(stringResource(R.string.about_section_connect)) {
-                AboutMenuItem(
-                    Icons.Outlined.MailOutline,
-                    stringResource(R.string.about_contact_email),
-                    CONTACT_EMAIL,
-                    accentColor = accent
-                ) { openUrl("mailto:$CONTACT_EMAIL") }
                 val socialDark = MaterialTheme.colorScheme.background == Color.Black
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    SocialIcon(
+                        Icons.Outlined.MailOutline,
+                        stringResource(R.string.about_contact_email),
+                        accent
+                    ) {
+                        openUrl("mailto:$CONTACT_EMAIL")
+                    }
                     SocialIcon(
                         painterResource(R.drawable.ic_github),
                         stringResource(R.string.about_social_github),
@@ -428,6 +429,23 @@ fun SocialIcon(painter: androidx.compose.ui.graphics.painter.Painter, label: Str
             contentAlignment = Alignment.Center
         ) {
             Icon(painter, null, tint = color, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+    }
+}
+
+@Composable
+fun SocialIcon(imageVector: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }.padding(4.dp)) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(color.copy(alpha = 0.1f), CircleShape)
+                .border(1.dp, color.copy(alpha = 0.2f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(imageVector, label, tint = color, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(4.dp))
         Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
