@@ -1,7 +1,12 @@
 # Optimization settings
 -optimizationpasses 5
 -allowaccessmodification
--mergeinterfacesaggressively
+# -mergeinterfacesaggressively intentionally omitted: it can break
+# libraries that rely on interface identity (e.g. PDFBox/reflection).
+# R8 full mode already performs aggressive member/class merging.
+
+# Attributes needed by reflection-based libraries (Coil, PDFBox).
+-keepattributes Signature,InnerClasses,EnclosingMethod
 
 # PDFBox-Android R8/ProGuard Rules (Refined)
 # Only keep necessary components for font loading and reflection
@@ -23,6 +28,8 @@
 # Generic keep rules here are redundant and prevent optimization.
 # (Removed)
 
-# Coil
--keep class coil.** { *; }
+# Coil 2.6.0 ships no consumer rules; the app wires ImageLoader explicitly
+# and the library uses no runtime reflection, so keep only the public
+# singleton entry point instead of the whole package.
+-keep class coil.Coil { *; }
 -dontwarn coil.**

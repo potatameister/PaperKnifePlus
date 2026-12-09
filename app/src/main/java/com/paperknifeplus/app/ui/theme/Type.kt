@@ -16,39 +16,52 @@ val PlusJakartaSans = FontFamily(
     Font(R.font.plus_jakarta_sans_extra_bold, FontWeight.Black) // Fallback to ExtraBold for Black
 )
 
-val Typography = Typography(
-    headlineLarge = TextStyle(
-        fontFamily = PlusJakartaSans,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-1).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = PlusJakartaSans,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = PlusJakartaSans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = PlusJakartaSans,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = PlusJakartaSans,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+private fun paperKnifeTypography(
+    fontFamily: FontFamily,
+    latinTracking: Boolean
+): Typography {
+    val tight = if (latinTracking) (-1).sp else 0.sp
+    val mediumTight = if (latinTracking) (-0.5).sp else 0.sp
+    val loose = if (latinTracking) 0.5.sp else 0.sp
+    return Typography(
+        headlineLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 32.sp,
+            lineHeight = 40.sp,
+            letterSpacing = tight
+        ),
+        headlineMedium = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 24.sp,
+            lineHeight = 32.sp,
+            letterSpacing = mediumTight
+        ),
+        titleLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 20.sp,
+            lineHeight = 28.sp
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            letterSpacing = loose
+        ),
+        labelSmall = TextStyle(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            letterSpacing = loose
+        )
     )
-)
+}
+
+val Typography = paperKnifeTypography(PlusJakartaSans, latinTracking = true)
+
+// CJK text: use the system font and neutral tracking so glyphs stay legible.
+val SystemFontTypography = paperKnifeTypography(FontFamily.Default, latinTracking = false)

@@ -23,9 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -105,12 +107,12 @@ fun RepairView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Repair", "Restored", ToolCatalog.icon("repair"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, context.getString(R.string.tool_repair_name), "repair", context.getString(R.string.tool_repair_history_size), ToolCatalog.icon("repair"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_repair_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -146,7 +148,7 @@ fun RepairView(
                 ToolTopBar(
                     toolId = "repair",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_repair_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -155,7 +157,7 @@ fun RepairView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Analyzing structure...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_repair_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -163,8 +165,8 @@ fun RepairView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("repair"),
-                            title = "Tap to enter file",
-                            subtitle = "REPAIR BROKEN PDF STRUCTURE",
+                            title = stringResource(R.string.tool_repair_select_title),
+                            subtitle = stringResource(R.string.tool_repair_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -204,9 +206,9 @@ fun RepairView(
 
                             Spacer(Modifier.height(12.dp))
 
-                            Text("READY TO REPAIR", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
+                            Text(stringResource(R.string.tool_repair_ready), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
                             Text(
-                                "PaperKnife+ will rebuild the PDF index and cross-reference table to restore accessibility.", 
+                                stringResource(R.string.tool_repair_description), 
                                 fontSize = 12.sp, 
                                 color = Color.Gray,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -224,7 +226,7 @@ fun RepairView(
                                 shape = RoundedCornerShape(20.dp), 
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("REPAIR & SAVE PDF", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(stringResource(R.string.tool_repair_action), fontWeight = FontWeight.Black, color = Color.White)
                             }
                             Spacer(Modifier.height(16.dp))
                         }
@@ -234,7 +236,7 @@ fun RepairView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = if (unlockPassword.isEmpty()) null else unlockPassword,
-                            text = "Rebuilding XRef tables...",
+                            text = stringResource(R.string.tool_repair_processing),
                             current = 0,
                             total = 0,
                             showWarning = showLoadingWarning
@@ -242,8 +244,8 @@ fun RepairView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Repair Complete",
-                            subMessage = "Structure rebuilt successfully",
+                            message = stringResource(R.string.tool_repair_success_title),
+                            subMessage = stringResource(R.string.tool_repair_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -274,7 +276,7 @@ fun RepairView(
                                     currentState = ToolState.CONFIGURING
                                     fileToUnlock = null
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_repair_invalid_password), Toast.LENGTH_SHORT).show()
                                 }
                                 isFileLoading = false 
                             }

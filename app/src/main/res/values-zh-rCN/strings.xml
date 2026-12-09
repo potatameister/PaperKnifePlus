@@ -1,0 +1,831 @@
+<resources>
+    <!-- Simplified Chinese (zh-rCN) — machine translated (AI), needs native review. -->
+    <string name="app_name" translatable="false">PaperKnife+</string>
+    <string name="language_section_title">语言</string>
+    <string name="settings_language_title">应用语言</string>
+    <string name="language_system_default">跟随系统</string>
+    <string name="language_name">简体中文</string>
+
+    <!-- Shared chrome -->
+    <string name="common_task_complete">任务完成</string>
+    <string name="common_saved_successfully">保存成功</string>
+    <string name="common_done_in">完成于 %1$s</string>
+    <string name="common_process_another_file">处理另一个文件</string>
+    <string name="common_open_preview">打开预览</string>
+    <string name="common_preview_unavailable">预览（不可用）</string>
+    <string name="common_back_to_tools_catalog">返回工具目录</string>
+    <string name="common_file_meta">%1$s • %2$s</string>
+    <string name="common_page_of">第 %1$d 页，共 %2$d 页</string>
+    <string name="common_processing_may_take_moment">处理时间可能因设备而异，请稍候。</string>
+    <string name="common_complex_operation_keep_open">此操作较复杂，请保持应用开启。</string>
+    <string name="common_password_required">需要密码</string>
+    <string name="common_pdf_locked">此 PDF 已锁定</string>
+    <string name="common_pdf_password_label">PDF 密码</string>
+    <string name="common_enter_password_placeholder">输入密码</string>
+    <string name="common_unlocking">解锁中...</string>
+    <string name="common_unlock_pdf">解锁 PDF</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_password_privacy_note">密码仅在你的设备上验证，绝不会离开设备。</string>
+    <string name="common_document">文档</string>
+    <string name="common_open_with">打开方式</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">首页</string>
+    <string name="nav_tools">工具</string>
+    <string name="nav_history">历史</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- Errors and toasts -->
+    <string name="error_wrong_password">密码错误，请重试。</string>
+    <string name="error_enter_password_first">请先输入 PDF 密码。</string>
+    <string name="toast_no_app_can_open">没有可打开此文件的应用</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_back">返回</string>
+    <string name="a11y_hide_password">隐藏密码</string>
+    <string name="a11y_show_password">显示密码</string>
+
+    <!-- Tool categories -->
+    <string name="cat_edit_label">编辑</string>
+    <string name="cat_edit_desc">整理与修改</string>
+    <string name="cat_optimize_label">优化</string>
+    <string name="cat_optimize_desc">压缩与修复</string>
+    <string name="cat_secure_label">安全</string>
+    <string name="cat_secure_desc">保护与解锁</string>
+    <string name="cat_convert_label">转换</string>
+    <string name="cat_convert_desc">导出资源</string>
+
+    <!-- Tool catalog: Merge -->
+    <string name="tool_merge_name">合并</string>
+    <string name="tool_merge_desc">合并 PDF</string>
+    <string name="tool_merge_subtitle">连接文件</string>
+    <string name="tool_merge_headersub">合并多个文档</string>
+
+    <!-- Tool catalog: Split -->
+    <string name="tool_split_name">拆分</string>
+    <string name="tool_split_desc">提取页面</string>
+    <string name="tool_split_subtitle">提取页面</string>
+    <string name="tool_split_headersub">从 PDF 提取页面</string>
+
+    <!-- Tool catalog: Delete -->
+    <string name="tool_delete_name">删除</string>
+    <string name="tool_delete_desc">移除页面</string>
+    <string name="tool_delete_subtitle">清除页面</string>
+    <string name="tool_delete_headersub">从 PDF 移除页面</string>
+
+    <!-- Tool catalog: Rearrange -->
+    <string name="tool_rearrange_name">重排</string>
+    <string name="tool_rearrange_desc">排序页面</string>
+    <string name="tool_rearrange_subtitle">排序顺序</string>
+    <string name="tool_rearrange_headersub">将页面移至新位置</string>
+
+    <!-- Tool catalog: Rotate -->
+    <string name="tool_rotate_name">旋转</string>
+    <string name="tool_rotate_desc">调整方向</string>
+    <string name="tool_rotate_subtitle">校正角度</string>
+    <string name="tool_rotate_headersub">校正文档方向</string>
+
+    <!-- Tool catalog: Sign -->
+    <string name="tool_sign_name">签署 PDF</string>
+    <string name="tool_sign_desc">添加签名</string>
+    <string name="tool_sign_subtitle">添加签名</string>
+    <string name="tool_sign_headersub">安全签名</string>
+
+    <!-- Tool catalog: Watermark -->
+    <string name="tool_watermark_name">水印</string>
+    <string name="tool_watermark_desc">添加覆盖层</string>
+    <string name="tool_watermark_subtitle">自定义覆盖</string>
+    <string name="tool_watermark_headersub">自定义覆盖层</string>
+
+    <!-- Tool catalog: Page Numbers -->
+    <string name="tool_page_numbers_name">页码</string>
+    <string name="tool_page_numbers_desc">添加分页</string>
+    <string name="tool_page_numbers_subtitle">添加编号</string>
+    <string name="tool_page_numbers_headersub">自定义分页</string>
+
+    <!-- Tool catalog: Bookmarks -->
+    <string name="tool_bookmarks_name">书签</string>
+    <string name="tool_bookmarks_desc">编辑书签</string>
+    <string name="tool_bookmarks_subtitle">导航锚点</string>
+    <string name="tool_bookmarks_headersub">编辑文档导航</string>
+
+    <!-- Tool catalog: Compress -->
+    <string name="tool_compress_name">压缩</string>
+    <string name="tool_compress_desc">缩小体积</string>
+    <string name="tool_compress_subtitle">减小体积</string>
+    <string name="tool_compress_headersub">优化 PDF 体积</string>
+
+    <!-- Tool catalog: Grayscale -->
+    <string name="tool_grayscale_name">灰度</string>
+    <string name="tool_grayscale_desc">灰度色调</string>
+    <string name="tool_grayscale_subtitle">黑白</string>
+    <string name="tool_grayscale_headersub">将 PDF 转为黑白</string>
+
+    <!-- Tool catalog: Repair -->
+    <string name="tool_repair_name">修复</string>
+    <string name="tool_repair_desc">修复损坏</string>
+    <string name="tool_repair_subtitle">修复缺陷</string>
+    <string name="tool_repair_headersub">恢复损坏文档</string>
+
+    <!-- Tool catalog: Compare -->
+    <string name="tool_compare_name">对比</string>
+    <string name="tool_compare_desc">视觉差异</string>
+    <string name="tool_compare_subtitle">并排查看</string>
+    <string name="tool_compare_headersub">视觉差异工具</string>
+
+    <!-- Tool catalog: Protect -->
+    <string name="tool_protect_name">锁定</string>
+    <string name="tool_protect_desc">密码</string>
+    <string name="tool_protect_subtitle">设置密码</string>
+    <string name="tool_protect_headersub">加密文档</string>
+
+    <!-- Tool catalog: Unlock -->
+    <string name="tool_unlock_name">解锁</string>
+    <string name="tool_unlock_desc">移除密码</string>
+    <string name="tool_unlock_subtitle">移除密码</string>
+    <string name="tool_unlock_headersub">移除 PDF 限制</string>
+
+    <!-- Tool catalog: Metadata -->
+    <string name="tool_metadata_name">元数据</string>
+    <string name="tool_metadata_desc">编辑属性</string>
+    <string name="tool_metadata_subtitle">编辑信息</string>
+    <string name="tool_metadata_headersub">编辑文档属性</string>
+
+    <!-- Tool catalog: PDF to Image -->
+    <string name="tool_pdf2img_name">PDF 转图片</string>
+    <string name="tool_pdf2img_desc">高清导出</string>
+    <string name="tool_pdf2img_subtitle">导出帧</string>
+    <string name="tool_pdf2img_headersub">原生导出引擎</string>
+
+    <!-- Tool catalog: Image to PDF -->
+    <string name="tool_img2pdf_name">图片转 PDF</string>
+    <string name="tool_img2pdf_desc">从照片创建</string>
+    <string name="tool_img2pdf_subtitle">创建 PDF</string>
+    <string name="tool_img2pdf_headersub">照片转文档工具</string>
+
+    <!-- Tool catalog: PDF to ZIP -->
+    <string name="tool_pdf2zip_name">PDF 转 ZIP</string>
+    <string name="tool_pdf2zip_desc">归档文档</string>
+    <string name="tool_pdf2zip_subtitle">打包页面</string>
+    <string name="tool_pdf2zip_headersub">页面归档</string>
+
+    <!-- Tool catalog: Extract Images -->
+    <string name="tool_extract_images_name">提取图片</string>
+    <string name="tool_extract_images_desc">保存资源</string>
+    <string name="tool_extract_images_subtitle">提取原始图片</string>
+    <string name="tool_extract_images_headersub">从 PDF 提取资源</string>
+
+    <!-- Tool catalog: PDF to Text -->
+    <string name="tool_pdf2text_name">PDF 转文本</string>
+    <string name="tool_pdf2text_desc">提取文本</string>
+    <string name="tool_pdf2text_subtitle">纯文本</string>
+    <string name="tool_pdf2text_headersub">提取原始内容</string>
+
+    <!-- Home screen -->
+    <string name="home_core_tools">核心工具</string>
+    <string name="home_edit">编辑</string>
+    <string name="home_no_core_tools">暂无核心工具</string>
+    <string name="home_no_core_tools_hint">点按以将工具添加到首页</string>
+    <string name="home_support_icon_desc">支持 PaperKnife</string>
+    <string name="home_support_title">支持 PaperKnife+</string>
+    <string name="home_support_subtitle">助力开发</string>
+    <string name="home_toggle_theme_desc">切换主题</string>
+    <string name="home_select_pdf">选择 PDF</string>
+    <string name="home_select_pdf_hint">点按从设备加载</string>
+    <string name="home_start_session">开始会话</string>
+    <string name="home_recent_activity">最近活动</string>
+    <string name="home_view_all">查看全部</string>
+    <string name="home_no_recent_sessions">暂无最近会话</string>
+    <string name="home_more_tools">更多工具</string>
+    <string name="home_full_catalog">完整目录</string>
+    <string name="translation_notice">界面由机器翻译。发现错误？</string>
+    <string name="translation_report">报告</string>
+    <string name="translation_dismiss">不再显示</string>
+
+    <!-- Tools screen -->
+    <string name="tools_title">工具</string>
+    <string name="tools_switch_grid_desc">切换到网格视图</string>
+    <string name="tools_switch_list_desc">切换到列表视图</string>
+    <string name="tools_search_placeholder">搜索 20+ 个工具...</string>
+    <string name="tools_no_results_title">未找到工具</string>
+    <string name="tools_no_tools_available">暂无可用工具。</string>
+    <string name="tools_no_results_query">没有匹配 \"%1$s\" 的内容。</string>
+    <string name="tools_new_task_title">新任务</string>
+    <string name="tools_new_task_subtitle">为此 PDF 选择工具</string>
+    <string name="tools_close_new_task_desc">关闭新任务</string>
+    <string name="tools_pdf_badge">PDF</string>
+    <string name="tools_search_tools_placeholder">搜索工具...</string>
+    <string name="tools_clear_search_desc">清除搜索</string>
+    <string name="tools_try_different_word">换个关键词试试。</string>
+
+    <!-- History screen -->
+    <string name="history_title">历史</string>
+    <string name="history_search_placeholder">搜索会话...</string>
+    <string name="history_empty">暂无最近活动</string>
+    <string name="history_no_results">没有 \"%1$s\" 的结果</string>
+    <string name="history_share_chooser_title">保存或分享文件</string>
+    <string name="history_export_failed">无法导出文件</string>
+    <string name="history_open">打开</string>
+    <string name="history_close_desc">关闭</string>
+    <string name="history_clipboard_label">PaperKnife+ 文本</string>
+    <string name="history_text_copied">文本已复制</string>
+    <string name="history_copy_text">复制文本</string>
+    <string name="history_delete_desc">Delete from history</string>
+    <string name="history_deleted">Removed from history</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">设置</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_user_profile">用户资料</string>
+    <string name="settings_default_author">默认作者</string>
+    <string name="settings_default_author_desc">此名称会自动添加到你保存的每个 PDF 元数据的“作者”字段中。</string>
+    <string name="settings_author_placeholder">例如：张三</string>
+    <string name="settings_privacy_storage">隐私与存储</string>
+    <string name="settings_auto_delete_title">自动删除历史</string>
+    <string name="settings_retention_unlimited_summary">无限制（永不删除）</string>
+    <string name="settings_retention_24h_summary">24 小时后删除</string>
+    <string name="settings_retention_7d_summary">7 天后删除</string>
+    <string name="settings_retention_30d_summary">30 天后删除</string>
+    <string name="settings_clear_history_title">清除历史</string>
+    <string name="settings_clear_history_desc">立即清除所有会话历史</string>
+    <string name="settings_clear_cache_title">清除缓存</string>
+    <string name="settings_clear_cache_desc">清除所有临时文档和预览</string>
+    <string name="settings_cache_cleared">缓存清除成功</string>
+    <string name="settings_cache_partial">部分缓存已清除</string>
+    <!-- TODO: translate new cache strings -->
+    <string name="settings_clear_cache_confirm_title">Clear Cache?</string>
+    <string name="settings_clear_cache_confirm_body">This removes cached previews and leftover temporary documents. Files you have already saved are not affected.</string>
+    <string name="settings_wipe_cache">CLEAR CACHE</string>
+    <string name="settings_cache_freed">Freed %1$s</string>
+    <string name="settings_cache_empty">Cache is already empty</string>
+    <string name="settings_community">社区</string>
+    <string name="settings_translation_title">翻译</string>
+    <string name="settings_translation_desc">机器翻译 · 帮助我们改进</string>
+    <string name="settings_about_title">关于 PaperKnife+</string>
+    <string name="settings_about_desc">我们的使命与工作原理</string>
+    <string name="settings_support_title">支持我们</string>
+    <string name="settings_support_desc">帮助支持开发</string>
+    <string name="settings_cannot_open_link">无法打开链接</string>
+    <string name="settings_hall_title">名人堂</string>
+    <string name="settings_hall_desc">让这一切成为可能的传奇们</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
+    <string name="settings_retention_unlimited">无限制</string>
+    <string name="settings_retention_24h">24 小时</string>
+    <string name="settings_retention_7d">7 天</string>
+    <string name="settings_retention_30d">30 天</string>
+    <string name="settings_clear_history_confirm_title">清除历史？</string>
+    <string name="settings_clear_history_confirm_body">这将永久删除历史标签页中的所有记录，且无法撤销。</string>
+    <string name="settings_history_wiped">历史已清除</string>
+    <string name="settings_wipe_everything">清除全部</string>
+    <string name="settings_cancel">取消</string>
+
+    <!-- About screen -->
+    <string name="about_title_about">关于</string>
+    <string name="about_title_hall">名人堂</string>
+    <string name="about_title_open_source">开源</string>
+    <string name="about_title_license">许可证</string>
+    <string name="about_subtitle_supporters">我们的支持者</string>
+    <string name="about_subtitle_built_with">构建技术</string>
+    <string name="about_subtitle_legal">法律</string>
+    <string name="about_subtitle_tagline">私密 PDF 工坊</string>
+    <string name="about_version_line">V1.3 · %1$d 个工具 · 100%% 离线</string>
+    <string name="about_translation_note">界面由机器翻译。报告错误 →</string>
+    <string name="about_privacy_title">为隐私而生</string>
+    <string name="about_privacy_subtitle">你的文件永远不会离开此设备。</string>
+    <string name="about_privacy_body">无账户、无上传、无追踪。所有工具都使用原生 PDF 引擎在你的手机上运行。文档保持私密，即使没有网络也能使用。</string>
+    <string name="about_feature_offline">离线</string>
+    <string name="about_feature_no_tracking">无追踪</string>
+    <string name="about_feature_open_source">开源</string>
+    <string name="about_section_community">社区</string>
+    <string name="about_support_title">支持 PaperKnife+</string>
+    <string name="about_support_desc">帮助工坊保持免费</string>
+    <string name="about_section_connect">联系</string>
+    <string name="about_social_github">GitHub</string>
+    <string name="about_social_x">X</string>
+    <string name="about_social_discord">Discord</string>
+    <string name="about_section_legal">法律</string>
+    <string name="about_libraries_title">开源库</string>
+    <string name="about_libraries_desc">驱动引擎的技术</string>
+    <string name="about_license_title">GPL v3</string>
+    <string name="about_license_desc">阅读许可证</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
+    <string name="about_footer_tagline">用心打造，完全离线。</string>
+    <string name="about_core_engine">核心引擎</string>
+    <string name="about_license_apache">[Apache 2.0]</string>
+    <string name="about_lib_pdfbox_name">PDFBox-Android</string>
+    <string name="about_lib_pdfbox_desc">我们引擎的原生核心</string>
+    <string name="about_lib_coroutines_name">Kotlin Coroutines</string>
+    <string name="about_lib_coroutines_desc">驱动我们的多线程渲染引擎</string>
+    <string name="about_ui_design">界面与设计</string>
+    <string name="about_lib_compose_name">Jetpack Compose</string>
+    <string name="about_lib_compose_desc">原生 Android 的现代 UI 工具包</string>
+    <string name="about_lib_material_name">Material 3</string>
+    <string name="about_lib_material_desc">现代设计系统的实现</string>
+    <string name="about_media">媒体</string>
+    <string name="about_lib_coil_name">Coil</string>
+    <string name="about_license_mit">[MIT]</string>
+    <string name="about_lib_coil_desc">高性能图片加载引擎</string>
+    <string name="about_become_supporter">成为支持者</string>
+    <string name="about_become_supporter_desc">帮助 PaperKnife+ 保持免费和离线。</string>
+    <string name="about_supporter_badge">支持者</string>
+    <string name="about_license_text" translatable="false">GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nCopyright (C) 2007 Free Software Foundation, Inc.\nhttps://www.gnu.org/licenses/gpl-3.0.html\n\nThis program is free software: you can redistribute it\nand/or modify it under the terms of the GNU General Public\nLicense as published by the Free Software Foundation,\neither version 3 of the License\nany later version.\n\nThis program is distributed in the hope that it will be\nuseful, but WITHOUT ANY WARRANTY; without even the implied\nwarranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR\nPURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public\nLicense along with this program. If not, see\nhttps://www.gnu.org/licenses/.</string>
+
+    <!-- Home tools editor -->
+    <string name="home_tools_title">首页工具</string>
+    <string name="home_tools_close_desc">关闭</string>
+    <string name="home_tools_choose_up_to">最多选择 %1$d 个</string>
+    <string name="home_tools_count_selected">%1$d/%2$d</string>
+    <string name="home_tools_reset">重置</string>
+    <string name="home_tools_done">完成</string>
+
+    <!-- Tool screen: Merge -->
+    <string name="tool_merge_change">更换</string>
+    <string name="tool_merge_loading">正在读取文件...</string>
+    <string name="tool_merge_select_title">点按选择文件</string>
+    <string name="tool_merge_select_subtitle">选择多个 PDF</string>
+    <string name="tool_merge_drag_drop_soon">拖放功能即将推出</string>
+    <string name="tool_merge_add_more">添加更多文件</string>
+    <string name="tool_merge_unlock_all">请先解锁所有文件</string>
+    <string name="tool_merge_processing">正在合并文档...</string>
+    <string name="tool_merge_success_title">合并完成</string>
+    <string name="tool_merge_preview_title">已合并 PDF</string>
+    <string name="tool_merge_invalid_password">密码无效</string>
+    <string name="tool_merge_locked">已锁定</string>
+    <string name="tool_merge_failed">合并失败：%1$s</string>
+
+    <!-- Tool screen: Split -->
+    <string name="tool_split_change">更换</string>
+    <string name="tool_split_loading">正在准备文档...</string>
+    <string name="tool_split_select_title">点按输入文件</string>
+    <string name="tool_split_select_subtitle">将 PDF 拆分为多个部分</string>
+    <string name="tool_split_selected_count">已选择 %1$d / %2$d 页</string>
+    <string name="tool_split_enter_range">输入范围</string>
+    <string name="tool_split_hide_range">隐藏范围</string>
+    <string name="tool_split_select_all">全选</string>
+    <string name="tool_split_clear_all">清除全部</string>
+    <string name="tool_split_range_label">示例：1-5, 8, 11-13</string>
+    <string name="tool_split_range_tip">提示：用逗号分隔列表，用短横线表示范围。</string>
+    <string name="tool_split_processing">正在提取指定页面...</string>
+    <string name="tool_split_success_title">拆分完成</string>
+    <string name="tool_split_success_sub">已成功保存所选页面</string>
+    <string name="tool_split_invalid_password">密码无效</string>
+    <string name="tool_split_error">错误：%1$s</string>
+
+    <!-- Tool screen: Compress -->
+    <string name="tool_compress_change">更换</string>
+    <string name="tool_compress_loading">正在分析文件结构...</string>
+    <string name="tool_compress_select_title">点按输入文件</string>
+    <string name="tool_compress_select_subtitle">优化任意 PDF 文档</string>
+    <string name="tool_compress_level_title">压缩级别</string>
+    <string name="tool_compress_level_basic">基础</string>
+    <string name="tool_compress_level_recommended">推荐</string>
+    <string name="tool_compress_level_extreme">极限</string>
+    <string name="tool_compress_level_basic_desc">保持高视觉保真度</string>
+    <string name="tool_compress_level_recommended_desc">体积与质量的最佳平衡</string>
+    <string name="tool_compress_level_extreme_desc">最小体积，图片质量较低</string>
+    <string name="tool_compress_action">压缩并保存 PDF</string>
+    <string name="tool_compress_processing">正在优化文档体积...</string>
+    <string name="tool_compress_success_title">压缩完成</string>
+    <string name="tool_compress_space_saved">已节省 %1$d%% • %2$s</string>
+    <string name="tool_compress_no_reduction">体积未减小</string>
+    <string name="tool_compress_estimate_pending">正在估算压缩后体积...</string>
+    <string name="tool_compress_estimate_reduction">预计缩减</string>
+    <string name="tool_compress_estimate_size">预估体积</string>
+    <string name="tool_compress_original_size">原始体积</string>
+    <string name="tool_compress_size_arrow">%1$s → %2$s</string>
+    <string name="tool_compress_savings_badge">-%1$d%%</string>
+    <string name="tool_compress_percent_badge">%1$d%%</string>
+    <string name="tool_compress_invalid_password">密码无效</string>
+    <string name="tool_compress_error">错误：%1$s</string>
+    <string name="tool_compress_output_error">无法打开输出文件</string>
+    <string name="tool_compress_history_size">已优化</string>
+
+    <!-- Tool screen: Protect -->
+    <string name="tool_protect_change">更换</string>
+    <string name="tool_protect_loading">正在准备文档...</string>
+    <string name="tool_protect_select_title">点按输入文件</string>
+    <string name="tool_protect_select_subtitle">保护任意 PDF 文档</string>
+    <string name="tool_protect_set_title">设置保护</string>
+    <string name="tool_protect_password_label">新密码</string>
+    <string name="tool_protect_warning">PaperKnife+ 无法找回丢失的密码。</string>
+    <string name="tool_protect_action">保护并保存</string>
+    <string name="tool_protect_processing">正在应用加密策略...</string>
+    <string name="tool_protect_success_title">保护完成</string>
+    <string name="tool_protect_success_sub">文档已使用密码加密</string>
+    <string name="tool_protect_invalid_password">密码无效</string>
+    <string name="tool_protect_error">错误：%1$s</string>
+    <string name="tool_protect_history_size">已加密</string>
+
+    <!-- Tool screen: Unlock -->
+    <string name="tool_unlock_change">更换</string>
+    <string name="tool_unlock_loading">正在准备文档...</string>
+    <string name="tool_unlock_select_title">点按选择已锁定文件</string>
+    <string name="tool_unlock_select_subtitle">移除密码保护</string>
+    <string name="tool_unlock_unlocked_title">文档已解锁</string>
+    <string name="tool_unlock_ready">可以保存为无限制文件。</string>
+    <string name="tool_unlock_action">保存无限制 PDF</string>
+    <string name="tool_unlock_processing">正在解密文档...</string>
+    <string name="tool_unlock_success_title">文件已解锁</string>
+    <string name="tool_unlock_success_sub">密码保护已移除</string>
+    <string name="tool_unlock_not_encrypted">文件未加密</string>
+    <string name="tool_unlock_invalid_password">密码无效</string>
+    <string name="tool_unlock_error">错误：%1$s</string>
+    <string name="tool_unlock_history_size">已解密</string>
+
+    <!-- Tool screen: Rotate -->
+    <string name="tool_rotate_change">更换</string>
+    <string name="tool_rotate_loading">正在准备文档...</string>
+    <string name="tool_rotate_select_title">点按输入文件</string>
+    <string name="tool_rotate_select_subtitle">旋转任意 PDF 文档</string>
+    <string name="tool_rotate_modified_count">已修改 %1$d / %2$d 页</string>
+    <string name="tool_rotate_all">全部旋转 90°</string>
+    <string name="tool_rotate_tap_hint">点按页面以旋转</string>
+    <string name="tool_rotate_action">保存旋转后的 PDF</string>
+    <string name="tool_rotate_processing">正在旋转文档...</string>
+    <string name="tool_rotate_success_title">旋转完成</string>
+    <string name="tool_rotate_success_sub">方向已成功更新</string>
+    <string name="tool_rotate_invalid_password">密码无效</string>
+    <string name="tool_rotate_error">错误：%1$s</string>
+    <string name="tool_rotate_history_size">已校正方向</string>
+
+    <!-- Tool screen: Delete -->
+    <string name="tool_delete_loading">正在准备文档...</string>
+    <string name="tool_delete_select_title">点按输入文件</string>
+    <string name="tool_delete_select_subtitle">立即删除页面</string>
+    <string name="tool_delete_marked_count">已标记删除 %1$d / %2$d 页</string>
+    <string name="tool_delete_enter_range">输入范围</string>
+    <string name="tool_delete_hide_range">隐藏范围</string>
+    <string name="tool_delete_select_all">全选</string>
+    <string name="tool_delete_clear_all">清除全部</string>
+    <string name="tool_delete_range_label">示例：2, 4-6, 9</string>
+    <string name="tool_delete_range_tip">提示：在网格中选择的页面将被移除。</string>
+    <string name="tool_delete_processing">正在移除所选页面...</string>
+    <string name="tool_delete_success_title">删除完成</string>
+    <string name="tool_delete_success_sub">所选页面已移除</string>
+    <string name="tool_delete_invalid_password">密码无效</string>
+    <string name="tool_delete_error">错误：%1$s</string>
+
+    <!-- Tool screens: batch 4b -->
+
+    <!-- Tool screen: Rearrange -->
+    <string name="tool_rearrange_change">更换</string>
+    <string name="tool_rearrange_loading">正在准备重排网格...</string>
+    <string name="tool_rearrange_select_title">点按输入文件</string>
+    <string name="tool_rearrange_select_subtitle">可靠地重新排序页面</string>
+    <string name="tool_rearrange_pages_hint">%1$d 页 • 点按选择</string>
+    <string name="tool_rearrange_clear">清除</string>
+    <string name="tool_rearrange_move_back">后移</string>
+    <string name="tool_rearrange_move_forward">前移</string>
+    <string name="tool_rearrange_move_to">移至...</string>
+    <string name="tool_rearrange_save_order">保存新顺序</string>
+    <string name="tool_rearrange_processing">正在应用新顺序...</string>
+    <string name="tool_rearrange_success_title">重排完成</string>
+    <string name="tool_rearrange_success_sub">页面顺序已成功更新</string>
+    <string name="tool_rearrange_dialog_title">将页面移至位置</string>
+    <string name="tool_rearrange_dialog_current">当前位置：%1$d</string>
+    <string name="tool_rearrange_dialog_target">目标页（1-%1$d）</string>
+    <string name="tool_rearrange_dialog_move">移动</string>
+    <string name="tool_rearrange_dialog_cancel">取消</string>
+    <string name="tool_rearrange_invalid_page">页码无效</string>
+    <string name="tool_rearrange_invalid_password">密码无效</string>
+    <string name="tool_rearrange_error">错误：%1$s</string>
+    <string name="tool_rearrange_history_size">已重排页面</string>
+
+    <!-- Tool screen: Sign -->
+    <string name="tool_sign_change">更换</string>
+    <string name="tool_sign_loading">正在准备文档...</string>
+    <string name="tool_sign_select_title">点按输入文件</string>
+    <string name="tool_sign_select_subtitle">为任意 PDF 文档签名</string>
+    <string name="tool_sign_save">保存已签名 PDF</string>
+    <string name="tool_sign_select_page">选择要签名的页面</string>
+    <string name="tool_sign_processing">正在合成 PDF...</string>
+    <string name="tool_sign_success_title">签名完成</string>
+    <string name="tool_sign_success_sub">签名已成功放置</string>
+    <string name="tool_sign_history_size">文档已在本地签名</string>
+    <string name="tool_sign_invalid_password">密码无效</string>
+    <string name="tool_sign_error">错误：%1$s</string>
+    <string name="tool_sign_exported">签名已导出</string>
+    <string name="tool_sign_export_failed">导出失败：%1$s</string>
+    <string name="tool_sign_cancel">取消</string>
+    <string name="tool_sign_apply">应用</string>
+    <string name="tool_sign_add_sign">添加签名</string>
+    <string name="tool_sign_more">继续签名</string>
+    <string name="tool_sign_save_short">保存</string>
+    <string name="tool_sign_dialog_title">添加签名</string>
+    <string name="tool_sign_option_draw">绘制</string>
+    <string name="tool_sign_option_upload">上传</string>
+    <string name="tool_sign_saved_signatures">已保存的签名</string>
+    <string name="tool_sign_export_desc">导出签名</string>
+    <string name="tool_sign_pad_title">绘制签名</string>
+    <string name="tool_sign_save_signature">保存签名</string>
+    <string name="tool_sign_clear">清除</string>
+    <string name="tool_sign_adopt">采用</string>
+
+    <!-- Tool screen: Watermark -->
+    <string name="tool_watermark_change">更换</string>
+    <string name="tool_watermark_loading">正在读取文档...</string>
+    <string name="tool_watermark_select_title">点按输入文件</string>
+    <string name="tool_watermark_select_subtitle">为页面添加水印</string>
+    <string name="tool_watermark_save">保存带水印的 PDF</string>
+    <string name="tool_watermark_select_page">选择要添加水印的页面</string>
+    <string name="tool_watermark_processing">正在应用水印...</string>
+    <string name="tool_watermark_success_title">水印完成</string>
+    <string name="tool_watermark_success_sub">水印已成功应用</string>
+    <string name="tool_watermark_history_size">已在本地添加品牌标识</string>
+    <string name="tool_watermark_invalid_password">密码无效</string>
+    <string name="tool_watermark_error">错误：%1$s</string>
+    <string name="tool_watermark_opacity">不透明度</string>
+    <string name="tool_watermark_cancel">取消</string>
+    <string name="tool_watermark_all_pages">所有页面</string>
+    <string name="tool_watermark_apply">应用</string>
+    <string name="tool_watermark_add">添加水印</string>
+    <string name="tool_watermark_add_more">添加更多</string>
+    <string name="tool_watermark_save_short">保存</string>
+    <string name="tool_watermark_dialog_title">选择水印</string>
+    <string name="tool_watermark_color">颜色</string>
+    <string name="tool_watermark_templates">模板</string>
+    <string name="tool_watermark_template_draft">草稿</string>
+    <string name="tool_watermark_template_confidential">机密</string>
+    <string name="tool_watermark_template_approved">已批准</string>
+    <string name="tool_watermark_text">文字水印</string>
+    <string name="tool_watermark_upload_image">上传图片</string>
+    <string name="tool_watermark_text_title">文字水印</string>
+    <string name="tool_watermark_text_field">输入水印文字</string>
+    <string name="tool_watermark_continue">继续</string>
+
+    <!-- Tool screen: Page Numbers -->
+    <string name="tool_page_numbers_change">更换</string>
+    <string name="tool_page_numbers_loading">正在准备文档...</string>
+    <string name="tool_page_numbers_select_title">点按输入文件</string>
+    <string name="tool_page_numbers_select_subtitle">添加页码</string>
+    <string name="tool_page_numbers_save">保存文档</string>
+    <string name="tool_page_numbers_processing">正在应用编号...</string>
+    <string name="tool_page_numbers_success_title">编号完成</string>
+    <string name="tool_page_numbers_success_sub">页码已成功添加</string>
+    <string name="tool_page_numbers_invalid_password">密码无效</string>
+    <string name="tool_page_numbers_error">错误：%1$s</string>
+    <string name="tool_page_numbers_settings_title">页码设置</string>
+    <string name="tool_page_numbers_live_preview">实时预览</string>
+    <string name="tool_page_numbers_format_label">格式（{n}）</string>
+    <string name="tool_page_numbers_color">颜色</string>
+    <string name="tool_page_numbers_font_size">字号：%1$d PT</string>
+    <string name="tool_page_numbers_position">位置</string>
+    <string name="tool_page_numbers_select_position">选择位置</string>
+    <string name="tool_page_numbers_select_color">选择颜色</string>
+    <string name="tool_page_numbers_default_format">第 {n} 页</string>
+    <string name="tool_page_numbers_position_top_left">左上</string>
+    <string name="tool_page_numbers_position_top_center">顶部居中</string>
+    <string name="tool_page_numbers_position_top_right">右上</string>
+    <string name="tool_page_numbers_position_bottom_left">左下</string>
+    <string name="tool_page_numbers_position_bottom_center">底部居中</string>
+    <string name="tool_page_numbers_position_bottom_right">右下</string>
+    <string name="tool_page_numbers_color_black">黑色</string>
+    <string name="tool_page_numbers_color_white">白色</string>
+    <string name="tool_page_numbers_color_red">红色</string>
+    <string name="tool_page_numbers_color_blue">蓝色</string>
+    <string name="tool_page_numbers_color_indigo">靛蓝</string>
+    <string name="tool_page_numbers_color_emerald">翡翠绿</string>
+
+    <!-- Tool screen: Bookmarks -->
+    <string name="tool_bookmarks_change">更换</string>
+    <string name="tool_bookmarks_loading">正在读取大纲...</string>
+    <string name="tool_bookmarks_select_title">点按输入文件</string>
+    <string name="tool_bookmarks_select_subtitle">管理 PDF 书签</string>
+    <string name="tool_bookmarks_count">%1$d 个书签</string>
+    <string name="tool_bookmarks_add">添加</string>
+    <string name="tool_bookmarks_empty">未找到书签</string>
+    <string name="tool_bookmarks_page">第 %1$d 页</string>
+    <string name="tool_bookmarks_save_pdf">保存 PDF</string>
+    <string name="tool_bookmarks_extract_pages">提取页面</string>
+    <string name="tool_bookmarks_processing">正在更新文档...</string>
+    <string name="tool_bookmarks_success_sub">文档已成功更新</string>
+    <string name="tool_bookmarks_dialog_title">添加书签</string>
+    <string name="tool_bookmarks_title_label">标题</string>
+    <string name="tool_bookmarks_page_label">页码（1-%1$d）</string>
+    <string name="tool_bookmarks_invalid_password">密码无效</string>
+    <string name="tool_bookmarks_error">错误：%1$s</string>
+    <string name="tool_bookmarks_extraction_failed">提取失败：%1$s</string>
+
+    <!-- Tool screen: Grayscale -->
+    <string name="tool_grayscale_change">更换</string>
+    <string name="tool_grayscale_loading">正在读取文档图层...</string>
+    <string name="tool_grayscale_select_title">点按输入文件</string>
+    <string name="tool_grayscale_select_subtitle">将任意 PDF 文档转为灰度</string>
+    <string name="tool_grayscale_preview">预览</string>
+    <string name="tool_grayscale_preview_sub">即时黑白预览</string>
+    <string name="tool_grayscale_action">转换并保存 PDF</string>
+    <string name="tool_grayscale_processing">正在应用灰度滤镜...</string>
+    <string name="tool_grayscale_success_title">灰度转换完成</string>
+    <string name="tool_grayscale_success_sub">已移除所有元素的颜色</string>
+    <string name="tool_grayscale_history_size">已转换为黑白</string>
+    <string name="tool_grayscale_invalid_password">密码无效</string>
+    <string name="tool_grayscale_error">错误：%1$s</string>
+
+    <!-- Tool screen: Repair -->
+    <string name="tool_repair_change">更换</string>
+    <string name="tool_repair_loading">正在分析结构...</string>
+    <string name="tool_repair_select_title">点按输入文件</string>
+    <string name="tool_repair_select_subtitle">修复损坏的 PDF 结构</string>
+    <string name="tool_repair_ready">可以修复</string>
+    <string name="tool_repair_description">PaperKnife+ 将重建 PDF 索引和交叉引用表，以恢复可访问性。</string>
+    <string name="tool_repair_action">修复并保存 PDF</string>
+    <string name="tool_repair_processing">正在重建 XRef 表...</string>
+    <string name="tool_repair_success_title">修复完成</string>
+    <string name="tool_repair_success_sub">结构已成功重建</string>
+    <string name="tool_repair_history_size">已恢复</string>
+    <string name="tool_repair_invalid_password">密码无效</string>
+    <string name="tool_repair_error">错误：%1$s</string>
+
+    <!-- Tool screen: Compare -->
+    <string name="tool_compare_change">更换</string>
+    <string name="tool_compare_reset">重置</string>
+    <string name="tool_compare_view_sync">同步视图</string>
+    <string name="tool_compare_loading">正在分析文档...</string>
+    <string name="tool_compare_select_documents">选择文档</string>
+    <string name="tool_compare_original">原始（A）</string>
+    <string name="tool_compare_revised">修订（B）</string>
+    <string name="tool_compare_pick_two">选择两个文件开始对比。</string>
+    <string name="tool_compare_start">开始对比</string>
+    <string name="tool_compare_end_of_file_a">文件 A 结束</string>
+    <string name="tool_compare_end_of_file_b">文件 B 结束</string>
+    <string name="tool_compare_select_file">选择文件</string>
+    <string name="tool_compare_invalid_password">密码无效</string>
+
+    <!-- Tool screen: PDF to Image -->
+    <string name="tool_pdf2img_change">更换</string>
+    <string name="tool_pdf2img_select_title">点按选择 PDF</string>
+    <string name="tool_pdf2img_select_subtitle">将文档转换为图片</string>
+    <string name="tool_pdf2img_export_config">导出配置</string>
+    <string name="tool_pdf2img_format">格式</string>
+    <string name="tool_pdf2img_format_jpg">JPG</string>
+    <string name="tool_pdf2img_format_png">PNG</string>
+    <string name="tool_pdf2img_format_webp">WebP</string>
+    <string name="tool_pdf2img_quality">质量</string>
+    <string name="tool_pdf2img_quality_standard">标准</string>
+    <string name="tool_pdf2img_quality_hd">高清</string>
+    <string name="tool_pdf2img_quality_ultra">超清+</string>
+    <string name="tool_pdf2img_select_pages">选择要导出的页面</string>
+    <string name="tool_pdf2img_action">将 %1$d 页转换为 %2$s</string>
+    <string name="tool_pdf2img_processing">正在渲染第 %1$d/%2$d 页...</string>
+    <string name="tool_pdf2img_success_title">图片已导出</string>
+    <string name="tool_pdf2img_invalid_password">密码无效</string>
+    <string name="tool_pdf2img_error">错误：%1$s</string>
+
+    <!-- Tool screen: Image to PDF -->
+    <string name="tool_img2pdf_select_title">点按选择图片</string>
+    <string name="tool_img2pdf_select_subtitle">JPG、PNG 或 WEBP</string>
+    <string name="tool_img2pdf_reorder_assets">重排图片</string>
+    <string name="tool_img2pdf_images_selected">已选择 %1$d 张图片</string>
+    <string name="tool_img2pdf_original">原始</string>
+    <string name="tool_img2pdf_a4">A4 纸</string>
+    <string name="tool_img2pdf_position">位置：%1$d</string>
+    <string name="tool_img2pdf_action">用 %1$d 张图片创建 PDF</string>
+    <string name="tool_img2pdf_processing">正在打包高清文档...</string>
+    <string name="tool_img2pdf_success_title">PDF 已创建</string>
+    <string name="tool_img2pdf_success_sub">图片已合并到文档</string>
+    <string name="tool_img2pdf_created_name">已创建的 PDF</string>
+    <string name="tool_img2pdf_error">错误：%1$s</string>
+    <!-- TODO: translate Image to PDF page size strings -->
+    <string name="tool_img2pdf_letter">LETTER</string>
+    <string name="tool_img2pdf_legal">LEGAL</string>
+    <string name="tool_img2pdf_custom">CUSTOM</string>
+    <string name="tool_img2pdf_unit_mm">MM</string>
+    <string name="tool_img2pdf_unit_in">IN</string>
+    <string name="tool_img2pdf_width">WIDTH</string>
+    <string name="tool_img2pdf_height">HEIGHT</string>
+    <string name="tool_img2pdf_custom_error">Enter a size between %1$s and %2$s %3$s</string>
+    <string name="tool_img2pdf_page_size">PAGE SIZE</string>
+    <string name="tool_img2pdf_size_original">Original image size</string>
+    <string name="tool_img2pdf_size_a4">A4 · 210 × 297 mm</string>
+    <string name="tool_img2pdf_size_letter">Letter · 216 × 279 mm</string>
+    <string name="tool_img2pdf_size_legal">Legal · 216 × 356 mm</string>
+    <string name="tool_img2pdf_size_custom">%1$s × %2$s %3$s</string>
+    <string name="tool_img2pdf_add_more">ADD MORE</string>
+    <string name="tool_img2pdf_clear_all">CLEAR</string>
+    <string name="tool_img2pdf_tap_reorder">TAP AN IMAGE TO REORDER</string>
+    <string name="tool_img2pdf_position_of">POSITION %1$d OF %2$d</string>
+    <string name="tool_img2pdf_move_up">Move earlier</string>
+    <string name="tool_img2pdf_move_down">Move later</string>
+    <string name="tool_img2pdf_done_reorder">Finish reordering</string>
+    <string name="tool_img2pdf_remove_image">Remove image</string>
+    <string name="tool_img2pdf_image_desc">Image %1$d</string>
+    <string name="tool_img2pdf_custom_size">CUSTOM SIZE</string>
+    <string name="tool_img2pdf_custom_hint">Valid size: %1$s–%2$s %3$s</string>
+    <string name="tool_img2pdf_success_sub_size">Images merged into %1$s</string>
+
+    <!-- Tool screen: PDF to ZIP -->
+    <string name="tool_pdf2zip_change">更换</string>
+    <string name="tool_pdf2zip_loading">正在准备文档...</string>
+    <string name="tool_pdf2zip_select_title">点按输入文件</string>
+    <string name="tool_pdf2zip_select_subtitle">创建页面归档</string>
+    <string name="tool_pdf2zip_archive_info">归档信息</string>
+    <string name="tool_pdf2zip_archive_desc">将文档所有页面作为单独 PDF 打包到一个 ZIP 归档中。</string>
+    <string name="tool_pdf2zip_action">转换并保存 ZIP</string>
+    <string name="tool_pdf2zip_processing">正在归档第 %1$d/%2$d 页...</string>
+    <string name="tool_pdf2zip_success_title">归档已创建</string>
+    <string name="tool_pdf2zip_read_failed">无法读取源文件</string>
+    <string name="tool_pdf2zip_invalid_password">密码无效</string>
+    <string name="tool_pdf2zip_error">错误：%1$s</string>
+
+    <!-- Tool screen: Extract Images -->
+    <string name="tool_extract_images_change">更换</string>
+    <string name="tool_extract_images_loading">正在准备文档...</string>
+    <string name="tool_extract_images_select_title">点按输入文件</string>
+    <string name="tool_extract_images_select_subtitle">从 PDF 提取资源</string>
+    <string name="tool_extract_images_ready">可以提取资源</string>
+    <string name="tool_extract_images_description">提取并保存文档中的所有原始图片文件。</string>
+    <string name="tool_extract_images_action">提取图片（ZIP）</string>
+    <string name="tool_extract_images_processing">正在提取图片资源...</string>
+    <string name="tool_extract_images_success_title">提取完成</string>
+    <string name="tool_extract_images_no_images">PDF 中未找到图片</string>
+    <string name="tool_extract_images_bitmap_null">位图为空</string>
+    <string name="tool_extract_images_invalid_password">密码无效</string>
+    <string name="tool_extract_images_error">错误：%1$s</string>
+
+    <!-- Tool screen: PDF to Text -->
+    <string name="tool_pdf2text_change">更换</string>
+    <string name="tool_pdf2text_loading">正在准备文档...</string>
+    <string name="tool_pdf2text_select_title">点按选择 PDF</string>
+    <string name="tool_pdf2text_select_subtitle">提取文本数据</string>
+    <string name="tool_pdf2text_ready">可以提取</string>
+    <string name="tool_pdf2text_description">扫描 PDF 文本层并输出纯 .txt 文件。</string>
+    <string name="tool_pdf2text_action">提取文本</string>
+    <string name="tool_pdf2text_processing">正在读取文本层...</string>
+    <string name="tool_pdf2text_extracted">已提取内容</string>
+    <string name="tool_pdf2text_chars">找到 %1$d 个字符</string>
+    <string name="tool_pdf2text_copied">已复制到剪贴板</string>
+    <string name="tool_pdf2text_saved">已保存为 TXT</string>
+    <string name="tool_pdf2text_no_text">未检测到文本。文档可能是高清扫描件。</string>
+    <string name="tool_pdf2text_done">完成</string>
+    <string name="tool_pdf2text_clipboard_label">PDF 文本</string>
+    <string name="tool_pdf2text_page_marker">--- 第 %1$d 页 ---</string>
+    <string name="tool_pdf2text_history_size">%1$d 字符</string>
+    <string name="tool_pdf2text_error">错误：%1$s</string>
+    <string name="tool_pdf2text_invalid_password">密码无效</string>
+    <string name="tool_pdf2text_save_failed">无法保存文本文件</string>
+
+    <!-- Tool screen: Metadata -->
+    <string name="tool_metadata_change">更换</string>
+    <string name="tool_metadata_loading">正在读取文件属性...</string>
+    <string name="tool_metadata_select_title">点按输入文件</string>
+    <string name="tool_metadata_select_subtitle">编辑 PDF 属性</string>
+    <string name="tool_metadata_group_core">核心元数据</string>
+    <string name="tool_metadata_group_additional">附加标签</string>
+    <string name="tool_metadata_group_source">来源引擎</string>
+    <string name="tool_metadata_label_title">标题</string>
+    <string name="tool_metadata_label_author">作者</string>
+    <string name="tool_metadata_label_subject">主题</string>
+    <string name="tool_metadata_label_keywords">关键词</string>
+    <string name="tool_metadata_label_creator">创建者</string>
+    <string name="tool_metadata_label_producer">生成器</string>
+    <string name="tool_metadata_save">保存属性</string>
+    <string name="tool_metadata_processing">正在更新文档元数据...</string>
+    <string name="tool_metadata_success_title">属性已更新</string>
+    <string name="tool_metadata_success_sub">文档元数据已保存</string>
+    <string name="tool_metadata_history_size">已编辑属性</string>
+    <string name="tool_metadata_invalid_password">密码无效</string>
+    <string name="tool_metadata_error">错误：%1$s</string>
+
+    <!-- Viewer: UltraPreview -->
+    <string name="preview_loading_document">正在加载文档视图...</string>
+    <string name="preview_pdf_viewer">PDF 阅读器</string>
+    <string name="preview_pages_suffix">\u0020/ %1$d 页</string>
+    <string name="preview_find_in_document">在文档中查找</string>
+    <string name="preview_action_print">打印</string>
+    <string name="preview_action_share_pdf">分享 PDF</string>
+    <string name="preview_new_task">新任务</string>
+    <string name="preview_previous_match">上一个匹配</string>
+    <string name="preview_next_match">下一个匹配</string>
+    <string name="preview_close_search">关闭搜索</string>
+    <string name="preview_page_content_description">第 %1$d 页</string>
+    <string name="preview_jump_title">跳转到页面</string>
+    <string name="preview_page_number">页码（1-%1$d）</string>
+    <string name="preview_go">前往</string>
+    <string name="preview_cancel">取消</string>
+    <string name="preview_error_share_failed">无法分享文件</string>
+    <string name="preview_error_print_failed">无法打印文件</string>
+    <string name="preview_error_load_failed">无法加载文档</string>
+    <string name="preview_error_open_link">无法打开链接</string>
+
+    <!-- Viewer: PageLightbox -->
+    <string name="lightbox_page_counter">%1$d / %2$d</string>
+    <string name="lightbox_select">选择</string>
+    <string name="lightbox_selected">已选择</string>
+    <string name="lightbox_error_share_failed">无法分享此文件</string>
+
+    <!-- Viewer: UnifiedPdfPreview -->
+    <string name="unified_preview_document_cover">文档封面</string>
+    <string name="unified_preview_drag_drop_soon">拖放功能即将推出</string>
+    <string name="unified_preview_page_content_description">第 %1$d 页</string>
+
+    <!-- Viewer: SynchronizedComparison -->
+    <string name="comparison_back_to_edit">返回编辑</string>
+    <string name="comparison_title">对比预览</string>
+    <string name="comparison_subtitle">之前（左）对比之后（右）</string>
+    <string name="comparison_commit">提交</string>
+
+
+</resources>

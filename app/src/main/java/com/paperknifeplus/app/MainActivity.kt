@@ -1,9 +1,12 @@
 package com.paperknifeplus.app
 
+import android.content.Context
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,16 +25,23 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.WindowRecomposerPolicy
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.CompositionLocalProvider
 import coil.ImageLoader
 import coil.compose.LocalImageLoader
@@ -42,21 +52,35 @@ import com.paperknifeplus.app.ui.theme.PaperPink
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+    override fun attachBaseContext(newBase: Context) {
+        // API 33+ uses the framework per-app LocaleManager (and the system-provided
+        // configuration). Below 33, apply the saved language by wrapping the base
+        // context; the settings picker calls recreate() to pick this up.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            super.attachBaseContext(newBase)
+            return
+        }
+        val tag = PreferencesManager.getAppLanguage(newBase)
+        if (tag == "system") {
+            super.attachBaseContext(newBase)
+            return
+        }
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(java.util.Locale.forLanguageTag(tag))
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
+    @OptIn(
+        ExperimentalFoundationApi::class,
+        ExperimentalMaterial3Api::class,
+        ExperimentalComposeUiApi::class,
+        InternalComposeUiApi::class
+    )
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.auto(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            )
-        )
+        enableEdgeToEdge()
         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        SessionManager.init(applicationContext)
         
         val nitroImageLoader = ImageLoader.Builder(applicationContext)
             .components { add(PdfPageFetcher.Factory(applicationContext)) }
@@ -74,6 +98,15 @@ class MainActivity : ComponentActivity() {
             .crossfade(false)
             .build()
 
+        // Issue #28: keep in-app transitions animating even when the OS animator
+        // duration scale is set to 0x. Non-zero scales pass through unchanged.
+        val animatorScale = AnimatorScaleFloor(applicationContext)
+        WindowRecomposerPolicy.setFactory { rootView ->
+            rootView.createLifecycleAwareWindowRecomposer(
+                coroutineContext = animatorScale
+            )
+        }
+
         setContent {
             // NITRO: Dynamic Theme Engine
             var themePreference by remember { mutableIntStateOf(PreferencesManager.getTheme(applicationContext)) }
@@ -83,6 +116,14 @@ class MainActivity : ComponentActivity() {
                     1 -> false
                     2 -> true
                     else -> systemDark
+                }
+            }
+
+            val view = LocalView.current
+            SideEffect {
+                WindowInsetsControllerCompat(window, view).apply {
+                    isAppearanceLightStatusBars = !isDarkMode
+                    isAppearanceLightNavigationBars = !isDarkMode
                 }
             }
 
@@ -106,6 +147,7 @@ class MainActivity : ComponentActivity() {
                         var toolInitialPassword by remember { mutableStateOf<String?>(null) }
                         var aboutInitialPage by remember { mutableStateOf("main") }
                         var isAboutFromSettings by remember { mutableStateOf(false) }
+                        var supportFromAbout by remember { mutableStateOf(false) }
                         var homeToolIds by remember {
                             mutableStateOf(PreferencesManager.getHomeToolIds(applicationContext))
                         }
@@ -133,12 +175,14 @@ class MainActivity : ComponentActivity() {
                                     if (cursor.moveToFirst()) {
                                         val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                                         if (nameIndex >= 0) {
-                                            fileName = cursor.getString(nameIndex) ?: "Document"
+                                            fileName = cursor.getString(nameIndex)
+                                                ?: applicationContext.getString(R.string.common_document)
                                         }
                                     }
                                 }
                                 if (fileName.isEmpty()) {
-                                    fileName = uri.lastPathSegment ?: "Document"
+                                    fileName = uri.lastPathSegment
+                                        ?: applicationContext.getString(R.string.common_document)
                                 }
                                 Pair(uri, fileName)
                             } else {
@@ -223,18 +267,28 @@ class MainActivity : ComponentActivity() {
                                                             setDataAndType(uri, entry.mimeType)
                                                             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                         }
-                                                        startActivity(android.content.Intent.createChooser(intent, "Open with"))
+                                                        startActivity(
+                                                            android.content.Intent.createChooser(
+                                                                intent,
+                                                                applicationContext.getString(R.string.common_open_with)
+                                                            )
+                                                        )
                                                     } catch (e: Exception) {
                                                         try {
                                                             val fallback = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
                                                                 setDataAndType(uri, "*/*")
                                                                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                             }
-                                                            startActivity(android.content.Intent.createChooser(fallback, "Open with"))
+                                                            startActivity(
+                                                                android.content.Intent.createChooser(
+                                                                    fallback,
+                                                                    applicationContext.getString(R.string.common_open_with)
+                                                                )
+                                                            )
                                                         } catch (e2: Exception) {
                                                             android.widget.Toast.makeText(
                                                                 applicationContext,
-                                                                "No app can open this file",
+                                                                applicationContext.getString(R.string.toast_no_app_can_open),
                                                                 android.widget.Toast.LENGTH_SHORT
                                                             ).show()
                                                         }
@@ -244,6 +298,7 @@ class MainActivity : ComponentActivity() {
                                         })
                                         "settings" -> SettingsView(
                                             isDarkMode = isDarkMode,
+                                            imageLoader = nitroImageLoader,
                                             onThemeChange = { theme ->
                                                 themePreference = theme
                                                 PreferencesManager.setTheme(applicationContext, theme)
@@ -252,6 +307,10 @@ class MainActivity : ComponentActivity() {
                                                 aboutInitialPage = it
                                                 isAboutFromSettings = true
                                                 currentTool = "about" 
+                                            },
+                                            onNavigateToSupport = {
+                                                supportFromAbout = false
+                                                currentTool = "support"
                                             }
                                         )
                                     }
@@ -279,7 +338,19 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                                     when (currentTool) {
-                                        "about" -> AboutView(initialPage = aboutInitialPage, isFromSettings = isAboutFromSettings, onBack = { currentTool = null })
+                                        "about" -> AboutView(
+                                            initialPage = aboutInitialPage,
+                                            isFromSettings = isAboutFromSettings,
+                                            onOpenSupport = {
+                                                supportFromAbout = true
+                                                currentTool = "support"
+                                            },
+                                            onBack = { currentTool = null }
+                                        )
+                                        "support" -> SupportView(onBack = {
+                                            currentTool = if (supportFromAbout) "about" else null
+                                            supportFromAbout = false
+                                        })
                                         "merge" -> MergeView(initialUri = toolInitialUri, initialPassword = toolInitialPassword, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "split" -> SplitView(initialUri = toolInitialUri, initialPassword = toolInitialPassword, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "delete" -> DeleteView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
@@ -381,28 +452,28 @@ fun PaperKnifeBottomBar(
         ) {
             NavItem(
                 icon = if (currentScreen == "home") Icons.Filled.Home else Icons.Outlined.Home,
-                label = "Home",
+                label = stringResource(R.string.nav_home),
                 selected = currentScreen == "home",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("home") }
 
             NavItem(
                 icon = if (currentScreen == "tools") Icons.Filled.GridView else Icons.Outlined.GridView,
-                label = "Tools",
+                label = stringResource(R.string.nav_tools),
                 selected = currentScreen == "tools",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("tools") }
 
             NavItem(
                 icon = if (currentScreen == "history") Icons.Filled.History else Icons.Outlined.History,
-                label = "History",
+                label = stringResource(R.string.nav_history),
                 selected = currentScreen == "history",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("history") }
 
             NavItem(
                 icon = if (currentScreen == "settings" || currentScreen == "about") Icons.Filled.Settings else Icons.Outlined.Settings,
-                label = "Settings",
+                label = stringResource(R.string.nav_settings),
                 selected = currentScreen == "settings" || currentScreen == "about",
                 modifier = Modifier.weight(1f)
             ) { onNavigate("settings") }
@@ -461,4 +532,20 @@ fun NavItem(
                 .background(if (selected) PaperPink else Color.Transparent)
         )
     }
+}
+
+/**
+ * Mirrors the system animator duration scale for Compose, except that a 0x system
+ * setting is treated as 1x so in-app transitions stay visible (issue #28).
+ */
+private class AnimatorScaleFloor(private val appContext: Context) : MotionDurationScale {
+    override val scaleFactor: Float
+        get() {
+            val systemScale = Settings.Global.getFloat(
+                appContext.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+            return if (systemScale > 0f) systemScale else 1f
+        }
 }

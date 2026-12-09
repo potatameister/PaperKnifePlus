@@ -1,0 +1,2 @@
+PaperKnife+ v1.3
+- 10 Sprachen zur Auswahl, Verlauf, der Neustarts überlebt, neue Größen für Bild zu PDF, überarbeitete Info-Seite sowie Korrektur falscher Passwortaufforderungen bei geschützten PDFs.

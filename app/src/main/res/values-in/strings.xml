@@ -1,0 +1,830 @@
+<resources>
+    <string name="app_name" translatable="false">PaperKnife+</string>
+    <string name="language_section_title">BAHASA</string>
+    <string name="settings_language_title">Bahasa aplikasi</string>
+    <string name="language_system_default">Ikuti pengaturan sistem</string>
+    <string name="language_name">Bahasa Indonesia</string>
+
+    <!-- machine translated (AI), needs native review -->
+    <!-- Shared chrome -->
+    <string name="common_task_complete">Tugas Selesai</string>
+    <string name="common_saved_successfully">Berhasil disimpan</string>
+    <string name="common_done_in">SELESAI DALAM %1$s</string>
+    <string name="common_process_another_file">PROSES FILE LAIN</string>
+    <string name="common_open_preview">BUKA PRATINJAU</string>
+    <string name="common_preview_unavailable">PRATINJAU (TIDAK TERSEDIA)</string>
+    <string name="common_back_to_tools_catalog">KEMBALI KE KATALOG ALAT</string>
+    <string name="common_file_meta">%1$s • %2$s</string>
+    <string name="common_page_of">Halaman %1$d dari %2$d</string>
+    <string name="common_processing_may_take_moment">Pemrosesan mungkin perlu waktu tergantung perangkat.</string>
+    <string name="common_complex_operation_keep_open">Ini proses yang rumit. Jangan tutup aplikasi.</string>
+    <string name="common_password_required">Kata sandi diperlukan</string>
+    <string name="common_pdf_locked">PDF ini terkunci</string>
+    <string name="common_pdf_password_label">Kata sandi PDF</string>
+    <string name="common_enter_password_placeholder">Masukkan kata sandi</string>
+    <string name="common_unlocking">MEMBUKA…</string>
+    <string name="common_unlock_pdf">BUKA KUNCI PDF</string>
+    <string name="common_cancel">Batal</string>
+    <string name="common_password_privacy_note">Kata sandi dicek di perangkat Anda dan tidak pernah keluar.</string>
+    <string name="common_document">Dokumen</string>
+    <string name="common_open_with">Buka dengan</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_tools">Alat</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- Errors and toasts -->
+    <string name="error_wrong_password">Kata sandi salah. Coba lagi.</string>
+    <string name="error_enter_password_first">Masukkan dulu kata sandi PDF.</string>
+    <string name="toast_no_app_can_open">Tidak ada aplikasi yang bisa membuka file ini</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_back">Kembali</string>
+    <string name="a11y_hide_password">Sembunyikan kata sandi</string>
+    <string name="a11y_show_password">Tampilkan kata sandi</string>
+
+    <!-- Tool catalog: machine translated (AI), needs native review -->
+    <!-- Tool categories -->
+    <string name="cat_edit_label">Edit</string>
+    <string name="cat_edit_desc">Atur &amp; Ubah</string>
+    <string name="cat_optimize_label">Optimalkan</string>
+    <string name="cat_optimize_desc">Kecilkan &amp; Perbaiki</string>
+    <string name="cat_secure_label">Amankan</string>
+    <string name="cat_secure_desc">Proteksi &amp; Buka</string>
+    <string name="cat_convert_label">Konversi</string>
+    <string name="cat_convert_desc">Ekspor Aset</string>
+
+    <!-- Tool catalog: Merge -->
+    <string name="tool_merge_name">Gabung</string>
+    <string name="tool_merge_desc">Gabung PDF</string>
+    <string name="tool_merge_subtitle">Satukan File</string>
+    <string name="tool_merge_headersub">GABUNG BANYAK DOKUMEN</string>
+
+    <!-- Tool catalog: Split -->
+    <string name="tool_split_name">Pisah</string>
+    <string name="tool_split_desc">Ambil halaman</string>
+    <string name="tool_split_subtitle">Ambil Halaman</string>
+    <string name="tool_split_headersub">AMBIL HALAMAN DARI PDF</string>
+
+    <!-- Tool catalog: Delete -->
+    <string name="tool_delete_name">Hapus</string>
+    <string name="tool_delete_desc">Buang halaman</string>
+    <string name="tool_delete_subtitle">Hapus Halaman</string>
+    <string name="tool_delete_headersub">HAPUS HALAMAN DARI PDF</string>
+
+    <!-- Tool catalog: Rearrange -->
+    <string name="tool_rearrange_name">Susun Ulang</string>
+    <string name="tool_rearrange_desc">Urutkan halaman</string>
+    <string name="tool_rearrange_subtitle">Urutkan</string>
+    <string name="tool_rearrange_headersub">PINDAHKAN HALAMAN KE SLOT BARU</string>
+
+    <!-- Tool catalog: Rotate -->
+    <string name="tool_rotate_name">Putar</string>
+    <string name="tool_rotate_desc">Perbaiki orientasi</string>
+    <string name="tool_rotate_subtitle">Perbaiki Sudut</string>
+    <string name="tool_rotate_headersub">PERBAIKI ORIENTASI DOKUMEN</string>
+
+    <!-- Tool catalog: Sign -->
+    <string name="tool_sign_name">Tanda tangan PDF</string>
+    <string name="tool_sign_desc">Tambah tanda tangan</string>
+    <string name="tool_sign_subtitle">Tambah Tanda Tangan</string>
+    <string name="tool_sign_headersub">TANDA TANGAN AMAN</string>
+
+    <!-- Tool catalog: Watermark -->
+    <string name="tool_watermark_name">Watermark</string>
+    <string name="tool_watermark_desc">Tambah lapisan</string>
+    <string name="tool_watermark_subtitle">Lapisan Kustom</string>
+    <string name="tool_watermark_headersub">LAPISAN KUSTOM</string>
+
+    <!-- Tool catalog: Page Numbers -->
+    <string name="tool_page_numbers_name">Nomor Halaman</string>
+    <string name="tool_page_numbers_desc">Tambah nomor halaman</string>
+    <string name="tool_page_numbers_subtitle">Tambah Nomor</string>
+    <string name="tool_page_numbers_headersub">PAGINASI KUSTOM</string>
+
+    <!-- Tool catalog: Bookmarks -->
+    <string name="tool_bookmarks_name">Markah</string>
+    <string name="tool_bookmarks_desc">Edit markah</string>
+    <string name="tool_bookmarks_subtitle">Penanda Navigasi</string>
+    <string name="tool_bookmarks_headersub">EDIT NAVIGASI DOKUMEN</string>
+
+    <!-- Tool catalog: Compress -->
+    <string name="tool_compress_name">Kompres</string>
+    <string name="tool_compress_desc">Ukuran kecil</string>
+    <string name="tool_compress_subtitle">Kecilkan Ukuran</string>
+    <string name="tool_compress_headersub">OPTIMALKAN UKURAN PDF</string>
+
+    <!-- Tool catalog: Grayscale -->
+    <string name="tool_grayscale_name">Grayscale</string>
+    <string name="tool_grayscale_desc">Nada abu-abu</string>
+    <string name="tool_grayscale_subtitle">Hitam &amp; Putih</string>
+    <string name="tool_grayscale_headersub">KONVERSI PDF KE HITAM &amp; PUTIH</string>
+
+    <!-- Tool catalog: Repair -->
+    <string name="tool_repair_name">Perbaiki</string>
+    <string name="tool_repair_desc">Perbaiki kerusakan</string>
+    <string name="tool_repair_subtitle">Perbaiki Cacat</string>
+    <string name="tool_repair_headersub">PULIHKAN DOKUMEN RUSAK</string>
+
+    <!-- Tool catalog: Compare -->
+    <string name="tool_compare_name">Bandingkan</string>
+    <string name="tool_compare_desc">Banding visual</string>
+    <string name="tool_compare_subtitle">Bersebelahan</string>
+    <string name="tool_compare_headersub">ALAT PEMBANDING VISUAL</string>
+
+    <!-- Tool catalog: Protect -->
+    <string name="tool_protect_name">Kunci</string>
+    <string name="tool_protect_desc">Kata sandi</string>
+    <string name="tool_protect_subtitle">Atur Kata Sandi</string>
+    <string name="tool_protect_headersub">ENKRIPSI DOKUMEN ANDA</string>
+
+    <!-- Tool catalog: Unlock -->
+    <string name="tool_unlock_name">Buka Kunci</string>
+    <string name="tool_unlock_desc">Hapus sandi</string>
+    <string name="tool_unlock_subtitle">Hapus Sandi</string>
+    <string name="tool_unlock_headersub">HAPUS BATASAN PDF</string>
+
+    <!-- Tool catalog: Metadata -->
+    <string name="tool_metadata_name">Metadata</string>
+    <string name="tool_metadata_desc">Edit properti</string>
+    <string name="tool_metadata_subtitle">Edit Info</string>
+    <string name="tool_metadata_headersub">EDIT PROPERTI DOKUMEN</string>
+
+    <!-- Tool catalog: PDF to Image -->
+    <string name="tool_pdf2img_name">PDF ke Gambar</string>
+    <string name="tool_pdf2img_desc">Ekspor resolusi tinggi</string>
+    <string name="tool_pdf2img_subtitle">Ekspor Frame</string>
+    <string name="tool_pdf2img_headersub">MESIN EKSPOR NATIF</string>
+
+    <!-- Tool catalog: Image to PDF -->
+    <string name="tool_img2pdf_name">Gambar ke PDF</string>
+    <string name="tool_img2pdf_desc">Susun dari foto</string>
+    <string name="tool_img2pdf_subtitle">Susun PDF</string>
+    <string name="tool_img2pdf_headersub">KONVERSI FOTO KE DOKUMEN</string>
+
+    <!-- Tool catalog: PDF to ZIP -->
+    <string name="tool_pdf2zip_name">PDF ke ZIP</string>
+    <string name="tool_pdf2zip_desc">Arsip dokumen</string>
+    <string name="tool_pdf2zip_subtitle">Zip Halaman</string>
+    <string name="tool_pdf2zip_headersub">HALAMAN KE ARSIP</string>
+
+    <!-- Tool catalog: Extract Images -->
+    <string name="tool_extract_images_name">Ekstrak Gambar</string>
+    <string name="tool_extract_images_desc">Simpan aset</string>
+    <string name="tool_extract_images_subtitle">Ekstrak Mentah</string>
+    <string name="tool_extract_images_headersub">EKSTRAK ASET DARI PDF</string>
+
+    <!-- Tool catalog: PDF to Text -->
+    <string name="tool_pdf2text_name">PDF ke Teks</string>
+    <string name="tool_pdf2text_desc">Ambil teks</string>
+    <string name="tool_pdf2text_subtitle">Teks Polos</string>
+    <string name="tool_pdf2text_headersub">EKSTRAK KONTEN MENTAH</string>
+
+    <!-- machine translated (AI), needs native review -->
+    <!-- Home screen -->
+    <string name="home_core_tools">ALAT UTAMA</string>
+    <string name="home_edit">EDIT</string>
+    <string name="home_no_core_tools">Belum ada alat utama</string>
+    <string name="home_no_core_tools_hint">Ketuk untuk menambah alat ke Beranda</string>
+    <string name="home_support_icon_desc">Dukung PaperKnife</string>
+    <string name="home_support_title">Dukung PaperKnife+</string>
+    <string name="home_support_subtitle">BANTU PENGEMBANGAN</string>
+    <string name="home_toggle_theme_desc">Ganti Tema</string>
+    <string name="home_select_pdf">Pilih PDF</string>
+    <string name="home_select_pdf_hint">KETUK UNTUK MUAT DARI PERANGKAT</string>
+    <string name="home_start_session">MULAI SESI</string>
+    <string name="home_recent_activity">AKTIVITAS TERBARU</string>
+    <string name="home_view_all">LIHAT SEMUA</string>
+    <string name="home_no_recent_sessions">BELUM ADA SESI TERBARU</string>
+    <string name="home_more_tools">Alat Lainnya</string>
+    <string name="home_full_catalog">KATALOG LENGKAP</string>
+    <string name="translation_notice">Antarmuka diterjemahkan mesin. Ada kesalahan?</string>
+    <string name="translation_report">Laporkan</string>
+    <string name="translation_dismiss">Jangan tampilkan lagi</string>
+
+    <!-- Tools screen -->
+    <string name="tools_title">Alat</string>
+    <string name="tools_switch_grid_desc">Ganti ke tampilan kisi</string>
+    <string name="tools_switch_list_desc">Ganti ke tampilan daftar</string>
+    <string name="tools_search_placeholder">Cari 20+ alat...</string>
+    <string name="tools_no_results_title">Alat tidak ditemukan</string>
+    <string name="tools_no_tools_available">Tidak ada alat tersedia.</string>
+    <string name="tools_no_results_query">Tidak ada yang cocok dengan \"%1$s\".</string>
+    <string name="tools_new_task_title">Tugas baru</string>
+    <string name="tools_new_task_subtitle">Pilih alat untuk PDF ini</string>
+    <string name="tools_close_new_task_desc">Tutup tugas baru</string>
+    <string name="tools_pdf_badge">PDF</string>
+    <string name="tools_search_tools_placeholder">Cari alat...</string>
+    <string name="tools_clear_search_desc">Hapus pencarian</string>
+    <string name="tools_try_different_word">Coba kata lain.</string>
+
+    <!-- History screen -->
+    <string name="history_title">Riwayat</string>
+    <string name="history_search_placeholder">Cari sesi...</string>
+    <string name="history_empty">Belum ada aktivitas</string>
+    <string name="history_no_results">Tidak ada hasil untuk \"%1$s\"</string>
+    <string name="history_share_chooser_title">Simpan atau Bagikan File</string>
+    <string name="history_export_failed">Tidak bisa mengekspor file</string>
+    <string name="history_open">BUKA</string>
+    <string name="history_close_desc">Tutup</string>
+    <string name="history_clipboard_label">Teks PaperKnife+</string>
+    <string name="history_text_copied">Teks disalin</string>
+    <string name="history_copy_text">SALIN TEKS</string>
+    <string name="history_delete_desc">Delete from history</string>
+    <string name="history_deleted">Removed from history</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_appearance">TAMPILAN</string>
+    <string name="settings_theme_system">Sistem</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="settings_user_profile">PROFIL PENGGUNA</string>
+    <string name="settings_default_author">PENULIS BAWAAN</string>
+    <string name="settings_default_author_desc">Nama ini otomatis ditambahkan ke kolom \'Penulis\' di metadata setiap PDF yang Anda simpan.</string>
+    <string name="settings_author_placeholder">mis. Budi Santoso</string>
+    <string name="settings_privacy_storage">PRIVASI &amp; PENYIMPANAN</string>
+    <string name="settings_auto_delete_title">Hapus Riwayat Otomatis</string>
+    <string name="settings_retention_unlimited_summary">Tanpa batas (Jangan pernah hapus)</string>
+    <string name="settings_retention_24h_summary">Hapus setelah 24 jam</string>
+    <string name="settings_retention_7d_summary">Hapus setelah 7 hari</string>
+    <string name="settings_retention_30d_summary">Hapus setelah 30 hari</string>
+    <string name="settings_clear_history_title">Hapus Riwayat</string>
+    <string name="settings_clear_history_desc">Hapus semua riwayat sesi sekarang</string>
+    <string name="settings_clear_cache_title">Hapus Cache</string>
+    <string name="settings_clear_cache_desc">Bersihkan semua dokumen sementara dan pratinjau</string>
+    <string name="settings_cache_cleared">Cache berhasil dihapus</string>
+    <string name="settings_cache_partial">Cache terhapus sebagian</string>
+    <!-- TODO: translate new cache strings -->
+    <string name="settings_clear_cache_confirm_title">Clear Cache?</string>
+    <string name="settings_clear_cache_confirm_body">This removes cached previews and leftover temporary documents. Files you have already saved are not affected.</string>
+    <string name="settings_wipe_cache">CLEAR CACHE</string>
+    <string name="settings_cache_freed">Freed %1$s</string>
+    <string name="settings_cache_empty">Cache is already empty</string>
+    <string name="settings_community">KOMUNITAS</string>
+    <string name="settings_translation_title">Terjemahan</string>
+    <string name="settings_translation_desc">Diterjemahkan mesin · Bantu perbaiki</string>
+    <string name="settings_about_title">Tentang PaperKnife+</string>
+    <string name="settings_about_desc">Misi kami dan cara kerjanya</string>
+    <string name="settings_support_title">Dukung Kami</string>
+    <string name="settings_support_desc">Bantu dukung pengembangan</string>
+    <string name="settings_cannot_open_link">Tidak bisa membuka tautan</string>
+    <string name="settings_hall_title">Hall of Fame</string>
+    <string name="settings_hall_desc">Para legenda di balik ini semua</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
+    <string name="settings_retention_unlimited">Tanpa batas</string>
+    <string name="settings_retention_24h">24 Jam</string>
+    <string name="settings_retention_7d">7 Hari</string>
+    <string name="settings_retention_30d">30 Hari</string>
+    <string name="settings_clear_history_confirm_title">Hapus Riwayat?</string>
+    <string name="settings_clear_history_confirm_body">Semua entri di tab riwayat akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="settings_history_wiped">Riwayat dihapus</string>
+    <string name="settings_wipe_everything">HAPUS SEMUA</string>
+    <string name="settings_cancel">BATAL</string>
+
+    <!-- About screen -->
+    <string name="about_title_about">Tentang</string>
+    <string name="about_title_hall">Hall of Fame</string>
+    <string name="about_title_open_source">Open Source</string>
+    <string name="about_title_license">Lisensi</string>
+    <string name="about_subtitle_supporters">PENDUKUNG KAMI</string>
+    <string name="about_subtitle_built_with">DIBANGUN DENGAN</string>
+    <string name="about_subtitle_legal">LEGAL</string>
+    <string name="about_subtitle_tagline">BENGKEL PDF PRIBADI</string>
+    <string name="about_version_line">V1.3 · %1$d alat · 100%% offline</string>
+    <string name="about_translation_note">Antarmuka diterjemahkan mesin. Laporkan kesalahan →</string>
+    <string name="about_privacy_title">Dibuat untuk privasi</string>
+    <string name="about_privacy_subtitle">File Anda tidak pernah keluar dari perangkat ini.</string>
+    <string name="about_privacy_body">Tanpa akun, tanpa unggahan, tanpa pelacakan. Semua alat berjalan sepenuhnya di ponsel Anda dengan mesin PDF natif. Dokumen Anda tetap privat, dan aplikasi tetap berfungsi tanpa koneksi.</string>
+    <string name="about_feature_offline">Offline</string>
+    <string name="about_feature_no_tracking">Tanpa pelacakan</string>
+    <string name="about_feature_open_source">Open source</string>
+    <string name="about_section_community">KOMUNITAS</string>
+    <string name="about_support_title">Dukung PaperKnife+</string>
+    <string name="about_support_desc">Bantu bengkel ini tetap gratis</string>
+    <string name="about_section_connect">TERHUBUNG</string>
+    <string name="about_social_github">GitHub</string>
+    <string name="about_social_x">X</string>
+    <string name="about_social_discord">Discord</string>
+    <string name="about_section_legal">LEGAL</string>
+    <string name="about_libraries_title">Pustaka Open Source</string>
+    <string name="about_libraries_desc">Teknologi di balik mesin ini</string>
+    <string name="about_license_title">GPL v3</string>
+    <string name="about_license_desc">Baca lisensi</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
+    <string name="about_footer_tagline">Dibuat dengan sepenuh hati, sepenuhnya offline.</string>
+    <string name="about_core_engine">MESIN INTI</string>
+    <string name="about_license_apache">[Apache 2.0]</string>
+    <string name="about_lib_pdfbox_name">PDFBox-Android</string>
+    <string name="about_lib_pdfbox_desc">Jantung natif mesin kami</string>
+    <string name="about_lib_coroutines_name">Kotlin Coroutines</string>
+    <string name="about_lib_coroutines_desc">Menggerakkan mesin rendering multi-thread kami</string>
+    <string name="about_ui_design">UI &amp; DESAIN</string>
+    <string name="about_lib_compose_name">Jetpack Compose</string>
+    <string name="about_lib_compose_desc">Toolkit UI modern untuk Android natif</string>
+    <string name="about_lib_material_name">Material 3</string>
+    <string name="about_lib_material_desc">Implementasi sistem desain modern</string>
+    <string name="about_media">MEDIA</string>
+    <string name="about_lib_coil_name">Coil</string>
+    <string name="about_license_mit">[MIT]</string>
+    <string name="about_lib_coil_desc">Mesin pemuat gambar berperforma tinggi</string>
+    <string name="about_become_supporter">Jadi pendukung</string>
+    <string name="about_become_supporter_desc">Bantu PaperKnife+ tetap gratis dan offline.</string>
+    <string name="about_supporter_badge">PENDUKUNG</string>
+    <string name="about_license_text" translatable="false">GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nCopyright (C) 2007 Free Software Foundation, Inc.\nhttps://www.gnu.org/licenses/gpl-3.0.html\n\nThis program is free software: you can redistribute it\nand/or modify it under the terms of the GNU General Public\nLicense as published by the Free Software Foundation,\neither version 3 of the License\nany later version.\n\nThis program is distributed in the hope that it will be\nuseful, but WITHOUT ANY WARRANTY; without even the implied\nwarranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR\nPURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public\nLicense along with this program. If not, see\nhttps://www.gnu.org/licenses/.</string>
+
+    <!-- machine translated (AI), needs native review -->
+    <!-- Home tools editor -->
+    <string name="home_tools_title">Alat Beranda</string>
+    <string name="home_tools_close_desc">Tutup</string>
+    <string name="home_tools_choose_up_to">Pilih maksimal %1$d</string>
+    <string name="home_tools_count_selected">%1$d/%2$d</string>
+    <string name="home_tools_reset">ATUR ULANG</string>
+    <string name="home_tools_done">SELESAI</string>
+
+    <!-- Tool screens batch 4a: machine translated (AI), needs native review -->
+    <string name="tool_merge_change">GANTI</string>
+    <string name="tool_merge_loading">Membaca file...</string>
+    <string name="tool_merge_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_merge_select_subtitle">PILIH BEBERAPA PDF</string>
+    <string name="tool_merge_drag_drop_soon">Drag &amp; drop segera hadir</string>
+    <string name="tool_merge_add_more">TAMBAH FILE LAGI</string>
+    <string name="tool_merge_unlock_all">BUKA KUNCI SEMUA FILE DULU</string>
+    <string name="tool_merge_processing">Menggabungkan dokumen...</string>
+    <string name="tool_merge_success_title">Penggabungan Selesai</string>
+    <string name="tool_merge_preview_title">PDF Gabungan</string>
+    <string name="tool_merge_invalid_password">Kata sandi salah</string>
+    <string name="tool_merge_locked">TERKUNCI</string>
+    <string name="tool_merge_failed">Gagal menggabungkan: %1$s</string>
+
+    <string name="tool_split_change">GANTI</string>
+    <string name="tool_split_loading">Menyiapkan dokumen...</string>
+    <string name="tool_split_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_split_select_subtitle">PISAH PDF JADI BAGIAN</string>
+    <string name="tool_split_selected_count">%1$d / %2$d HALAMAN DIPILIH</string>
+    <string name="tool_split_enter_range">MASUKKAN RENTANG</string>
+    <string name="tool_split_hide_range">SEMBUNYIKAN RENTANG</string>
+    <string name="tool_split_select_all">PILIH SEMUA</string>
+    <string name="tool_split_clear_all">HAPUS SEMUA</string>
+    <string name="tool_split_range_label">Contoh: 1-5, 8, 11-13</string>
+    <string name="tool_split_range_tip">Tips: Pakai koma untuk daftar dan tanda hubung untuk rentang.</string>
+    <string name="tool_split_processing">Mengambil halaman yang dipilih...</string>
+    <string name="tool_split_success_title">Pemisahan Selesai</string>
+    <string name="tool_split_success_sub">Halaman terpilih berhasil disimpan</string>
+    <string name="tool_split_invalid_password">Kata sandi salah</string>
+    <string name="tool_split_error">Kesalahan: %1$s</string>
+
+    <string name="tool_compress_change">GANTI</string>
+    <string name="tool_compress_loading">Menganalisis struktur file...</string>
+    <string name="tool_compress_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_compress_select_subtitle">OPTIMALKAN PDF APA SAJA</string>
+    <string name="tool_compress_level_title">TINGKAT KOMPRESI</string>
+    <string name="tool_compress_level_basic">Dasar</string>
+    <string name="tool_compress_level_recommended">Direkomendasikan</string>
+    <string name="tool_compress_level_extreme">Ekstrem</string>
+    <string name="tool_compress_level_basic_desc">Menjaga kualitas visual tinggi</string>
+    <string name="tool_compress_level_recommended_desc">Keseimbangan ukuran dan kualitas terbaik</string>
+    <string name="tool_compress_level_extreme_desc">File terkecil, kualitas gambar lebih rendah</string>
+    <string name="tool_compress_action">KOMPRES &amp; SIMPAN PDF</string>
+    <string name="tool_compress_processing">Mengoptimalkan ukuran dokumen...</string>
+    <string name="tool_compress_success_title">Kompresi Selesai</string>
+    <string name="tool_compress_space_saved">Hemat %1$d%% • %2$s</string>
+    <string name="tool_compress_no_reduction">Ukuran tidak berkurang</string>
+    <string name="tool_compress_estimate_pending">Memperkirakan ukuran hasil kompresi...</string>
+    <string name="tool_compress_estimate_reduction">Perkiraan pengurangan</string>
+    <string name="tool_compress_estimate_size">Perkiraan ukuran</string>
+    <string name="tool_compress_original_size">Ukuran asli</string>
+    <string name="tool_compress_size_arrow">%1$s → %2$s</string>
+    <string name="tool_compress_savings_badge">-%1$d%%</string>
+    <string name="tool_compress_percent_badge">%1$d%%</string>
+    <string name="tool_compress_invalid_password">Kata sandi salah</string>
+    <string name="tool_compress_error">Kesalahan: %1$s</string>
+    <string name="tool_compress_output_error">Tidak bisa membuka file output</string>
+    <string name="tool_compress_history_size">Dioptimalkan</string>
+
+    <string name="tool_protect_change">GANTI</string>
+    <string name="tool_protect_loading">Menyiapkan dokumen...</string>
+    <string name="tool_protect_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_protect_select_subtitle">KUNCI PDF APA SAJA</string>
+    <string name="tool_protect_set_title">ATUR PROTEKSI</string>
+    <string name="tool_protect_password_label">Kata sandi baru</string>
+    <string name="tool_protect_warning">PaperKnife+ tidak bisa memulihkan kata sandi yang hilang.</string>
+    <string name="tool_protect_action">KUNCI &amp; SIMPAN</string>
+    <string name="tool_protect_processing">Menerapkan enkripsi...</string>
+    <string name="tool_protect_success_title">Proteksi Selesai</string>
+    <string name="tool_protect_success_sub">Dokumen terenkripsi dengan kata sandi</string>
+    <string name="tool_protect_invalid_password">Kata sandi salah</string>
+    <string name="tool_protect_error">Kesalahan: %1$s</string>
+    <string name="tool_protect_history_size">Terenkripsi</string>
+
+    <string name="tool_unlock_change">GANTI</string>
+    <string name="tool_unlock_loading">Menyiapkan dokumen...</string>
+    <string name="tool_unlock_select_title">Ketuk untuk pilih file terkunci</string>
+    <string name="tool_unlock_select_subtitle">HAPUS PROTEKSI KATA SANDI</string>
+    <string name="tool_unlock_unlocked_title">DOKUMEN TAK TERKUNCI</string>
+    <string name="tool_unlock_ready">Siap disimpan tanpa batasan.</string>
+    <string name="tool_unlock_action">SIMPAN PDF TANPA BATASAN</string>
+    <string name="tool_unlock_processing">Mendekripsi dokumen...</string>
+    <string name="tool_unlock_success_title">Kunci dibuka</string>
+    <string name="tool_unlock_success_sub">Proteksi kata sandi dihapus</string>
+    <string name="tool_unlock_not_encrypted">File tidak terenkripsi</string>
+    <string name="tool_unlock_invalid_password">Kata sandi salah</string>
+    <string name="tool_unlock_error">Kesalahan: %1$s</string>
+    <string name="tool_unlock_history_size">Terdekripsi</string>
+
+    <string name="tool_rotate_change">GANTI</string>
+    <string name="tool_rotate_loading">Menyiapkan dokumen...</string>
+    <string name="tool_rotate_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_rotate_select_subtitle">PUTAR PDF APA SAJA</string>
+    <string name="tool_rotate_modified_count">%1$d / %2$d HALAMAN DIUBAH</string>
+    <string name="tool_rotate_all">PUTAR SEMUA 90°</string>
+    <string name="tool_rotate_tap_hint">Ketuk halaman untuk memutar</string>
+    <string name="tool_rotate_action">SIMPAN PDF HASIL PUTAR</string>
+    <string name="tool_rotate_processing">Menerapkan rotasi ke dokumen...</string>
+    <string name="tool_rotate_success_title">Rotasi Selesai</string>
+    <string name="tool_rotate_success_sub">Orientasi berhasil diperbarui</string>
+    <string name="tool_rotate_invalid_password">Kata sandi salah</string>
+    <string name="tool_rotate_error">Kesalahan: %1$s</string>
+    <string name="tool_rotate_history_size">Orientasi diperbaiki</string>
+
+    <string name="tool_delete_loading">Menyiapkan dokumen...</string>
+    <string name="tool_delete_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_delete_select_subtitle">HAPUS HALAMAN SEKETIKA</string>
+    <string name="tool_delete_marked_count">%1$d / %2$d DITANDAI UNTUK DIHAPUS</string>
+    <string name="tool_delete_enter_range">MASUKKAN RENTANG</string>
+    <string name="tool_delete_hide_range">SEMBUNYIKAN RENTANG</string>
+    <string name="tool_delete_select_all">PILIH SEMUA</string>
+    <string name="tool_delete_clear_all">HAPUS SEMUA</string>
+    <string name="tool_delete_range_label">Contoh: 2, 4-6, 9</string>
+    <string name="tool_delete_range_tip">Tips: Halaman yang dipilih di kisi akan dihapus.</string>
+    <string name="tool_delete_processing">Menghapus halaman terpilih...</string>
+    <string name="tool_delete_success_title">Penghapusan Selesai</string>
+    <string name="tool_delete_success_sub">Halaman terpilih sudah dihapus</string>
+    <string name="tool_delete_invalid_password">Kata sandi salah</string>
+    <string name="tool_delete_error">Kesalahan: %1$s</string>
+
+    <!-- Tool screens batch 4b: machine translated (AI), needs native review -->
+
+    <!-- Tool screen: Rearrange -->
+    <string name="tool_rearrange_change">GANTI</string>
+    <string name="tool_rearrange_loading">Menyiapkan kisi susun ulang...</string>
+    <string name="tool_rearrange_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_rearrange_select_subtitle">SUSUN ULANG HALAMAN DENGAN AMAN</string>
+    <string name="tool_rearrange_pages_hint">%1$d HALAMAN • KETUK UNTUK PILIH</string>
+    <string name="tool_rearrange_clear">Bersihkan</string>
+    <string name="tool_rearrange_move_back">Geser Mundur</string>
+    <string name="tool_rearrange_move_forward">Geser Maju</string>
+    <string name="tool_rearrange_move_to">PINDAH KE...</string>
+    <string name="tool_rearrange_save_order">SIMPAN URUTAN BARU</string>
+    <string name="tool_rearrange_processing">Menerapkan urutan baru...</string>
+    <string name="tool_rearrange_success_title">Susun Ulang Selesai</string>
+    <string name="tool_rearrange_success_sub">Urutan halaman berhasil diperbarui</string>
+    <string name="tool_rearrange_dialog_title">Pindahkan Halaman ke Posisi</string>
+    <string name="tool_rearrange_dialog_current">Posisi saat ini: %1$d</string>
+    <string name="tool_rearrange_dialog_target">Halaman Tujuan (1-%1$d)</string>
+    <string name="tool_rearrange_dialog_move">PINDAH</string>
+    <string name="tool_rearrange_dialog_cancel">BATAL</string>
+    <string name="tool_rearrange_invalid_page">Nomor Halaman Tidak Valid</string>
+    <string name="tool_rearrange_invalid_password">Kata sandi salah</string>
+    <string name="tool_rearrange_error">Kesalahan: %1$s</string>
+    <string name="tool_rearrange_history_size">Halaman disusun ulang</string>
+
+    <!-- Tool screen: Sign -->
+    <string name="tool_sign_change">GANTI</string>
+    <string name="tool_sign_loading">Menyiapkan dokumen...</string>
+    <string name="tool_sign_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_sign_select_subtitle">TANDATANGANI PDF APA SAJA</string>
+    <string name="tool_sign_save">SIMPAN PDF BERTANDA TANGAN</string>
+    <string name="tool_sign_select_page">PILIH HALAMAN UNTUK DITANDATANGANI</string>
+    <string name="tool_sign_processing">Menyusun PDF...</string>
+    <string name="tool_sign_success_title">Tanda Tangan Selesai</string>
+    <string name="tool_sign_success_sub">Tanda tangan berhasil ditempatkan</string>
+    <string name="tool_sign_history_size">Dokumen ditandatangani secara lokal</string>
+    <string name="tool_sign_invalid_password">Kata sandi salah</string>
+    <string name="tool_sign_error">Kesalahan: %1$s</string>
+    <string name="tool_sign_exported">Tanda tangan diekspor</string>
+    <string name="tool_sign_export_failed">Gagal ekspor: %1$s</string>
+    <string name="tool_sign_cancel">BATAL</string>
+    <string name="tool_sign_apply">TERAPKAN</string>
+    <string name="tool_sign_add_sign">TAMBAH TANDA TANGAN</string>
+    <string name="tool_sign_more">TAMBAH LAGI</string>
+    <string name="tool_sign_save_short">SIMPAN</string>
+    <string name="tool_sign_dialog_title">Tambah Tanda Tangan</string>
+    <string name="tool_sign_option_draw">Gambar</string>
+    <string name="tool_sign_option_upload">Unggah</string>
+    <string name="tool_sign_saved_signatures">TANDA TANGAN TERSIMPAN</string>
+    <string name="tool_sign_export_desc">Ekspor tanda tangan</string>
+    <string name="tool_sign_pad_title">Gambar Tanda Tangan</string>
+    <string name="tool_sign_save_signature">Simpan tanda tangan</string>
+    <string name="tool_sign_clear">BERSIHKAN</string>
+    <string name="tool_sign_adopt">GUNAKAN</string>
+
+    <!-- Tool screen: Watermark -->
+    <string name="tool_watermark_change">GANTI</string>
+    <string name="tool_watermark_loading">Membaca dokumen...</string>
+    <string name="tool_watermark_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_watermark_select_subtitle">BERI WATERMARK HALAMAN</string>
+    <string name="tool_watermark_save">SIMPAN PDF BERWATERMARK</string>
+    <string name="tool_watermark_select_page">PILIH HALAMAN UNTUK WATERMARK</string>
+    <string name="tool_watermark_processing">Menerapkan watermark...</string>
+    <string name="tool_watermark_success_title">Watermark Selesai</string>
+    <string name="tool_watermark_success_sub">Watermark berhasil diterapkan</string>
+    <string name="tool_watermark_history_size">Branding diterapkan secara lokal</string>
+    <string name="tool_watermark_invalid_password">Kata sandi salah</string>
+    <string name="tool_watermark_error">Kesalahan: %1$s</string>
+    <string name="tool_watermark_opacity">Opasitas</string>
+    <string name="tool_watermark_cancel">BATAL</string>
+    <string name="tool_watermark_all_pages">SEMUA HALAMAN</string>
+    <string name="tool_watermark_apply">TERAPKAN</string>
+    <string name="tool_watermark_add">TAMBAH WATERMARK</string>
+    <string name="tool_watermark_add_more">TAMBAH LAGI</string>
+    <string name="tool_watermark_save_short">SIMPAN</string>
+    <string name="tool_watermark_dialog_title">Pilih Watermark</string>
+    <string name="tool_watermark_color">WARNA</string>
+    <string name="tool_watermark_templates">TEMPLAT</string>
+    <string name="tool_watermark_template_draft">DRAF</string>
+    <string name="tool_watermark_template_confidential">RAHASIA</string>
+    <string name="tool_watermark_template_approved">DISETUJUI</string>
+    <string name="tool_watermark_text">Watermark Teks</string>
+    <string name="tool_watermark_upload_image">Unggah Gambar</string>
+    <string name="tool_watermark_text_title">Watermark Teks</string>
+    <string name="tool_watermark_text_field">Masukkan teks watermark</string>
+    <string name="tool_watermark_continue">LANJUTKAN</string>
+
+    <!-- Tool screen: Page Numbers -->
+    <string name="tool_page_numbers_change">GANTI</string>
+    <string name="tool_page_numbers_loading">Menyiapkan dokumen...</string>
+    <string name="tool_page_numbers_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_page_numbers_select_subtitle">TAMBAH NOMOR HALAMAN</string>
+    <string name="tool_page_numbers_save">SIMPAN DOKUMEN</string>
+    <string name="tool_page_numbers_processing">Menerapkan penomoran...</string>
+    <string name="tool_page_numbers_success_title">Penomoran Selesai</string>
+    <string name="tool_page_numbers_success_sub">Nomor halaman berhasil ditambahkan</string>
+    <string name="tool_page_numbers_invalid_password">Kata sandi salah</string>
+    <string name="tool_page_numbers_error">Kesalahan: %1$s</string>
+    <string name="tool_page_numbers_settings_title">PENGATURAN NOMOR HALAMAN</string>
+    <string name="tool_page_numbers_live_preview">PRATINJAU LANGSUNG</string>
+    <string name="tool_page_numbers_format_label">Format ({n})</string>
+    <string name="tool_page_numbers_color">WARNA</string>
+    <string name="tool_page_numbers_font_size">UKURAN FONT: %1$d PT</string>
+    <string name="tool_page_numbers_position">POSISI</string>
+    <string name="tool_page_numbers_select_position">PILIH POSISI</string>
+    <string name="tool_page_numbers_select_color">PILIH WARNA</string>
+    <string name="tool_page_numbers_default_format">Halaman {n}</string>
+    <string name="tool_page_numbers_position_top_left">Kiri Atas</string>
+    <string name="tool_page_numbers_position_top_center">Tengah Atas</string>
+    <string name="tool_page_numbers_position_top_right">Kanan Atas</string>
+    <string name="tool_page_numbers_position_bottom_left">Kiri Bawah</string>
+    <string name="tool_page_numbers_position_bottom_center">Tengah Bawah</string>
+    <string name="tool_page_numbers_position_bottom_right">Kanan Bawah</string>
+    <string name="tool_page_numbers_color_black">Hitam</string>
+    <string name="tool_page_numbers_color_white">Putih</string>
+    <string name="tool_page_numbers_color_red">Merah</string>
+    <string name="tool_page_numbers_color_blue">Biru</string>
+    <string name="tool_page_numbers_color_indigo">Indigo</string>
+    <string name="tool_page_numbers_color_emerald">Emerald</string>
+
+    <!-- Tool screen: Bookmarks -->
+    <string name="tool_bookmarks_change">GANTI</string>
+    <string name="tool_bookmarks_loading">Membaca markah...</string>
+    <string name="tool_bookmarks_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_bookmarks_select_subtitle">KELOLA MARKAH PDF</string>
+    <string name="tool_bookmarks_count">%1$d MARKAH</string>
+    <string name="tool_bookmarks_add">TAMBAH</string>
+    <string name="tool_bookmarks_empty">Tidak ada markah ditemukan</string>
+    <string name="tool_bookmarks_page">Halaman %1$d</string>
+    <string name="tool_bookmarks_save_pdf">SIMPAN PDF</string>
+    <string name="tool_bookmarks_extract_pages">EKSTRAK HALAMAN</string>
+    <string name="tool_bookmarks_processing">Memperbarui dokumen...</string>
+    <string name="tool_bookmarks_success_sub">Dokumen berhasil diperbarui</string>
+    <string name="tool_bookmarks_dialog_title">Tambah Markah</string>
+    <string name="tool_bookmarks_title_label">Judul</string>
+    <string name="tool_bookmarks_page_label">Halaman (1-%1$d)</string>
+    <string name="tool_bookmarks_invalid_password">Kata sandi salah</string>
+    <string name="tool_bookmarks_error">Kesalahan: %1$s</string>
+    <string name="tool_bookmarks_extraction_failed">Gagal ekstrak: %1$s</string>
+
+    <!-- Tool screen: Grayscale -->
+    <string name="tool_grayscale_change">GANTI</string>
+    <string name="tool_grayscale_loading">Membaca lapisan dokumen...</string>
+    <string name="tool_grayscale_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_grayscale_select_subtitle">GRAYSCALE PDF APA SAJA</string>
+    <string name="tool_grayscale_preview">PRATINJAU</string>
+    <string name="tool_grayscale_preview_sub">Pratinjau hitam putih instan</string>
+    <string name="tool_grayscale_action">KONVERSI &amp; SIMPAN PDF</string>
+    <string name="tool_grayscale_processing">Menerapkan filter grayscale...</string>
+    <string name="tool_grayscale_success_title">Grayscale Selesai</string>
+    <string name="tool_grayscale_success_sub">Warna dihapus dari semua elemen</string>
+    <string name="tool_grayscale_history_size">Dikonversi ke H&amp;P</string>
+    <string name="tool_grayscale_invalid_password">Kata sandi salah</string>
+    <string name="tool_grayscale_error">Kesalahan: %1$s</string>
+
+    <!-- Tool screen: Repair -->
+    <string name="tool_repair_change">GANTI</string>
+    <string name="tool_repair_loading">Menganalisis struktur...</string>
+    <string name="tool_repair_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_repair_select_subtitle">PERBAIKI STRUKTUR PDF RUSAK</string>
+    <string name="tool_repair_ready">SIAP DIPERBAIKI</string>
+    <string name="tool_repair_description">PaperKnife+ akan membangun ulang indeks PDF dan tabel referensi silang agar bisa dibuka kembali.</string>
+    <string name="tool_repair_action">PERBAIKI &amp; SIMPAN PDF</string>
+    <string name="tool_repair_processing">Membangun ulang tabel XRef...</string>
+    <string name="tool_repair_success_title">Perbaikan Selesai</string>
+    <string name="tool_repair_success_sub">Struktur berhasil dibangun ulang</string>
+    <string name="tool_repair_history_size">Dipulihkan</string>
+    <string name="tool_repair_invalid_password">Kata sandi salah</string>
+    <string name="tool_repair_error">Kesalahan: %1$s</string>
+
+    <!-- Tool screen: Compare -->
+    <string name="tool_compare_change">GANTI</string>
+    <string name="tool_compare_reset">ATUR ULANG</string>
+    <string name="tool_compare_view_sync">TAMPILAN TERSINKRON</string>
+    <string name="tool_compare_loading">Menganalisis dokumen...</string>
+    <string name="tool_compare_select_documents">PILIH DOKUMEN</string>
+    <string name="tool_compare_original">ASLI (A)</string>
+    <string name="tool_compare_revised">REVISI (B)</string>
+    <string name="tool_compare_pick_two">Pilih dua file untuk mulai membandingkan.</string>
+    <string name="tool_compare_start">MULAI PERBANDINGAN</string>
+    <string name="tool_compare_end_of_file_a">AKHIR FILE A</string>
+    <string name="tool_compare_end_of_file_b">AKHIR FILE B</string>
+    <string name="tool_compare_select_file">Pilih File</string>
+    <string name="tool_compare_invalid_password">Kata sandi salah</string>
+
+    <!-- Tool screen: PDF to Image -->
+    <string name="tool_pdf2img_change">GANTI</string>
+    <string name="tool_pdf2img_select_title">Ketuk untuk pilih PDF</string>
+    <string name="tool_pdf2img_select_subtitle">KONVERSI DOKUMEN KE GAMBAR</string>
+    <string name="tool_pdf2img_export_config">KONFIGURASI EKSPOR</string>
+    <string name="tool_pdf2img_format">FORMAT</string>
+    <string name="tool_pdf2img_format_jpg">JPG</string>
+    <string name="tool_pdf2img_format_png">PNG</string>
+    <string name="tool_pdf2img_format_webp">WebP</string>
+    <string name="tool_pdf2img_quality">KUALITAS</string>
+    <string name="tool_pdf2img_quality_standard">Standar</string>
+    <string name="tool_pdf2img_quality_hd">HD</string>
+    <string name="tool_pdf2img_quality_ultra">Ultra+</string>
+    <string name="tool_pdf2img_select_pages">PILIH HALAMAN UNTUK DIEKSPOR</string>
+    <string name="tool_pdf2img_action">Konversi %1$d halaman ke %2$s</string>
+    <string name="tool_pdf2img_processing">Merender halaman %1$d dari %2$d...</string>
+    <string name="tool_pdf2img_success_title">Gambar Diekspor</string>
+    <string name="tool_pdf2img_invalid_password">Kata sandi salah</string>
+    <string name="tool_pdf2img_error">Kesalahan: %1$s</string>
+
+    <!-- Tool screen: Image to PDF -->
+    <string name="tool_img2pdf_select_title">Ketuk untuk pilih gambar</string>
+    <string name="tool_img2pdf_select_subtitle">JPG, PNG, ATAU WEBP</string>
+    <string name="tool_img2pdf_reorder_assets">SUSUN ULANG ASET</string>
+    <string name="tool_img2pdf_images_selected">%1$d GAMBAR DIPILIH</string>
+    <string name="tool_img2pdf_original">ASLI</string>
+    <string name="tool_img2pdf_a4">KERTAS A4</string>
+    <string name="tool_img2pdf_position">POSISI: %1$d</string>
+    <string name="tool_img2pdf_action">Buat PDF dari %1$d gambar</string>
+    <string name="tool_img2pdf_processing">Mengemas dokumen resolusi tinggi...</string>
+    <string name="tool_img2pdf_success_title">PDF Dibuat</string>
+    <string name="tool_img2pdf_success_sub">Gambar digabung ke dokumen</string>
+    <string name="tool_img2pdf_created_name">PDF Dibuat</string>
+    <string name="tool_img2pdf_error">Kesalahan: %1$s</string>
+    <!-- TODO: translate Image to PDF page size strings -->
+    <string name="tool_img2pdf_letter">LETTER</string>
+    <string name="tool_img2pdf_legal">LEGAL</string>
+    <string name="tool_img2pdf_custom">CUSTOM</string>
+    <string name="tool_img2pdf_unit_mm">MM</string>
+    <string name="tool_img2pdf_unit_in">IN</string>
+    <string name="tool_img2pdf_width">WIDTH</string>
+    <string name="tool_img2pdf_height">HEIGHT</string>
+    <string name="tool_img2pdf_custom_error">Enter a size between %1$s and %2$s %3$s</string>
+    <string name="tool_img2pdf_page_size">PAGE SIZE</string>
+    <string name="tool_img2pdf_size_original">Original image size</string>
+    <string name="tool_img2pdf_size_a4">A4 · 210 × 297 mm</string>
+    <string name="tool_img2pdf_size_letter">Letter · 216 × 279 mm</string>
+    <string name="tool_img2pdf_size_legal">Legal · 216 × 356 mm</string>
+    <string name="tool_img2pdf_size_custom">%1$s × %2$s %3$s</string>
+    <string name="tool_img2pdf_add_more">ADD MORE</string>
+    <string name="tool_img2pdf_clear_all">CLEAR</string>
+    <string name="tool_img2pdf_tap_reorder">TAP AN IMAGE TO REORDER</string>
+    <string name="tool_img2pdf_position_of">POSITION %1$d OF %2$d</string>
+    <string name="tool_img2pdf_move_up">Move earlier</string>
+    <string name="tool_img2pdf_move_down">Move later</string>
+    <string name="tool_img2pdf_done_reorder">Finish reordering</string>
+    <string name="tool_img2pdf_remove_image">Remove image</string>
+    <string name="tool_img2pdf_image_desc">Image %1$d</string>
+    <string name="tool_img2pdf_custom_size">CUSTOM SIZE</string>
+    <string name="tool_img2pdf_custom_hint">Valid size: %1$s–%2$s %3$s</string>
+    <string name="tool_img2pdf_success_sub_size">Images merged into %1$s</string>
+
+    <!-- Tool screen: PDF to ZIP -->
+    <string name="tool_pdf2zip_change">GANTI</string>
+    <string name="tool_pdf2zip_loading">Menyiapkan dokumen...</string>
+    <string name="tool_pdf2zip_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_pdf2zip_select_subtitle">BUAT ARSIP HALAMAN</string>
+    <string name="tool_pdf2zip_archive_info">INFO ARSIP</string>
+    <string name="tool_pdf2zip_archive_desc">Gabungkan semua halaman dokumen sebagai PDF terpisah ke satu arsip ZIP.</string>
+    <string name="tool_pdf2zip_action">KONVERSI &amp; SIMPAN ZIP</string>
+    <string name="tool_pdf2zip_processing">Mengarsipkan halaman %1$d dari %2$d...</string>
+    <string name="tool_pdf2zip_success_title">Arsip Dibuat</string>
+    <string name="tool_pdf2zip_read_failed">Gagal membaca file sumber</string>
+    <string name="tool_pdf2zip_invalid_password">Kata sandi salah</string>
+    <string name="tool_pdf2zip_error">Kesalahan: %1$s</string>
+
+    <!-- Tool screen: Extract Images -->
+    <string name="tool_extract_images_change">GANTI</string>
+    <string name="tool_extract_images_loading">Menyiapkan dokumen...</string>
+    <string name="tool_extract_images_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_extract_images_select_subtitle">EKSTRAK ASET DARI PDF</string>
+    <string name="tool_extract_images_ready">SIAP EKSTRAK ASET</string>
+    <string name="tool_extract_images_description">Ambil dan simpan semua file gambar mentah dari dokumen.</string>
+    <string name="tool_extract_images_action">EKSTRAK GAMBAR (ZIP)</string>
+    <string name="tool_extract_images_processing">Mengambil aset gambar...</string>
+    <string name="tool_extract_images_success_title">Ekstraksi Selesai</string>
+    <string name="tool_extract_images_no_images">Tidak ada gambar ditemukan di PDF</string>
+    <string name="tool_extract_images_bitmap_null">Bitmap kosong</string>
+    <string name="tool_extract_images_invalid_password">Kata sandi salah</string>
+    <string name="tool_extract_images_error">Kesalahan: %1$s</string>
+
+    <!-- Tool screen: PDF to Text -->
+    <string name="tool_pdf2text_change">GANTI</string>
+    <string name="tool_pdf2text_loading">Menyiapkan dokumen...</string>
+    <string name="tool_pdf2text_select_title">Ketuk untuk pilih PDF</string>
+    <string name="tool_pdf2text_select_subtitle">EKSTRAK DATA TEKS</string>
+    <string name="tool_pdf2text_ready">SIAP EKSTRAK</string>
+    <string name="tool_pdf2text_description">Pindai lapisan teks PDF dan hasilkan file .txt polos.</string>
+    <string name="tool_pdf2text_action">EKSTRAK TEKS</string>
+    <string name="tool_pdf2text_processing">Membaca lapisan teks...</string>
+    <string name="tool_pdf2text_extracted">KONTEN DIEKSTRAK</string>
+    <string name="tool_pdf2text_chars">%1$d KARAKTER DITEMUKAN</string>
+    <string name="tool_pdf2text_copied">Disalin ke clipboard</string>
+    <string name="tool_pdf2text_saved">Disimpan sebagai TXT</string>
+    <string name="tool_pdf2text_no_text">Tidak ada teks terdeteksi. Dokumen mungkin hasil pindaian resolusi tinggi.</string>
+    <string name="tool_pdf2text_done">SELESAI</string>
+    <string name="tool_pdf2text_clipboard_label">Teks PDF</string>
+    <string name="tool_pdf2text_page_marker">--- HALAMAN %1$d ---</string>
+    <string name="tool_pdf2text_history_size">%1$d karakter</string>
+    <string name="tool_pdf2text_error">Kesalahan: %1$s</string>
+    <string name="tool_pdf2text_invalid_password">Kata sandi salah</string>
+    <string name="tool_pdf2text_save_failed">Tidak dapat menyimpan file teks</string>
+
+    <!-- Tool screen: Metadata -->
+    <string name="tool_metadata_change">GANTI</string>
+    <string name="tool_metadata_loading">Membaca properti file...</string>
+    <string name="tool_metadata_select_title">Ketuk untuk pilih file</string>
+    <string name="tool_metadata_select_subtitle">EDIT PROPERTI PDF</string>
+    <string name="tool_metadata_group_core">METADATA INTI</string>
+    <string name="tool_metadata_group_additional">TAG TAMBAHAN</string>
+    <string name="tool_metadata_group_source">MESIN SUMBER</string>
+    <string name="tool_metadata_label_title">Judul</string>
+    <string name="tool_metadata_label_author">Penulis</string>
+    <string name="tool_metadata_label_subject">Subjek</string>
+    <string name="tool_metadata_label_keywords">Kata Kunci</string>
+    <string name="tool_metadata_label_creator">Pembuat</string>
+    <string name="tool_metadata_label_producer">Produser</string>
+    <string name="tool_metadata_save">SIMPAN PROPERTI</string>
+    <string name="tool_metadata_processing">Memperbarui metadata dokumen...</string>
+    <string name="tool_metadata_success_title">Properti Diperbarui</string>
+    <string name="tool_metadata_success_sub">Metadata dokumen disimpan</string>
+    <string name="tool_metadata_history_size">Properti diedit</string>
+    <string name="tool_metadata_invalid_password">Kata sandi salah</string>
+    <string name="tool_metadata_error">Kesalahan: %1$s</string>
+
+    <!-- Preview batch: machine translated (AI), needs native review -->
+
+    <!-- Viewer: UltraPreview -->
+    <string name="preview_loading_document">Memuat Tampilan Dokumen...</string>
+    <string name="preview_pdf_viewer">PENAMPIL PDF</string>
+    <string name="preview_pages_suffix">\u0020/ %1$d HALAMAN</string>
+    <string name="preview_find_in_document">Cari di dokumen</string>
+    <string name="preview_action_print">Cetak</string>
+    <string name="preview_action_share_pdf">Bagikan PDF</string>
+    <string name="preview_new_task">Tugas baru</string>
+    <string name="preview_previous_match">Kecocokan sebelumnya</string>
+    <string name="preview_next_match">Kecocokan berikutnya</string>
+    <string name="preview_close_search">Tutup pencarian</string>
+    <string name="preview_page_content_description">Halaman %1$d</string>
+    <string name="preview_jump_title">Ke Halaman</string>
+    <string name="preview_page_number">Nomor Halaman (1-%1$d)</string>
+    <string name="preview_go">LANJUT</string>
+    <string name="preview_cancel">BATAL</string>
+    <string name="preview_error_share_failed">Tidak bisa membagikan file</string>
+    <string name="preview_error_print_failed">Tidak bisa mencetak file</string>
+    <string name="preview_error_load_failed">Gagal memuat dokumen</string>
+    <string name="preview_error_open_link">Tidak bisa membuka tautan</string>
+
+    <!-- Viewer: PageLightbox -->
+    <string name="lightbox_page_counter">%1$d / %2$d</string>
+    <string name="lightbox_select">PILIH</string>
+    <string name="lightbox_selected">DIPILIH</string>
+    <string name="lightbox_error_share_failed">Tidak bisa membagikan file ini</string>
+
+    <!-- Viewer: UnifiedPdfPreview -->
+    <string name="unified_preview_document_cover">Sampul Dokumen</string>
+    <string name="unified_preview_drag_drop_soon">SERET &amp; LEPAS SEGERA HADIR</string>
+    <string name="unified_preview_page_content_description">Halaman %1$d</string>
+
+    <!-- Viewer: SynchronizedComparison -->
+    <string name="comparison_back_to_edit">Kembali ke Edit</string>
+    <string name="comparison_title">Pratinjau Perbandingan</string>
+    <string name="comparison_subtitle">SEBELUM (KIRI) VS SESUDAH (KANAN)</string>
+    <string name="comparison_commit">TERAPKAN</string>
+
+
+</resources>

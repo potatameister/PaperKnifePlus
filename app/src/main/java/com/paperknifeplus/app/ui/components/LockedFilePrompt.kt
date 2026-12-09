@@ -44,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.paperknifeplus.app.R
 import kotlinx.coroutines.delay
 
 /**
@@ -78,6 +81,7 @@ fun LockedFilePrompt(
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         delay(160)
@@ -92,13 +96,13 @@ fun LockedFilePrompt(
             errorMessage = null
         } else if (wasLoading) {
             wasLoading = false
-            errorMessage = "That password did not work. Try again."
+            errorMessage = context.getString(R.string.error_wrong_password)
         }
     }
 
     fun submit() {
         if (password.isBlank()) {
-            errorMessage = "Enter the PDF password first."
+            errorMessage = context.getString(R.string.error_enter_password_first)
             return
         }
         keyboardController?.hide()
@@ -140,7 +144,7 @@ fun LockedFilePrompt(
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text(
-                            text = "Password required",
+                            text = stringResource(R.string.common_password_required),
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -148,7 +152,7 @@ fun LockedFilePrompt(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "This PDF is locked",
+                            text = stringResource(R.string.common_pdf_locked),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -196,8 +200,8 @@ fun LockedFilePrompt(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
-                    label = { Text("PDF password") },
-                    placeholder = { Text("Enter password") },
+                    label = { Text(stringResource(R.string.common_pdf_password_label)) },
+                    placeholder = { Text(stringResource(R.string.common_enter_password_placeholder)) },
                     singleLine = true,
                     enabled = !isLoading,
                     isError = errorMessage != null,
@@ -225,9 +229,9 @@ fun LockedFilePrompt(
                                     Icons.Filled.Visibility
                                 },
                                 contentDescription = if (showPassword) {
-                                    "Hide password"
+                                    stringResource(R.string.a11y_hide_password)
                                 } else {
-                                    "Show password"
+                                    stringResource(R.string.a11y_show_password)
                                 },
                                 modifier = Modifier.size(19.dp)
                             )
@@ -279,7 +283,7 @@ fun LockedFilePrompt(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "UNLOCKING...",
+                            text = stringResource(R.string.common_unlocking),
                             fontWeight = FontWeight.Black,
                             fontSize = 12.sp,
                             letterSpacing = 0.5.sp
@@ -292,7 +296,7 @@ fun LockedFilePrompt(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "UNLOCK PDF",
+                            text = stringResource(R.string.common_unlock_pdf),
                             fontWeight = FontWeight.Black,
                             fontSize = 12.sp,
                             letterSpacing = 0.5.sp
@@ -312,7 +316,7 @@ fun LockedFilePrompt(
                         enabled = !isLoading
                     ) {
                         Text(
-                            text = "Cancel",
+                            text = stringResource(R.string.common_cancel),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
@@ -321,7 +325,7 @@ fun LockedFilePrompt(
                 }
 
                 Text(
-                    text = "Passwords are checked on your device and never leave it.",
+                    text = stringResource(R.string.common_password_privacy_note),
                     modifier = Modifier.fillMaxWidth(),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,

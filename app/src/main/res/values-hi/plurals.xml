@@ -1,0 +1,111 @@
+<resources>
+    <plurals name="pages_selected">
+        <item quantity="one">%d पेज चुना गया</item>
+        <item quantity="other">%d पेज चुने गए</item>
+    </plurals>
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d पेज</item>
+        <item quantity="other">%1$d पेज</item>
+    </plurals>
+
+    <plurals name="tools_pages_ready">
+        <item quantity="one">%1$d पेज · प्रोसेस के लिए तैयार</item>
+        <item quantity="other">%1$d पेज · प्रोसेस के लिए तैयार</item>
+    </plurals>
+    <plurals name="tools_result_count">
+        <item quantity="one">%1$d नतीजा</item>
+        <item quantity="other">%1$d नतीजे</item>
+    </plurals>
+
+    <plurals name="about_supporters_desc">
+        <item quantity="one">%1$d सहयोगी जिसने यह मुमकिन बनाया</item>
+        <item quantity="other">%1$d सहयोगी जिन्होंने यह मुमकिन बनाया</item>
+    </plurals>
+    <plurals name="about_hall_people">
+        <item quantity="one">%1$d व्यक्ति जिसने PaperKnife+ को मुमकिन बनाया।</item>
+        <item quantity="other">%1$d लोग जिन्होंने PaperKnife+ को मुमकिन बनाया।</item>
+    </plurals>
+
+    <plurals name="tool_merge_action_merge">
+        <item quantity="one">%1$d फ़ाइल मर्ज करें</item>
+        <item quantity="other">%1$d फ़ाइलें मर्ज करें</item>
+    </plurals>
+    <plurals name="tool_merge_success_sub">
+        <item quantity="one">%1$d दस्तावेज़ सफलतापूर्वक जोड़ा गया</item>
+        <item quantity="other">%1$d दस्तावेज़ सफलतापूर्वक जोड़े गए</item>
+    </plurals>
+    <plurals name="tool_merge_history_size">
+        <item quantity="one">%1$d फ़ाइल जोड़ी गई</item>
+        <item quantity="other">%1$d फ़ाइलें जोड़ी गईं</item>
+    </plurals>
+    <plurals name="tool_split_extract_action">
+        <item quantity="one">%1$d पेज निकालें</item>
+        <item quantity="other">%1$d पेज निकालें</item>
+    </plurals>
+    <plurals name="tool_split_history_size">
+        <item quantity="one">%1$d पेज निकाला गया</item>
+        <item quantity="other">%1$d पेज निकाले गए</item>
+    </plurals>
+    <plurals name="tool_protect_file_meta">
+        <item quantity="one">%1$s • %2$d पेज</item>
+        <item quantity="other">%1$s • %2$d पेज</item>
+    </plurals>
+    <plurals name="tool_unlock_file_meta">
+        <item quantity="one">%1$s • %2$d पेज</item>
+        <item quantity="other">%1$s • %2$d पेज</item>
+    </plurals>
+    <plurals name="tool_delete_action">
+        <item quantity="one">%1$d पेज हटाएँ</item>
+        <item quantity="other">%1$d पेज हटाएँ</item>
+    </plurals>
+    <plurals name="tool_delete_history_size">
+        <item quantity="one">%1$d पेज हटाया गया</item>
+        <item quantity="other">%1$d पेज हटाए गए</item>
+    </plurals>
+
+    <plurals name="tool_pdf2img_history_size">
+        <item quantity="one">%1$d इमेज</item>
+        <item quantity="other">%1$d इमेज</item>
+    </plurals>
+    <plurals name="tool_pdf2img_success_sub">
+        <item quantity="one">%1$d पेज ZIP में सेव हुआ</item>
+        <item quantity="other">%1$d पेज ZIP में सेव हुए</item>
+    </plurals>
+    <plurals name="tool_img2pdf_history_size">
+        <item quantity="one">%1$d इमेज</item>
+        <item quantity="other">%1$d इमेज</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_file_meta">
+        <item quantity="one">%1$s • %2$d पेज</item>
+        <item quantity="other">%1$s • %2$d पेज</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_success_sub">
+        <item quantity="one">%1$d अलग पेज ZIP में सेव हुआ</item>
+        <item quantity="other">%1$d अलग पेज ZIP में सेव हुए</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_history_size">
+        <item quantity="one">%1$d पेज आर्काइव हुआ</item>
+        <item quantity="other">%1$d पेज आर्काइव हुए</item>
+    </plurals>
+    <plurals name="tool_extract_images_file_meta">
+        <item quantity="one">%1$s • %2$d पेज</item>
+        <item quantity="other">%1$s • %2$d पेज</item>
+    </plurals>
+    <plurals name="tool_extract_images_success_sub">
+        <item quantity="one">दस्तावेज़ में %1$d एसेट मिला</item>
+        <item quantity="other">दस्तावेज़ में %1$d एसेट मिले</item>
+    </plurals>
+    <plurals name="tool_extract_images_history_size">
+        <item quantity="one">%1$d एसेट</item>
+        <item quantity="other">%1$d एसेट</item>
+    </plurals>
+
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">%1$d इमेज नहीं निकाली जा सकी</item>
+        <item quantity="other">%1$d इमेज नहीं निकाली जा सकीं</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d बुकमार्क का पेज नहीं था; पेज 1 इस्तेमाल किया गया</item>
+        <item quantity="other">%1$d बुकमार्क के पेज नहीं थे; पेज 1 इस्तेमाल किया गया</item>
+    </plurals>
+</resources>

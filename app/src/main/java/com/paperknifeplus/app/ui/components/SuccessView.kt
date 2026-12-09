@@ -13,15 +13,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 
 @Composable
 fun SuccessView(
-    message: String = "Task Complete",
-    subMessage: String = "Saved successfully",
+    message: String = stringResource(R.string.common_task_complete),
+    subMessage: String = stringResource(R.string.common_saved_successfully),
     processingTime: String = "",
     onDone: () -> Unit,
     onProcessMore: () -> Unit,
@@ -62,7 +64,7 @@ fun SuccessView(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        "DONE IN $processingTime",
+                        stringResource(R.string.common_done_in, processingTime),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         color = Color(0xFF06D6A0),
@@ -85,7 +87,7 @@ fun SuccessView(
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
             ) {
-                Text("PROCESS ANOTHER FILE", fontWeight = FontWeight.Black, color = Color.White, letterSpacing = 0.5.sp)
+                Text(stringResource(R.string.common_process_another_file), fontWeight = FontWeight.Black, color = Color.White, letterSpacing = 0.5.sp)
             }
 
             if (showPreviewButton) {
@@ -104,7 +106,9 @@ fun SuccessView(
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        if (onPreview != null) "OPEN PREVIEW" else "PREVIEW (UNAVAILABLE)",
+                        stringResource(
+                            if (onPreview != null) R.string.common_open_preview else R.string.common_preview_unavailable
+                        ),
                         fontWeight = FontWeight.Bold,
                         color = if (onPreview != null) accentColor else Color.Gray
                     )
@@ -115,7 +119,7 @@ fun SuccessView(
                 onClick = onDone,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
-                Text("BACK TO TOOLS CATALOG", fontWeight = FontWeight.Black, color = Color.Gray, fontSize = 11.sp, letterSpacing = 1.sp)
+                Text(stringResource(R.string.common_back_to_tools_catalog), fontWeight = FontWeight.Black, color = Color.Gray, fontSize = 11.sp, letterSpacing = 1.sp)
             }
         }
     }

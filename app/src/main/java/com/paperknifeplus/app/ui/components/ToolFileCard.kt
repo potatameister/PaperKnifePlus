@@ -17,10 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 
 /**
  * Compact file summary used at the top of tool configuration screens.
@@ -63,7 +66,11 @@ fun ToolFileCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "$fileSize • $pageCount PAGES",
+                    text = stringResource(
+                        R.string.common_file_meta,
+                        fileSize,
+                        pluralStringResource(R.plurals.common_page_count, pageCount, pageCount)
+                    ),
                     fontSize = 10.sp,
                     color = Color.Gray,
                     maxLines = 1

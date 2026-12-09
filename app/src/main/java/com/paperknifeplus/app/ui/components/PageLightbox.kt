@@ -30,19 +30,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import coil.ImageLoader
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import com.paperknifeplus.app.data.image.PdfPageFetcher
 import com.paperknifeplus.app.data.image.PdfPageRequest
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -70,13 +69,6 @@ fun PageLightbox(
     val pagerState = rememberPagerState(initialPage = initialPage) { totalCount }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val view = LocalView.current
-    val navBarPx = remember(view) {
-        ViewCompat.getRootWindowInsets(view)
-            ?.getInsets(WindowInsetsCompat.Type.navigationBars())
-            ?.bottom ?: 0
-    }
-    val navBarPadding = with(density) { navBarPx.toDp() }
     
     var showJumpDialog by remember { mutableStateOf(false) }
     var jumpPageInput by remember { mutableStateOf("") }
@@ -318,9 +310,9 @@ fun PageLightbox(
                                     putExtra(Intent.EXTRA_STREAM, uri)
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "Share PDF"))
+                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.preview_action_share_pdf)))
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Cannot share this file", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.lightbox_error_share_failed), Toast.LENGTH_SHORT).show()
                             }
                         }, modifier = Modifier.background(Color.White.copy(0.1f), CircleShape)) {
                             Icon(Icons.Filled.Share, null, tint = Color.White)
@@ -335,7 +327,7 @@ fun PageLightbox(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                "${pagerState.currentPage + 1} / $totalCount",
+                                stringResource(R.string.lightbox_page_counter, pagerState.currentPage + 1, totalCount),
                                 color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Black,
@@ -350,12 +342,12 @@ fun PageLightbox(
             if (showJumpDialog) {
                 AlertDialog(
                     onDismissRequest = { showJumpDialog = false },
-                    title = { Text("Go to Page", fontWeight = FontWeight.Black) },
+                    title = { Text(stringResource(R.string.preview_jump_title), fontWeight = FontWeight.Black) },
                     text = {
                         OutlinedTextField(
                             value = jumpPageInput,
                             onValueChange = { if (it.all { char -> char.isDigit() }) jumpPageInput = it },
-                            label = { Text("Page Number (1-$totalCount)") },
+                            label = { Text(stringResource(R.string.preview_page_number, totalCount)) },
                             singleLine = true,
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
@@ -377,10 +369,10 @@ fun PageLightbox(
                                 scope.launch { pagerState.scrollToPage(pageNum - 1) }
                                 showJumpDialog = false
                             }
-                        }) { Text("GO", fontWeight = FontWeight.Black, color = PaperPink) }
+                        }) { Text(stringResource(R.string.preview_go), fontWeight = FontWeight.Black, color = PaperPink) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showJumpDialog = false }) { Text("CANCEL", color = Color.Gray) }
+                        TextButton(onClick = { showJumpDialog = false }) { Text(stringResource(R.string.preview_cancel), color = Color.Gray) }
                     },
                     shape = RoundedCornerShape(28.dp),
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -404,7 +396,7 @@ fun PageLightbox(
                             Icon(Icons.Filled.Check, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (isSelected) "SELECTED" else "SELECT", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        Text(stringResource(if (isSelected) R.string.lightbox_selected else R.string.lightbox_select), fontSize = 11.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
@@ -415,7 +407,7 @@ fun PageLightbox(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(bottom = navBarPadding + 12.dp)
+                        .padding(bottom = 12.dp)
                 ) {
                     bottomBar?.invoke(this, pagerState.currentPage)
                 }
@@ -426,7 +418,7 @@ fun PageLightbox(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = navBarPadding + 36.dp)
+                        .padding(bottom = 36.dp)
                         .background(Color.Black.copy(0.5f), RoundedCornerShape(24.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),

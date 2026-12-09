@@ -18,10 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -114,12 +116,12 @@ fun GrayscaleView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Grayscale", "Converted to B&W", ToolCatalog.icon("grayscale"), saveUri, pageCount)
+                        SessionManager.addEntry(fileName, context.getString(R.string.tool_grayscale_name), "grayscale", context.getString(R.string.tool_grayscale_history_size), ToolCatalog.icon("grayscale"), saveUri, pageCount)
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_grayscale_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -135,7 +137,7 @@ fun GrayscaleView(
                 ToolTopBar(
                     toolId = "grayscale",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_grayscale_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -144,7 +146,7 @@ fun GrayscaleView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Reading document layers...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_grayscale_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -152,8 +154,8 @@ fun GrayscaleView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("grayscale"),
-                            title = "Tap to enter file",
-                            subtitle = "GRAYSCALE ANY PDF DOCUMENT",
+                            title = stringResource(R.string.tool_grayscale_select_title),
+                            subtitle = stringResource(R.string.tool_grayscale_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)
                         )
@@ -199,8 +201,8 @@ fun GrayscaleView(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("PREVIEW", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.sp)
-                                        Text("Instant black and white preview", fontSize = 11.sp, color = Color.Gray)
+                                        Text(stringResource(R.string.tool_grayscale_preview), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.sp)
+                                        Text(stringResource(R.string.tool_grayscale_preview_sub), fontSize = 11.sp, color = Color.Gray)
                                     }
                                     Switch(
                                         checked = isLivePreview, 
@@ -221,7 +223,7 @@ fun GrayscaleView(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("CONVERT & SAVE PDF", fontWeight = FontWeight.Black)
+                                Text(stringResource(R.string.tool_grayscale_action), fontWeight = FontWeight.Black)
                             }
                             Spacer(Modifier.height(32.dp))
                         }
@@ -231,7 +233,7 @@ fun GrayscaleView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = if (unlockPassword.isEmpty()) null else unlockPassword,
-                            text = "Applying grayscale filter...",
+                            text = stringResource(R.string.tool_grayscale_processing),
                             current = progressPage,
                             total = pageCount,
                             showWarning = showLoadingWarning
@@ -239,8 +241,8 @@ fun GrayscaleView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Grayscale Complete",
-                            subMessage = "Colors removed from all elements",
+                            message = stringResource(R.string.tool_grayscale_success_title),
+                            subMessage = stringResource(R.string.tool_grayscale_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { selectedUri = null; unlockPassword = ""; currentState = ToolState.SELECTING },
@@ -272,7 +274,7 @@ fun GrayscaleView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) { 
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_grayscale_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false 
                                 }
                             }

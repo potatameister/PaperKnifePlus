@@ -1,0 +1,117 @@
+<resources>
+    <!-- Portuguese (Brazil) (pt-rBR) — machine translated (AI), needs native review. -->
+    <plurals name="pages_selected">
+        <item quantity="one">%d página selecionada</item>
+        <item quantity="other">%d páginas selecionadas</item>
+    </plurals>
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d PÁGINA</item>
+        <item quantity="other">%1$d PÁGINAS</item>
+    </plurals>
+
+    <!-- Tools screen -->
+    <plurals name="tools_pages_ready">
+        <item quantity="one">%1$d página · pronta para processar</item>
+        <item quantity="other">%1$d páginas · prontas para processar</item>
+    </plurals>
+    <plurals name="tools_result_count">
+        <item quantity="one">%1$d RESULTADO</item>
+        <item quantity="other">%1$d RESULTADOS</item>
+    </plurals>
+
+    <!-- About screen -->
+    <plurals name="about_supporters_desc">
+        <item quantity="one">%1$d apoiador que tornou isso possível</item>
+        <item quantity="other">%1$d apoiadores que tornaram isso possível</item>
+    </plurals>
+    <plurals name="about_hall_people">
+        <item quantity="one">%1$d pessoa que tornou o PaperKnife+ possível.</item>
+        <item quantity="other">%1$d pessoas que tornaram o PaperKnife+ possível.</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4a -->
+    <plurals name="tool_merge_action_merge">
+        <item quantity="one">MESCLAR %1$d ARQUIVO</item>
+        <item quantity="other">MESCLAR %1$d ARQUIVOS</item>
+    </plurals>
+    <plurals name="tool_merge_success_sub">
+        <item quantity="one">%1$d documento unido com sucesso</item>
+        <item quantity="other">%1$d documentos unidos com sucesso</item>
+    </plurals>
+    <plurals name="tool_merge_history_size">
+        <item quantity="one">%1$d arquivo unido</item>
+        <item quantity="other">%1$d arquivos unidos</item>
+    </plurals>
+    <plurals name="tool_split_extract_action">
+        <item quantity="one">EXTRAIR %1$d PÁGINA</item>
+        <item quantity="other">EXTRAIR %1$d PÁGINAS</item>
+    </plurals>
+    <plurals name="tool_split_history_size">
+        <item quantity="one">%1$d página extraída</item>
+        <item quantity="other">%1$d páginas extraídas</item>
+    </plurals>
+    <plurals name="tool_protect_file_meta">
+        <item quantity="one">%1$s • %2$d PÁGINA</item>
+        <item quantity="other">%1$s • %2$d PÁGINAS</item>
+    </plurals>
+    <plurals name="tool_unlock_file_meta">
+        <item quantity="one">%1$s • %2$d PÁGINA</item>
+        <item quantity="other">%1$s • %2$d PÁGINAS</item>
+    </plurals>
+    <plurals name="tool_delete_action">
+        <item quantity="one">EXCLUIR %1$d PÁGINA</item>
+        <item quantity="other">EXCLUIR %1$d PÁGINAS</item>
+    </plurals>
+    <plurals name="tool_delete_history_size">
+        <item quantity="one">%1$d página removida</item>
+        <item quantity="other">%1$d páginas removidas</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4b -->
+    <plurals name="tool_pdf2img_history_size">
+        <item quantity="one">%1$d imagem</item>
+        <item quantity="other">%1$d imagens</item>
+    </plurals>
+    <plurals name="tool_pdf2img_success_sub">
+        <item quantity="one">%1$d página salva no ZIP</item>
+        <item quantity="other">%1$d páginas salvas no ZIP</item>
+    </plurals>
+    <plurals name="tool_img2pdf_history_size">
+        <item quantity="one">%1$d imagem</item>
+        <item quantity="other">%1$d imagens</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_file_meta">
+        <item quantity="one">%1$s • %2$d PÁGINA</item>
+        <item quantity="other">%1$s • %2$d PÁGINAS</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_success_sub">
+        <item quantity="one">%1$d página individual salva no ZIP</item>
+        <item quantity="other">%1$d páginas individuais salvas no ZIP</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_history_size">
+        <item quantity="one">%1$d página arquivada</item>
+        <item quantity="other">%1$d páginas arquivadas</item>
+    </plurals>
+    <plurals name="tool_extract_images_file_meta">
+        <item quantity="one">%1$s • %2$d PÁGINA</item>
+        <item quantity="other">%1$s • %2$d PÁGINAS</item>
+    </plurals>
+    <plurals name="tool_extract_images_success_sub">
+        <item quantity="one">%1$d ativo encontrado no documento</item>
+        <item quantity="other">%1$d ativos encontrados no documento</item>
+    </plurals>
+    <plurals name="tool_extract_images_history_size">
+        <item quantity="one">%1$d ativo</item>
+        <item quantity="other">%1$d ativos</item>
+    </plurals>
+
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">Não foi possível extrair %1$d imagem</item>
+        <item quantity="other">Não foi possível extrair %1$d imagens</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d favorito sem página; usando a página 1</item>
+        <item quantity="other">%1$d favoritos sem página; usando a página 1</item>
+    </plurals>
+
+</resources>

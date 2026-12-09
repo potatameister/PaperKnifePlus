@@ -26,10 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -86,7 +89,7 @@ fun UnlockView(
                     }
                 } else {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "File is not encrypted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.tool_unlock_not_encrypted), Toast.LENGTH_SHORT).show()
                         isFileLoading = false
                     }
                 }
@@ -111,12 +114,24 @@ fun UnlockView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Unlock", "Decrypted", ToolCatalog.icon("unlock"), saveUri, pageCount)
+                        SessionManager.addEntry(
+                            fileName,
+                            context.getString(R.string.tool_unlock_name),
+                            "unlock",
+                            context.getString(R.string.tool_unlock_history_size),
+                            ToolCatalog.icon("unlock"),
+                            saveUri,
+                            pageCount
+                        )
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.tool_unlock_error, e.message),
+                            Toast.LENGTH_LONG
+                        ).show()
                         currentState = ToolState.SELECTING
                     }
                 }
@@ -138,7 +153,7 @@ fun UnlockView(
                 fileToUnlock = fileName
                 isFileLoading = false
             } else {
-                Toast.makeText(context, "File is not encrypted", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.tool_unlock_not_encrypted), Toast.LENGTH_SHORT).show()
                 isFileLoading = false
             }
         }
@@ -150,7 +165,7 @@ fun UnlockView(
                 ToolTopBar(
                     toolId = "unlock",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_unlock_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -159,7 +174,7 @@ fun UnlockView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Preparing document...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_unlock_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -167,8 +182,8 @@ fun UnlockView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("unlock"),
-                            title = "Tap to select locked file",
-                            subtitle = "REMOVE PASSWORD PROTECTION",
+                            title = stringResource(R.string.tool_unlock_select_title),
+                            subtitle = stringResource(R.string.tool_unlock_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -192,11 +207,11 @@ fun UnlockView(
                             
                             Spacer(Modifier.height(12.dp))
                             Text(fileName, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("$fileSize • $pageCount PAGES", fontSize = 10.sp, color = Color.Gray)
+                            Text(pluralStringResource(R.plurals.tool_unlock_file_meta, pageCount, fileSize, pageCount), fontSize = 10.sp, color = Color.Gray)
                             
                             Spacer(Modifier.height(20.dp))
-                            Text("DOCUMENT UNLOCKED", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.2.sp)
-                            Text("Ready to save without restrictions.", color = Color.Gray, fontSize = 11.sp)
+                            Text(stringResource(R.string.tool_unlock_unlocked_title), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.2.sp)
+                            Text(stringResource(R.string.tool_unlock_ready), color = Color.Gray, fontSize = 11.sp)
                             
                             Spacer(Modifier.height(32.dp))
                             Button(
@@ -208,7 +223,7 @@ fun UnlockView(
                                 shape = RoundedCornerShape(20.dp), 
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("SAVE UNRESTRICTED PDF", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(stringResource(R.string.tool_unlock_action), fontWeight = FontWeight.Black, color = Color.White)
                             }
                             Spacer(Modifier.height(32.dp))
                         }
@@ -218,7 +233,7 @@ fun UnlockView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = password,
-                            text = "Decrypting document...",
+                            text = stringResource(R.string.tool_unlock_processing),
                             current = 0,
                             total = 0,
                             showWarning = showLoadingWarning
@@ -226,8 +241,8 @@ fun UnlockView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "File Unlocked",
-                            subMessage = "Password protection removed",
+                            message = stringResource(R.string.tool_unlock_success_title),
+                            subMessage = stringResource(R.string.tool_unlock_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -263,7 +278,7 @@ fun UnlockView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) { 
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_unlock_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false 
                                 }
                             }

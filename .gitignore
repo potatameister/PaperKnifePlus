@@ -26,3 +26,6 @@ keystore.jks
 *.pem
 !fastlane/metadata/**/*.pem
 play-store-assets/
+
+# Promo art sources (local only — SVG/PNG masters + promo JPGs stay on disk)
+fastlane/metadata/android/en-US/images/promo/

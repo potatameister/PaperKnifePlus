@@ -30,9 +30,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDResources
@@ -110,6 +113,7 @@ fun ExtractImagesView(
             val startTime = System.currentTimeMillis()
             scope.launch(Dispatchers.IO) {
                 try {
+                    var failedImages = 0
                     context.contentResolver.openOutputStream(saveUri)?.use { outputStream ->
                         ZipOutputStream(outputStream).use { zipOut ->
                             context.contentResolver.openInputStream(selectedUri!!)?.use { inputStream ->
@@ -142,7 +146,7 @@ fun ExtractImagesView(
                                                         bitmap.compress(format, 90, zipOut)
                                                         bitmap.recycle()
                                                     } else {
-                                                        throw Exception("Bitmap null")
+                                                        throw Exception(context.getString(R.string.tool_extract_images_bitmap_null))
                                                     }
                                                 } catch (e: Exception) {
                                                     // FALLBACK: Raw stream dump for JPX or complex encodings
@@ -156,7 +160,9 @@ fun ExtractImagesView(
                                             } else if (xobject is PDFormXObject) {
                                                 extractFromResources(xobject.resources, pIdx)
                                             }
-                                        } catch (e: Exception) { }
+                                        } catch (e: Exception) {
+                                            failedImages++
+                                        }
                                     }
                                 }
 
@@ -165,7 +171,7 @@ fun ExtractImagesView(
                                 }
                                 
                                 document.close()
-                                if (imageCount == 0) throw Exception("No images found in PDF")
+                                if (imageCount == 0) throw Exception(context.getString(R.string.tool_extract_images_no_images))
                             }
                             zipOut.finish()
                             zipOut.flush()
@@ -177,12 +183,19 @@ fun ExtractImagesView(
                     withContext(Dispatchers.Main) {
                         processingTime = timeStr
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Extract Images", "$extractedCount assets", ToolCatalog.icon("extract-images"), saveUri, mimeType = "application/zip")
+                        SessionManager.addEntry(fileName, context.getString(R.string.tool_extract_images_name), "extract-images", context.resources.getQuantityString(R.plurals.tool_extract_images_history_size, extractedCount, extractedCount), ToolCatalog.icon("extract-images"), saveUri, mimeType = "application/zip")
                         currentState = ToolState.SUCCESS
+                        if (failedImages > 0) {
+                            Toast.makeText(
+                                context,
+                                context.resources.getQuantityString(R.plurals.tool_extract_images_skipped, failedImages, failedImages),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_extract_images_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -224,7 +237,7 @@ fun ExtractImagesView(
                 ToolTopBar(
                     toolId = "extract-images",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_extract_images_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -233,7 +246,7 @@ fun ExtractImagesView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Preparing document...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_extract_images_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -241,8 +254,8 @@ fun ExtractImagesView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("extract-images"),
-                            title = "Tap to enter file",
-                            subtitle = "EXTRACT ASSETS FROM PDF",
+                            title = stringResource(R.string.tool_extract_images_select_title),
+                            subtitle = stringResource(R.string.tool_extract_images_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -266,11 +279,11 @@ fun ExtractImagesView(
                             
                             Spacer(Modifier.height(12.dp))
                             Text(fileName, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-                            Text("$fileSize • $pageCount PAGES", fontSize = 10.sp, color = Color.Gray)
+                            Text(pluralStringResource(R.plurals.tool_extract_images_file_meta, pageCount, fileSize, pageCount), fontSize = 10.sp, color = Color.Gray)
                             
                             Spacer(Modifier.height(20.dp))
-                            Text("READY TO STRIP ASSETS", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
-                            Text("Strip and save all raw image files from the document.", fontSize = 12.sp, color = Color.Gray)
+                            Text(stringResource(R.string.tool_extract_images_ready), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
+                            Text(stringResource(R.string.tool_extract_images_description), fontSize = 12.sp, color = Color.Gray)
                             
                             Spacer(Modifier.weight(1f))
                             
@@ -283,7 +296,7 @@ fun ExtractImagesView(
                                 shape = RoundedCornerShape(20.dp), 
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("EXTRACT IMAGES (ZIP)", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(stringResource(R.string.tool_extract_images_action), fontWeight = FontWeight.Black, color = Color.White)
                             }
                             Spacer(Modifier.height(16.dp))
                         }
@@ -293,7 +306,7 @@ fun ExtractImagesView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Stripping image assets...",
+                            text = stringResource(R.string.tool_extract_images_processing),
                             current = extractedCount,
                             total = 0, 
                             showWarning = showLoadingWarning
@@ -301,8 +314,8 @@ fun ExtractImagesView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Extraction Complete",
-                            subMessage = "Found $extractedCount assets in document",
+                            message = stringResource(R.string.tool_extract_images_success_title),
+                            subMessage = pluralStringResource(R.plurals.tool_extract_images_success_sub, extractedCount, extractedCount),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -334,7 +347,7 @@ fun ExtractImagesView(
                                     currentState = ToolState.CONFIGURING
                                     fileToUnlock = null
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_extract_images_invalid_password), Toast.LENGTH_SHORT).show()
                                 }
                                 isFileLoading = false
                             }

@@ -14,7 +14,7 @@
 <a href="https://github.com/potatameister/PaperKnifePlus/releases" title="IzzyOnDroid + GitHub Releases (F-Droid does not publish download stats)">
   <img src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/potatameister/PaperKnifePlus/main/.github/badges/downloads.json&amp;query=%24.display&amp;label=Total%20downloads&amp;style=for-the-badge&amp;color=EA4AAA" alt="Total downloads (IzzyOnDroid + GitHub Releases)">
 </a>
-<a href="https://discord.gg/7538nAWYx">
+<a href="https://discord.gg/dSPXHWtHAX">
   <img src="https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord">
 </a>
 <a href="https://x.com/potatameister">
@@ -60,16 +60,19 @@ It works on a plane, in a basement, or anywhere else with no signal.
 
 ## Download
 
-**Latest release: v1.2**
+**Latest release: v1.3**
 
 <a href="https://github.com/potatameister/PaperKnifePlus/releases/latest">
-  <img src="https://img.shields.io/badge/GitHub_Releases-v1.2-2ea44f?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases">
+  <img src="https://img.shields.io/badge/GitHub_Releases-v1.3-2ea44f?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases">
 </a>
 <a href="https://apt.izzysoft.de/fdroid/index/apk/com.paperknifeplus.app">
   <img src="https://img.shields.io/badge/IzzyOnDroid-Available-F00000?style=for-the-badge" alt="IzzyOnDroid">
 </a>
 <a href="https://f-droid.org/packages/com.paperknifeplus.app">
   <img src="https://img.shields.io/badge/F--Droid-Available-1976D2?style=for-the-badge&logo=fdroid&logoColor=white" alt="F-Droid">
+</a>
+<a href="https://play.google.com/store/apps/details?id=com.paperknifeplus.app">
+  <img src="https://img.shields.io/badge/Google_Play-Available-01875F?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play">
 </a>
 
 - **Android:** 7.0+ (minSdk 24)

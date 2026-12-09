@@ -1,0 +1,8 @@
+PaperKnife+ est un utilitaire PDF Android respectueux de la vie privée qui fonctionne 100 % hors ligne.
+
+• Fusionnez et divisez, faites pivoter et réorganisez les pages.
+• Protégez vos PDF par mot de passe, entièrement sur l'appareil.
+• Convertissez des images en PDF et exportez des pages PDF en images (ZIP).
+
+Aucune autorisation Internet, aucun traqueur, aucun serveur. Tout est traité sur votre appareil.
+La description complète est disponible dans la version anglaise.

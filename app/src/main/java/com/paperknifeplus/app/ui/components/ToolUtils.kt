@@ -15,7 +15,9 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.LruCache
 import androidx.compose.material.icons.outlined.FolderZip
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
@@ -48,6 +50,8 @@ data class PdfLink(
     val rect: PDRectangle,
     val url: String
 )
+
+const val TRANSLATION_ISSUES_URL = "https://github.com/potatameister/PaperKnifePlus/issues"
 
 object PreferencesManager {
     fun setDefaultAuthor(context: Context, name: String) {
@@ -87,6 +91,45 @@ object PreferencesManager {
         val raw = prefs.getString("home_tool_ids", null) ?: return ToolCatalog.core.map { it.id }
         return raw.split(",").filter { it.isNotBlank() }
     }
+
+    // Persisted app language. Applied by LocaleManager on API 33+ and by
+    // MainActivity.attachBaseContext on API 24-32 (see SettingsView picker).
+    fun setAppLanguage(context: Context, languageTag: String) {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("app_language", languageTag).apply()
+    }
+
+    /** Stored language tag; "system" (default) follows the device locale. */
+    fun getAppLanguage(context: Context): String {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        return prefs.getString("app_language", "system") ?: "system"
+    }
+
+    // Machine-translation notice. One dismissal flag per language, e.g.
+    // translation_notice_in_dismissed, so each translated UI can be dismissed
+    // independently.
+    fun isTranslationNoticeDismissed(context: Context, language: String): Boolean {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        return prefs.getBoolean("translation_notice_${language}_dismissed", false)
+    }
+
+    fun setTranslationNoticeDismissed(context: Context, language: String) {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("translation_notice_${language}_dismissed", true).apply()
+    }
+}
+
+/**
+ * Language code of the active UI when it is not English, otherwise null.
+ * "system" resolves to the device locale; Indonesian is normalised to the
+ * legacy "in" qualifier used by res/values-in.
+ */
+fun nonEnglishUiLanguage(context: Context): String? {
+    val preference = PreferencesManager.getAppLanguage(context)
+    val tag = if (preference == "system") java.util.Locale.getDefault().language else preference
+    val language = tag.lowercase().replace('_', '-').substringBefore('-')
+    if (language.isEmpty() || language == "en") return null
+    return if (language == "id") "in" else language
 }
 
 // Shared UI Math Engine
@@ -207,20 +250,16 @@ fun formatSize(bytes: Long): String {
 suspend fun checkIsEncryptedLocal(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
     try {
         context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            val doc = PDDocument.load(inputStream)
-            val isEnc = doc.isEncrypted
-            doc.close()
-            isEnc
+            PDDocument.load(inputStream, MemoryUsageSetting.setupTempFileOnly()).use { false }
         } ?: false
-    } catch (e: Exception) { true }
-}
-
-suspend fun verifyPasswordLocal(context: Context, uri: Uri, password: String): Boolean = withContext(Dispatchers.IO) {
-    try {
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            PDDocument.load(inputStream, password).use { doc -> !doc.isEncrypted || true }
-        } ?: false
-    } catch (e: Exception) { false }
+    } catch (e: InvalidPasswordException) {
+        // A password is genuinely required to open this file.
+        true
+    } catch (e: Exception) {
+        // Not a password problem: damaged file, cloud-only stream, unsupported PDF, etc.
+        // Let the caller report a read error instead of showing a fake password prompt.
+        false
+    }
 }
 
 suspend fun loadPreview(context: Context, uri: Uri, password: String?): Bitmap? = withContext(Dispatchers.IO) {
@@ -377,26 +416,82 @@ suspend fun compressPdf(context: Context, inputUri: Uri, outputUri: Uri, passwor
     }
 }
 
-suspend fun convertImagesToPdf(context: Context, imageUris: List<Uri>, outputUri: Uri, pageSize: String, onProgress: (Int, Int) -> Unit) = withContext(Dispatchers.IO) {
+fun displayTargetSize(context: Context): Pair<Int, Int> {
+    val metrics = context.resources.displayMetrics
+    return metrics.widthPixels to metrics.heightPixels
+}
+
+fun decodeSampledBitmap(context: Context, uri: Uri, reqWidth: Int, reqHeight: Int): Bitmap? =
+    decodeSampledBitmap(reqWidth, reqHeight) { options ->
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
+fun decodeSampledBitmap(file: File, reqWidth: Int, reqHeight: Int): Bitmap? =
+    decodeSampledBitmap(reqWidth, reqHeight) { options ->
+        BitmapFactory.decodeFile(file.absolutePath, options)
+    }
+
+private fun decodeSampledBitmap(reqWidth: Int, reqHeight: Int, decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    decode(bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+    }
+    return decode(options)
+}
+
+private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
+    var sampleSize = 1
+    if (reqWidth <= 0 || reqHeight <= 0) return sampleSize
+    while (width / (sampleSize * 2) >= reqWidth || height / (sampleSize * 2) >= reqHeight) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
+const val MM_TO_POINTS = 72f / 25.4f
+
+fun pageRectForSize(pageSize: String, customWidthPt: Float? = null, customHeightPt: Float? = null): PDRectangle? = when (pageSize) {
+    "A4" -> PDRectangle.A4
+    "Letter" -> PDRectangle.LETTER
+    "Legal" -> PDRectangle.LEGAL
+    "Custom" -> PDRectangle(
+        (customWidthPt ?: PDRectangle.A4.width).coerceAtLeast(1f),
+        (customHeightPt ?: PDRectangle.A4.height).coerceAtLeast(1f)
+    )
+    else -> null
+}
+
+suspend fun convertImagesToPdf(
+    context: Context,
+    imageUris: List<Uri>,
+    outputUri: Uri,
+    pageSize: String,
+    customWidthPt: Float? = null,
+    customHeightPt: Float? = null,
+    onProgress: (Int, Int) -> Unit
+) = withContext(Dispatchers.IO) {
     val document = PDDocument()
+    val (targetWidth, targetHeight) = displayTargetSize(context)
+    val fixedRect = pageRectForSize(pageSize, customWidthPt, customHeightPt)
     imageUris.forEachIndexed { index, uri ->
         onProgress(index + 1, imageUris.size)
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            val bitmap = BitmapFactory.decodeStream(inputStream) ?: return@use
-            val pdImage = JPEGFactory.createFromImage(document, bitmap, 0.8f)
-            val rect = if (pageSize == "A4") PDRectangle.A4 else PDRectangle(pdImage.width.toFloat(), pdImage.height.toFloat())
-            val page = PDPage(rect)
-            document.addPage(page)
-            PDPageContentStream(document, page).use { cs ->
-                if (pageSize == "A4") {
-                    val sc = Math.min(rect.width / pdImage.width, rect.height / pdImage.height)
-                    val x = (rect.width - pdImage.width * sc) / 2
-                    val y = (rect.height - pdImage.height * sc) / 2
-                    cs.drawImage(pdImage, x, y, pdImage.width * sc, pdImage.height * sc)
-                } else cs.drawImage(pdImage, 0f, 0f)
-            }
-            bitmap.recycle()
+        val bitmap = decodeSampledBitmap(context, uri, targetWidth, targetHeight) ?: return@forEachIndexed
+        val pdImage = JPEGFactory.createFromImage(document, bitmap, 0.8f)
+        val rect = fixedRect ?: PDRectangle(pdImage.width.toFloat(), pdImage.height.toFloat())
+        val page = PDPage(rect)
+        document.addPage(page)
+        PDPageContentStream(document, page).use { cs ->
+            if (fixedRect != null) {
+                // Centre the image and scale it to fit the selected page size.
+                val sc = Math.min(rect.width / pdImage.width, rect.height / pdImage.height)
+                val x = (rect.width - pdImage.width * sc) / 2
+                val y = (rect.height - pdImage.height * sc) / 2
+                cs.drawImage(pdImage, x, y, pdImage.width * sc, pdImage.height * sc)
+            } else cs.drawImage(pdImage, 0f, 0f)
         }
+        bitmap.recycle()
     }
     saveAndFlush(context, document, outputUri)
 }

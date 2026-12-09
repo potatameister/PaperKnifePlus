@@ -1,11 +1,11 @@
 name: Build PaperKnife+
 
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
+  push:
+    # Release tags only: v1.2, v1.2.3, pre-releases. Branch pushes never build.
+    tags:
+      - 'v*'
 
 jobs:
   build:

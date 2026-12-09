@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import android.net.Uri
 import coil.ImageLoader
 import coil.compose.LocalImageLoader
 import coil.compose.rememberAsyncImagePainter
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.data.image.PdfPageFetcher
 import com.paperknifeplus.app.data.image.PdfPageRequest
 
@@ -46,7 +48,7 @@ fun LoadingStateView(accentColor: Color, showWarning: Boolean, text: String) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Info, null, tint = accentColor, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Processing may take a moment depending on the device.", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor, textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.common_processing_may_take_moment), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor, textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -109,7 +111,7 @@ fun ProcessingStateView(
             
             if (total > 0) {
                 Spacer(Modifier.height(8.dp))
-                Text("Page $current of $total", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.common_page_of, current, total), fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
             }
 
             AnimatedVisibility(visible = showWarning, enter = fadeIn(), exit = fadeOut()) {
@@ -119,7 +121,7 @@ fun ProcessingStateView(
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Info, null, tint = accentColor, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("This is a complex operation. Please keep the app open.", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor, textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.common_complex_operation_keep_open), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor, textAlign = TextAlign.Center)
                         }
                     }
                 }

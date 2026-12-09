@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +39,7 @@ import coil.compose.LocalImageLoader
 import coil.compose.rememberAsyncImagePainter
 import com.paperknifeplus.app.data.image.PdfPageFetcher
 import com.paperknifeplus.app.data.image.PdfPageRequest
+import com.paperknifeplus.app.R
 import kotlinx.coroutines.delay
 
 enum class PreviewMode {
@@ -88,7 +90,7 @@ fun UnifiedPdfPreview(
                     val painter = rememberAsyncImagePainter(request, imageLoader)
                     Image(
                         painter = painter,
-                        contentDescription = "Document Cover",
+                        contentDescription = stringResource(R.string.unified_preview_document_cover),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit,
                         colorFilter = if (isGrayscale) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
@@ -158,7 +160,7 @@ fun UnifiedPdfPreview(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    "DRAG & DROP COMING SOON",
+                    stringResource(R.string.unified_preview_drag_drop_soon),
                     color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
@@ -250,7 +252,7 @@ fun PdfPageItem(
     ) {
         val painter = rememberAsyncImagePainter(model = request, imageLoader = imageLoader)
         androidx.compose.foundation.Image(
-            painter = painter, contentDescription = "Page ${index + 1}",
+            painter = painter, contentDescription = stringResource(R.string.unified_preview_page_content_description, index + 1),
             modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
             colorFilter = if (isGrayscale) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
         )
@@ -265,7 +267,7 @@ fun PdfPageItem(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).graphicsLayer { rotationZ = 0f },
                 color = Color.Black.copy(0.6f), shape = RoundedCornerShape(8.dp)
             ) {
-                Text("${index + 1}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                Text((index + 1).toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
         content()

@@ -21,10 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -170,12 +173,28 @@ fun DeleteView(
                         processingTime = timeStr
                         outputUri = saveUri
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "Delete", "${pagesToDeleteSet.size} pages removed", ToolCatalog.icon("delete"), saveUri, finalCount)
+                        SessionManager.addEntry(
+                            fileName,
+                            context.getString(R.string.tool_delete_name),
+                            "delete",
+                            context.resources.getQuantityString(
+                                R.plurals.tool_delete_history_size,
+                                pagesToDeleteSet.size,
+                                pagesToDeleteSet.size
+                            ),
+                            ToolCatalog.icon("delete"),
+                            saveUri,
+                            finalCount
+                        )
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.tool_delete_error, e.message),
+                            Toast.LENGTH_LONG
+                        ).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -218,7 +237,7 @@ fun DeleteView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Preparing document...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_delete_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -226,8 +245,8 @@ fun DeleteView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("delete"),
-                            title = "Tap to enter file",
-                            subtitle = "DELETE PAGES INSTANTLY",
+                            title = stringResource(R.string.tool_delete_select_title),
+                            subtitle = stringResource(R.string.tool_delete_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)
                         )
@@ -242,13 +261,20 @@ fun DeleteView(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(fileName, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${pagesToDeleteSet.size} / $pageCount MARKED FOR DELETION", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                                    Text(stringResource(R.string.tool_delete_marked_count, pagesToDeleteSet.size, pageCount), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
                                 }
                                 
                                 TextButton(onClick = { showRangeInput = !showRangeInput }) {
                                     Icon(if (showRangeInput) Icons.Filled.KeyboardArrowUp else Icons.Filled.Create, null, modifier = Modifier.size(16.dp), tint = accentColor)
                                     Spacer(Modifier.width(8.dp))
-                                    Text(if (showRangeInput) "HIDE RANGE" else "ENTER RANGE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor)
+                                    Text(
+                                        text = stringResource(
+                                            if (showRangeInput) R.string.tool_delete_hide_range else R.string.tool_delete_enter_range
+                                        ),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = accentColor
+                                    )
                                 }
                             }
 
@@ -269,7 +295,7 @@ fun DeleteView(
                                         colors = ButtonDefaults.buttonColors(containerColor = accentColor.copy(alpha = 0.1f), contentColor = accentColor),
                                         contentPadding = PaddingValues(0.dp)
                                     ) {
-                                        Text("SELECT ALL", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                        Text(stringResource(R.string.tool_delete_select_all), fontSize = 10.sp, fontWeight = FontWeight.Black)
                                     }
                                     Button(
                                         onClick = { 
@@ -281,7 +307,7 @@ fun DeleteView(
                                         colors = ButtonDefaults.buttonColors(containerColor = Color.Gray.copy(alpha = 0.1f), contentColor = Color.Gray),
                                         contentPadding = PaddingValues(0.dp)
                                     ) {
-                                        Text("CLEAR ALL", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                        Text(stringResource(R.string.tool_delete_clear_all), fontSize = 10.sp, fontWeight = FontWeight.Black)
                                     }
                                 }
                             }
@@ -299,7 +325,7 @@ fun DeleteView(
                                                 rangeText = it
                                                 pagesToDeleteSet = parseRange(it, pageCount)
                                             },
-                                            label = { Text("Example: 2, 4-6, 9") },
+                                            label = { Text(stringResource(R.string.tool_delete_range_label)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             shape = RoundedCornerShape(12.dp),
                                             singleLine = true,
@@ -309,7 +335,7 @@ fun DeleteView(
                                             )
                                         )
                                         Spacer(Modifier.height(8.dp))
-                                        Text("Tip: Pages selected in grid will be removed.", fontSize = 10.sp, color = Color.Gray)
+                                        Text(stringResource(R.string.tool_delete_range_tip), fontSize = 10.sp, color = Color.Gray)
                                     }
                                 }
                             }
@@ -340,7 +366,15 @@ fun DeleteView(
                                 shape = RoundedCornerShape(20.dp), 
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("DELETE ${pagesToDeleteSet.size} PAGES", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.tool_delete_action,
+                                        pagesToDeleteSet.size,
+                                        pagesToDeleteSet.size
+                                    ),
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White
+                                )
                             }
                         }
                     }
@@ -349,7 +383,7 @@ fun DeleteView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Removing selected pages...",
+                            text = stringResource(R.string.tool_delete_processing),
                             current = progressCount,
                             total = pagesToDeleteSet.size,
                             showWarning = showLoadingWarning
@@ -357,8 +391,8 @@ fun DeleteView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Delete Complete",
-                            subMessage = "Selected pages were removed",
+                            message = stringResource(R.string.tool_delete_success_title),
+                            subMessage = stringResource(R.string.tool_delete_success_sub),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { 
@@ -402,7 +436,7 @@ fun DeleteView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) { 
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_delete_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false 
                                 }
                             }

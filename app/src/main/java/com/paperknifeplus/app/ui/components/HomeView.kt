@@ -1,6 +1,8 @@
 package com.paperknifeplus.app.ui.components
 
+import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +35,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -72,6 +79,14 @@ fun HomeView(
 
     val history = SessionManager.history
 
+    val translationLanguage = remember(context) { nonEnglishUiLanguage(context) }
+    var showTranslationNotice by remember(translationLanguage) {
+        mutableStateOf(
+            translationLanguage != null &&
+                !PreferencesManager.isTranslationNoticeDismissed(context, translationLanguage)
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val homeColumns = if (maxWidth >= 700.dp) 4 else 2
         LazyVerticalGrid(
@@ -94,6 +109,26 @@ fun HomeView(
                 HeroCard(onSelectPdf = { pickLauncher.launch("application/pdf") })
             }
 
+            if (showTranslationNotice && translationLanguage != null) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "translation-notice") {
+                    TranslationNoticeBanner(
+                        onReport = {
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(TRANSLATION_ISSUES_URL))
+                                )
+                            } catch (_: Exception) {
+                                Toast.makeText(context, context.getString(R.string.settings_cannot_open_link), Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onDismiss = {
+                            PreferencesManager.setTranslationNoticeDismissed(context, translationLanguage)
+                            showTranslationNotice = false
+                        }
+                    )
+                }
+            }
+
             item(span = { GridItemSpan(maxLineSpan) }, key = "history") {
                 MiniHistoryBar(history, onHistoryClick = { onToolClick("history") }, onOpenPreview = onOpenPreview)
             }
@@ -107,7 +142,7 @@ fun HomeView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "CORE TOOLS",
+                        text = stringResource(R.string.home_core_tools),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -125,7 +160,7 @@ fun HomeView(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "EDIT",
+                            text = stringResource(R.string.home_edit),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -164,13 +199,13 @@ fun HomeView(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    "No core tools yet",
+                                    stringResource(R.string.home_no_core_tools),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Black,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    "Tap to add tools to Home",
+                                    stringResource(R.string.home_no_core_tools_hint),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                 )
@@ -197,18 +232,17 @@ fun HomeView(
             item(span = { GridItemSpan(maxLineSpan) }, key = "footer") {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // PaperKnife-style support card
-                val supportDark = MaterialTheme.colorScheme.background == Color.Black
-                val supportCard = if (supportDark) Color.White else Color(0xFF09090B)
-                val supportText = if (supportDark) Color.Black else Color.White
-                val supportSub = if (supportDark) Color(0xFF52525B) else Color(0xFFA1A1AA)
-                val supportIconBg = if (supportDark) Color.Black.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.10f)
+                // Buy Me a Coffee support card
+                val isDark = MaterialTheme.colorScheme.background == Color.Black
+                val bmcCard = if (isDark) Color(0xFF2A2400) else Color(0xFFFFF3C4)
+                val bmcTitle = if (isDark) Color(0xFFFFF3B0) else Color(0xFF3B2F00)
+                val bmcDesc = if (isDark) Color(0xFFD6C77A) else Color(0xFF6B5A00)
 
                 Surface(
                     onClick = {
                         val intent = android.content.Intent(
                             android.content.Intent.ACTION_VIEW,
-                            Uri.parse("https://potatameister.github.io/support")
+                            Uri.parse("https://buymeacoffee.com/potatameister")
                         )
                         context.startActivity(intent)
                     },
@@ -216,7 +250,7 @@ fun HomeView(
                         .fillMaxWidth()
                         .padding(bottom = 20.dp),
                     shape = RoundedCornerShape(28.dp),
-                    color = supportCard,
+                    color = bmcCard,
                     shadowElevation = 4.dp
                 ) {
                     Row(
@@ -224,43 +258,96 @@ fun HomeView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(40.dp).background(supportIconBg, RoundedCornerShape(12.dp)),
+                            modifier = Modifier.size(40.dp).background(Color(0xFFFFDD00), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Favorite,
-                                contentDescription = "Support PaperKnife",
-                                tint = Color(0xFFF43F5E),
-                                modifier = Modifier.size(20.dp)
+                                painter = painterResource(R.drawable.ic_bmc_logo),
+                                contentDescription = stringResource(R.string.home_bmc_icon_desc),
+                                tint = Color.Black,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Support PaperKnife+",
+                                stringResource(R.string.home_bmc_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
-                                color = supportText
+                                color = bmcTitle
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                "HELP FUEL DEVELOPMENT",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = supportSub,
-                                letterSpacing = 1.sp
+                                stringResource(R.string.home_bmc_desc),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = bmcDesc,
+                                lineHeight = 15.sp
                             )
                         }
                         Icon(
                             Icons.Filled.ChevronRight,
                             contentDescription = null,
-                            tint = supportSub,
+                            tint = bmcTitle.copy(alpha = 0.55f),
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(220.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TranslationNoticeBanner(onReport: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.08f))
+    ) {
+        Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.Translate,
+                    contentDescription = null,
+                    tint = PaperPink,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.translation_notice),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = onDismiss,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.translation_dismiss),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                }
+                TextButton(
+                    onClick = onReport,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.translation_report),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = PaperPink
+                    )
+                }
             }
         }
     }
@@ -303,7 +390,7 @@ fun HomeHeader(isDarkMode: Boolean, onThemeToggle: () -> Unit) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (isDarkMode) Icons.Filled.Lightbulb else Icons.Filled.Bedtime,
-                    contentDescription = "Toggle Theme",
+                    contentDescription = stringResource(R.string.home_toggle_theme_desc),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -346,7 +433,7 @@ fun HeroCard(onSelectPdf: () -> Unit) {
         ) {
             Column(modifier = Modifier.align(Alignment.BottomStart)) {
                 Text(
-                    text = "Select PDF",
+                    text = stringResource(R.string.home_select_pdf),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Black,
                     color = textColor,
@@ -354,7 +441,7 @@ fun HeroCard(onSelectPdf: () -> Unit) {
                     lineHeight = 28.sp
                 )
                 Text(
-                    text = "TAP TO LOAD FROM DEVICE",
+                    text = stringResource(R.string.home_select_pdf_hint),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
                     color = subTextColor,
@@ -387,7 +474,7 @@ fun HeroCard(onSelectPdf: () -> Unit) {
                 shape = CircleShape
             ) {
                 Text(
-                    text = "START SESSION",
+                    text = stringResource(R.string.home_start_session),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
@@ -419,17 +506,17 @@ fun MiniHistoryBar(history: List<ActivityEntry>, onHistoryClick: () -> Unit, onO
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.History, null, modifier = Modifier.size(11.dp), tint = Color.Gray)
                 Spacer(Modifier.width(6.dp))
-                Text("RECENT ACTIVITY", fontSize = 10.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), letterSpacing = 0.8.sp)
+                Text(stringResource(R.string.home_recent_activity), fontSize = 10.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), letterSpacing = 0.8.sp)
             }
             if (history.isNotEmpty()) {
-                Text("VIEW ALL", fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 0.8.sp)
+                Text(stringResource(R.string.home_view_all), fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 0.8.sp)
             }
         }
 
         if (history.isEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                "NO RECENT SESSIONS",
+                stringResource(R.string.home_no_recent_sessions),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.Gray.copy(alpha = 0.3f)
@@ -437,7 +524,7 @@ fun MiniHistoryBar(history: List<ActivityEntry>, onHistoryClick: () -> Unit, onO
         } else {
             Spacer(Modifier.height(8.dp))
             history.take(2).forEach { entry ->
-                val entryColor = remember(entry.tool) { ToolCatalog.colorFor(entry.tool) }
+                val entryColor = remember(entry.toolId) { ToolCatalog.colorForById(entry.toolId) }
                 Row(
                     modifier = Modifier
                         .padding(vertical = 3.dp)
@@ -449,7 +536,7 @@ fun MiniHistoryBar(history: List<ActivityEntry>, onHistoryClick: () -> Unit, onO
                     Icon(entry.icon, null, modifier = Modifier.size(12.dp), tint = entryColor.copy(alpha = 0.6f))
                     Spacer(Modifier.width(10.dp))
                     Text(entry.name, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(entry.tool.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Black, color = entryColor.copy(alpha = 0.75f))
+                    Text(entry.tool.uppercase(Locale.getDefault()), fontSize = 10.sp, fontWeight = FontWeight.Black, color = entryColor.copy(alpha = 0.75f))
                 }
             }
         }
@@ -495,7 +582,7 @@ fun BentoCard(tool: Tool, onClick: () -> Unit) {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool.name,
+                    text = stringResource(tool.name),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -505,7 +592,7 @@ fun BentoCard(tool: Tool, onClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = tool.description.uppercase(),
+                    text = stringResource(tool.description).uppercase(Locale.getDefault()),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -551,14 +638,14 @@ fun MoreToolsCard(onClick: () -> Unit) {
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(
-                            text = "More Tools",
+                            text = stringResource(R.string.home_more_tools),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             letterSpacing = (-0.5).sp
                         )
                         Text(
-                            text = "FULL CATALOG",
+                            text = stringResource(R.string.home_full_catalog),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White.copy(alpha = 0.7f),

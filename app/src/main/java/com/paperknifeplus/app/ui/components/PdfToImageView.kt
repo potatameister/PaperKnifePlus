@@ -23,11 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.ImageLoader
 import coil.compose.LocalImageLoader
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.data.image.PdfPageFetcher
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
@@ -117,12 +120,12 @@ fun PdfToImageView(
                     withContext(Dispatchers.Main) {
                         processingTime = timeStr
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "PDF to Image", "${selectedPages.size} images", ToolCatalog.icon("pdf2img"), saveUri, mimeType = "application/zip")
+                        SessionManager.addEntry(fileName, context.getString(R.string.tool_pdf2img_name), "pdf2img", context.resources.getQuantityString(R.plurals.tool_pdf2img_history_size, selectedPages.size, selectedPages.size), ToolCatalog.icon("pdf2img"), saveUri, mimeType = "application/zip")
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_pdf2img_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -164,7 +167,7 @@ fun PdfToImageView(
                 ToolTopBar(
                     toolId = "pdf2img",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_pdf2img_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -178,8 +181,8 @@ fun PdfToImageView(
                         onSelect = { pickLauncher.launch("application/pdf") }, 
                         isDark = isDark,
                         icon = ToolCatalog.icon("pdf2img"),
-                        title = "Tap to select PDF",
-                        subtitle = "CONVERT DOCUMENT TO IMAGES",
+                        title = stringResource(R.string.tool_pdf2img_select_title),
+                        subtitle = stringResource(R.string.tool_pdf2img_select_subtitle),
                         accentColor = accentColor,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -195,15 +198,19 @@ fun PdfToImageView(
                             shape = RoundedCornerShape(24.dp)
                         ) {
                             Column(Modifier.padding(16.dp)) {
-                                Text("EXPORT CONFIGURATION", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.2.sp)
+                                Text(stringResource(R.string.tool_pdf2img_export_config), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.2.sp)
                                 Spacer(Modifier.height(12.dp))
                                 
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("FORMAT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                                        Text(stringResource(R.string.tool_pdf2img_format), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
                                         Spacer(Modifier.height(8.dp))
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            listOf("JPG", "PNG", "WebP").forEach { f ->
+                                            listOf(
+                                                "JPG" to stringResource(R.string.tool_pdf2img_format_jpg),
+                                                "PNG" to stringResource(R.string.tool_pdf2img_format_png),
+                                                "WebP" to stringResource(R.string.tool_pdf2img_format_webp)
+                                            ).forEach { (f, formatLabel) ->
                                                 val isSel = format == f
                                                 Surface(
                                                     onClick = { format = f },
@@ -212,7 +219,7 @@ fun PdfToImageView(
                                                     color = if (isSel) accentColor else Color.Gray.copy(0.1f)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
-                                                        Text(f, fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (isSel) Color.White else Color.Gray)
+                                                        Text(formatLabel, fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (isSel) Color.White else Color.Gray)
                                                     }
                                                 }
                                             }
@@ -220,10 +227,14 @@ fun PdfToImageView(
                                     }
                                     
                                     Column(Modifier.weight(1f)) {
-                                        Text("QUALITY", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                                        Text(stringResource(R.string.tool_pdf2img_quality), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
                                         Spacer(Modifier.height(8.dp))
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            listOf("Standard", "HD", "Ultra HD").forEach { q ->
+                                            listOf(
+                                                "Standard" to stringResource(R.string.tool_pdf2img_quality_standard),
+                                                "HD" to stringResource(R.string.tool_pdf2img_quality_hd),
+                                                "Ultra HD" to stringResource(R.string.tool_pdf2img_quality_ultra)
+                                            ).forEach { (q, qualityLabel) ->
                                                 val isSel = quality == q
                                                 Surface(
                                                     onClick = { quality = q },
@@ -232,7 +243,7 @@ fun PdfToImageView(
                                                     color = if (isSel) accentColor else Color.Gray.copy(0.1f)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
-                                                        Text(q.replace(" HD", "+"), fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (isSel) Color.White else Color.Gray)
+                                                        Text(qualityLabel, fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (isSel) Color.White else Color.Gray)
                                                     }
                                                 }
                                             }
@@ -243,7 +254,7 @@ fun PdfToImageView(
                         }
 
                         Spacer(Modifier.height(16.dp))
-                        Text("SELECT PAGES TO EXPORT", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp, modifier = Modifier.padding(start = 4.dp))
+                        Text(stringResource(R.string.tool_pdf2img_select_pages), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Gray, letterSpacing = 1.sp, modifier = Modifier.padding(start = 4.dp))
                         Spacer(Modifier.height(8.dp))
 
                         Box(modifier = Modifier.weight(1f)) {
@@ -303,7 +314,7 @@ fun PdfToImageView(
                             colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White),
                             shape = RoundedCornerShape(20.dp)
                         ) {
-                            Text("Convert ${selectedPages.size} Pages to $format", fontWeight = FontWeight.Black)
+                            Text(stringResource(R.string.tool_pdf2img_action, selectedPages.size, format), fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -312,7 +323,7 @@ fun PdfToImageView(
                         accentColor = accentColor,
                         uri = selectedUri,
                         password = unlockPassword.ifEmpty { null },
-                        text = "Rendering page $progressCount of ${selectedPages.size}...",
+                        text = stringResource(R.string.tool_pdf2img_processing, progressCount, selectedPages.size),
                         current = progressCount,
                         total = selectedPages.size,
                         showWarning = showLoadingWarning
@@ -320,8 +331,8 @@ fun PdfToImageView(
                 }
                 ToolState.SUCCESS -> {
                     SuccessView(
-                        message = "Images Exported",
-                        subMessage = "${selectedPages.size} pages saved to ZIP",
+                        message = stringResource(R.string.tool_pdf2img_success_title),
+                        subMessage = pluralStringResource(R.plurals.tool_pdf2img_success_sub, selectedPages.size, selectedPages.size),
                         processingTime = processingTime,
                         onDone = onBack,
                         onProcessMore = { selectedUri = null; currentState = ToolState.SELECTING },
@@ -351,7 +362,7 @@ fun PdfToImageView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) { 
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_pdf2img_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false
                                 }
                             }

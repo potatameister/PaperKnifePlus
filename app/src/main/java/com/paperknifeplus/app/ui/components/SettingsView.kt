@@ -1,10 +1,16 @@
 package com.paperknifeplus.app.ui.components
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.LocaleList
+import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -29,23 +36,74 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.ImageLoader
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsView(
     isDarkMode: Boolean,
+    imageLoader: ImageLoader,
     onThemeChange: (Int) -> Unit,
-    onNavigateToAbout: (String) -> Unit
+    onNavigateToAbout: (String) -> Unit,
+    onNavigateToSupport: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isDarkBg = MaterialTheme.colorScheme.background == Color.Black
     
     var autoAuthor by remember { mutableStateOf(PreferencesManager.getDefaultAuthor(context)) }
     var currentTheme by remember { mutableIntStateOf(PreferencesManager.getTheme(context)) }
     var historyRetention by remember { mutableIntStateOf(PreferencesManager.getHistoryRetention(context)) }
+    var currentLanguage by remember { mutableStateOf(PreferencesManager.getAppLanguage(context)) }
+
+    val applyLanguage: (String) -> Unit = { tag ->
+        currentLanguage = tag
+        PreferencesManager.setAppLanguage(context, tag)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+ per-app locale: the system recreates the activity with
+            // the new configuration and records the choice in system settings.
+            context.getSystemService(android.app.LocaleManager::class.java)
+                ?.setApplicationLocales(
+                    if (tag == "system") LocaleList.getEmptyLocaleList()
+                    else LocaleList.forLanguageTags(tag)
+                )
+        } else {
+            // API 24-32: preference is re-applied in attachBaseContext on recreate.
+            (context as? android.app.Activity)?.recreate()
+        }
+    }
     
     var showRetentionDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showCacheConfirm by remember { mutableStateOf(false) }
+
+    val cacheEmptyText = stringResource(R.string.settings_cache_empty)
+    val cachePartialText = stringResource(R.string.settings_cache_partial)
+
+    // Language picker options. Fixed order: system first, English second,
+    // then A–Z by native language name (Latin-script endonyms first, then
+    // native-script languages). Labels are endonyms, never translated.
+    val languageOptions = listOf(
+        "system" to stringResource(R.string.language_system_default),
+        "en" to "English",
+        "in" to "Bahasa Indonesia",
+        "de" to "Deutsch",
+        "es" to "Español",
+        "fr" to "Français",
+        "it" to "Italiano",
+        "pt-BR" to "Português (Brasil)",
+        "hi" to "हिन्दी",
+        "ja" to "日本語",
+        "zh-CN" to "简体中文"
+    )
+    val currentLanguageLabel = languageOptions.firstOrNull { it.first == currentLanguage }?.second
+        ?: stringResource(R.string.language_system_default)
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // Standardized Header
@@ -57,7 +115,7 @@ fun SettingsView(
             ) {
                 Text(
                     text = buildAnnotatedString {
-                        append("Settings")
+                        append(stringResource(R.string.settings_title))
                         withStyle(SpanStyle(color = PaperPink)) { append(".") }
                     },
                     fontWeight = FontWeight.Black,
@@ -75,20 +133,20 @@ fun SettingsView(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
-                SettingsGroup("APPEARANCE") {
+                SettingsGroup(stringResource(R.string.settings_appearance)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ThemeOption("System", Icons.Outlined.SettingsSuggest, currentTheme == 0, Modifier.weight(1f)) {
+                        ThemeOption(stringResource(R.string.settings_theme_system), Icons.Outlined.SettingsSuggest, currentTheme == 0, Modifier.weight(1f)) {
                             currentTheme = 0
                             onThemeChange(0)
                         }
-                        ThemeOption("Light", Icons.Outlined.LightMode, currentTheme == 1, Modifier.weight(1f)) {
+                        ThemeOption(stringResource(R.string.settings_theme_light), Icons.Outlined.LightMode, currentTheme == 1, Modifier.weight(1f)) {
                             currentTheme = 1
                             onThemeChange(1)
                         }
-                        ThemeOption("Dark", Icons.Outlined.DarkMode, currentTheme == 2, Modifier.weight(1f)) {
+                        ThemeOption(stringResource(R.string.settings_theme_dark), Icons.Outlined.DarkMode, currentTheme == 2, Modifier.weight(1f)) {
                             currentTheme = 2
                             onThemeChange(2)
                         }
@@ -97,11 +155,21 @@ fun SettingsView(
             }
 
             item {
-                SettingsGroup("USER PROFILE") {
+                SettingsGroup(stringResource(R.string.language_section_title)) {
+                    SettingsItem(
+                        Icons.Outlined.Translate,
+                        stringResource(R.string.settings_language_title),
+                        currentLanguageLabel
+                    ) { showLanguageDialog = true }
+                }
+            }
+
+            item {
+                SettingsGroup(stringResource(R.string.settings_user_profile)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                        Text("DEFAULT AUTHOR", fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.settings_default_author), fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text("This name is automatically added to the 'Author' field in the metadata of every PDF you save.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                        Text(stringResource(R.string.settings_default_author_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                         Spacer(Modifier.height(12.dp))
                         TextField(
                             value = autoAuthor,
@@ -109,7 +177,7 @@ fun SettingsView(
                                 autoAuthor = it
                                 PreferencesManager.setDefaultAuthor(context, it)
                             },
-                            placeholder = { Text("e.g. John Doe", fontSize = 14.sp) },
+                            placeholder = { Text(stringResource(R.string.settings_author_placeholder), fontSize = 14.sp) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -125,72 +193,46 @@ fun SettingsView(
             }
 
             item {
-                SettingsGroup("PRIVACY & STORAGE") {
-                    SettingsItem(Icons.Outlined.AutoDelete, "Auto-Delete History", when(historyRetention) {
-                        0 -> "Unlimited (Never delete)"
-                        1 -> "Delete after 24 hours"
-                        7 -> "Delete after 7 days"
-                        else -> "Delete after 30 days"
+                SettingsGroup(stringResource(R.string.settings_privacy_storage)) {
+                    SettingsItem(Icons.Outlined.AutoDelete, stringResource(R.string.settings_auto_delete_title), when(historyRetention) {
+                        0 -> stringResource(R.string.settings_retention_unlimited_summary)
+                        1 -> stringResource(R.string.settings_retention_24h_summary)
+                        7 -> stringResource(R.string.settings_retention_7d_summary)
+                        else -> stringResource(R.string.settings_retention_30d_summary)
                     }) {
                         showRetentionDialog = true
                     }
-                    SettingsItem(Icons.Outlined.DeleteSweep, "Clear History", "Wipe all session history now") {
+                    SettingsItem(Icons.Outlined.DeleteSweep, stringResource(R.string.settings_clear_history_title), stringResource(R.string.settings_clear_history_desc)) {
                         showClearConfirm = true
                     }
-                    SettingsItem(Icons.Outlined.DeleteForever, "Clear Cache", "Purge all temporary documents and previews") {
-                        val cacheDir = context.cacheDir
-                        val previewsDir = cacheDir.resolve("pdf_previews")
-                        
-                        var success = true
-                        try {
-                            // Clear Coil disk cache
-                            coil.ImageLoader(context).diskCache?.clear()
-                            
-                            // Clear previews directory
-                            if (previewsDir.exists()) previewsDir.deleteRecursively()
-                            
-                            // Clear any decrypted PDFs in cache
-                            cacheDir.listFiles()?.forEach { file ->
-                                if (file.isDirectory) {
-                                    file.deleteRecursively()
-                                } else {
-                                    file.delete()
-                                }
-                            }
-                            
-                            // Clear external cache
-                            context.externalCacheDir?.let { extCache ->
-                                if (extCache.exists()) extCache.deleteRecursively()
-                            }
-                        } catch (e: Exception) { 
-                            success = false 
-                        }
-                        
-                        if (success) Toast.makeText(context, "Cache cleared successfully", Toast.LENGTH_SHORT).show()
-                        else Toast.makeText(context, "Partial cache clear", Toast.LENGTH_SHORT).show()
+                    SettingsItem(Icons.Outlined.DeleteForever, stringResource(R.string.settings_clear_cache_title), stringResource(R.string.settings_clear_cache_desc)) {
+                        showCacheConfirm = true
                     }
                 }
             }
 
             item {
-                SettingsGroup("COMMUNITY") {
-                    SettingsItem(Icons.Outlined.Info, "About PaperKnife+", "Our mission and how it works") { onNavigateToAbout("main") }
-                    SettingsItem(Icons.Outlined.FavoriteBorder, "Support Us", "Help support development", accentColor = Color(0xFFE11D48)) {
+                SettingsGroup(stringResource(R.string.settings_community)) {
+                    SettingsItem(Icons.Outlined.Translate, stringResource(R.string.settings_translation_title), stringResource(R.string.settings_translation_desc)) {
                         try {
                             context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://potatameister.github.io/support"))
+                                Intent(Intent.ACTION_VIEW, Uri.parse(TRANSLATION_ISSUES_URL))
                             )
                         } catch (_: Exception) {
-                            Toast.makeText(context, "Cannot open link", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_cannot_open_link), Toast.LENGTH_SHORT).show()
                         }
                     }
-                    SettingsItem(Icons.Outlined.StarOutline, "Hall of Fame", "The legends who made this possible", accentColor = Color(0xFFFFD700)) { onNavigateToAbout("hall") }
+                    SettingsItem(Icons.Outlined.Info, stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_desc)) { onNavigateToAbout("main") }
+                    SettingsItem(Icons.Outlined.FavoriteBorder, stringResource(R.string.settings_support_title), stringResource(R.string.settings_support_desc), accentColor = PaperPink) {
+                        onNavigateToSupport()
+                    }
+                    SettingsItem(Icons.Outlined.StarOutline, stringResource(R.string.settings_hall_title), stringResource(R.string.settings_hall_desc), accentColor = Color(0xFFFFD700)) { onNavigateToAbout("hall") }
                 }
             }
 
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("PaperKnife+ V1.2", fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text(stringResource(R.string.settings_version_footer), fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 }
             }
         }
@@ -200,15 +242,21 @@ fun SettingsView(
     if (showRetentionDialog) {
         AlertDialog(
             onDismissRequest = { showRetentionDialog = false },
-            title = { Text("Auto-Delete History", fontWeight = FontWeight.Black) },
+            title = { Text(stringResource(R.string.settings_auto_delete_title), fontWeight = FontWeight.Black) },
             text = {
                 Column {
-                    val options = listOf(0 to "Unlimited", 1 to "24 Hours", 7 to "7 Days", 30 to "30 Days")
+                    val options = listOf(
+                        0 to stringResource(R.string.settings_retention_unlimited),
+                        1 to stringResource(R.string.settings_retention_24h),
+                        7 to stringResource(R.string.settings_retention_7d),
+                        30 to stringResource(R.string.settings_retention_30d)
+                    )
                     options.forEach { (days, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 historyRetention = days
                                 PreferencesManager.setHistoryRetention(context, days)
+                                SessionManager.purgeHistory(days)
                                 showRetentionDialog = false
                             }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -224,26 +272,133 @@ fun SettingsView(
         )
     }
 
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(stringResource(R.string.settings_language_title), fontWeight = FontWeight.Black) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    languageOptions.forEach { (tag, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                applyLanguage(tag)
+                                showLanguageDialog = false
+                            }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = currentLanguage == tag, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(label, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Clear History?", fontWeight = FontWeight.Black) },
-            text = { Text("This will permanently remove all entries from your history tab. This cannot be undone.") },
+            title = { Text(stringResource(R.string.settings_clear_history_confirm_title), fontWeight = FontWeight.Black) },
+            text = { Text(stringResource(R.string.settings_clear_history_confirm_body)) },
             confirmButton = {
                 Button(
                     onClick = {
                         SessionManager.clearHistory()
                         showClearConfirm = false
-                        Toast.makeText(context, "History wiped", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.settings_history_wiped), Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Gray.copy(alpha = 0.2f), contentColor = MaterialTheme.colorScheme.onSurface)
-                ) { Text("WIPE EVERYTHING", fontWeight = FontWeight.Black) }
+                ) { Text(stringResource(R.string.settings_wipe_everything), fontWeight = FontWeight.Black) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("CANCEL", color = PaperPink) }
+                TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.settings_cancel), color = PaperPink) }
             }
         )
     }
+
+    if (showCacheConfirm) {
+        AlertDialog(
+            onDismissRequest = { showCacheConfirm = false },
+            title = { Text(stringResource(R.string.settings_clear_cache_confirm_title), fontWeight = FontWeight.Black) },
+            text = { Text(stringResource(R.string.settings_clear_cache_confirm_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCacheConfirm = false
+                        scope.launch(Dispatchers.IO) {
+                            val freed = clearAppCache(context, imageLoader)
+                            val message = when {
+                                freed < 0L -> cachePartialText
+                                freed == 0L -> cacheEmptyText
+                                else -> context.getString(
+                                    R.string.settings_cache_freed,
+                                    Formatter.formatShortFileSize(context, freed)
+                                )
+                            }
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Gray.copy(alpha = 0.2f), contentColor = MaterialTheme.colorScheme.onSurface)
+                ) { Text(stringResource(R.string.settings_wipe_cache), fontWeight = FontWeight.Black) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCacheConfirm = false }) { Text(stringResource(R.string.settings_cancel), color = PaperPink) }
+            }
+        )
+    }
+}
+
+/**
+ * Clears the ImageLoader's memory and disk caches (including the live
+ * `pdf_previews` directory it owns) and removes only stale, app-created
+ * temporary PDFs. Files touched within the active window are left alone so an
+ * in-flight preview or decrypted document is never pulled out from under a
+ * running tool. Returns the number of bytes freed, or -1 if part of the clear
+ * failed.
+ */
+private suspend fun clearAppCache(context: Context, imageLoader: ImageLoader): Long = withContext(Dispatchers.IO) {
+    val diskCache = imageLoader.diskCache
+    val diskBefore = diskCache?.size ?: 0L
+    val tempFiles = staleTempFiles(context.cacheDir)
+    val tempBefore = tempFiles.sumOf { it.length() }
+
+    var failed = false
+    try {
+        imageLoader.memoryCache?.clear()
+        diskCache?.clear()
+    } catch (_: Exception) {
+        failed = true
+    }
+
+    tempFiles.forEach { file ->
+        try {
+            if (!file.delete() && file.exists()) failed = true
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+
+    val diskAfter = diskCache?.size ?: 0L
+    val tempAfter = tempFiles.filter { it.exists() }.sumOf { it.length() }
+    val freed = ((diskBefore - diskAfter) + (tempBefore - tempAfter)).coerceAtLeast(0L)
+    if (failed) -1L else freed
+}
+
+private const val TEMP_ACTIVE_WINDOW_MS = 10 * 60 * 1000L
+
+private val TEMP_FILE_PREFIXES = listOf("preview_", "decrypted_", "compress_estimate_")
+
+private fun staleTempFiles(cacheDir: File): List<File> {
+    val now = System.currentTimeMillis()
+    return cacheDir.listFiles()?.filter { file ->
+        file.isFile &&
+            TEMP_FILE_PREFIXES.any { file.name.startsWith(it) } &&
+            now - file.lastModified() > TEMP_ACTIVE_WINDOW_MS
+    } ?: emptyList()
 }
 
 @Composable

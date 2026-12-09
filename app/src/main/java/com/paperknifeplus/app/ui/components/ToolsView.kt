@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -35,7 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
+import java.util.Locale
 
 @Composable
 fun ToolsView(onToolClick: (String) -> Unit) {
@@ -43,14 +47,15 @@ fun ToolsView(onToolClick: (String) -> Unit) {
     var isListView by rememberSaveable { mutableStateOf(true) }
 
     val categories = ToolCatalog.categories
+    val context = LocalContext.current
 
     val groupedTools = remember(searchQuery) {
         ToolCatalog.all
             .filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.description.contains(searchQuery, ignoreCase = true) ||
-                    it.subtitle.contains(searchQuery, ignoreCase = true) ||
-                    it.category.contains(searchQuery, ignoreCase = true)
+                context.getString(it.name).contains(searchQuery, ignoreCase = true) ||
+                    context.getString(it.description).contains(searchQuery, ignoreCase = true) ||
+                    context.getString(it.subtitle).contains(searchQuery, ignoreCase = true) ||
+                    context.getString(it.category.labelRes).contains(searchQuery, ignoreCase = true)
             }
             .groupBy { it.category }
     }
@@ -103,7 +108,7 @@ fun ToolsView(onToolClick: (String) -> Unit) {
                                 categories.forEach { category ->
                                     val categoryTools = groupedTools[category] ?: emptyList()
                                     if (categoryTools.isNotEmpty()) {
-                                        item(key = "header_list_$category") {
+                                        item(key = "header_list_${category.key}") {
                                             CategoryHeader(category)
                                         }
                                         items(categoryTools, key = { it.id }) { tool ->
@@ -132,7 +137,7 @@ fun ToolsView(onToolClick: (String) -> Unit) {
                                     val categoryTools = groupedTools[category] ?: emptyList()
                                     if (categoryTools.isNotEmpty()) {
                                         item(
-                                            key = "header_grid_$category",
+                                            key = "header_grid_${category.key}",
                                             span = { GridItemSpan(maxLineSpan) }
                                         ) {
                                             CategoryHeader(category)
@@ -169,7 +174,7 @@ private fun ToolsHeader(
         ) {
             Text(
                 text = buildAnnotatedString {
-                    append("Tools")
+                    append(stringResource(R.string.tools_title))
                     withStyle(SpanStyle(color = PaperPink)) { append(".") }
                 },
                 fontWeight = FontWeight.Black,
@@ -186,7 +191,9 @@ private fun ToolsHeader(
             ) {
                 Icon(
                     imageVector = if (isListView) Icons.Outlined.GridView else Icons.Outlined.FormatListBulleted,
-                    contentDescription = if (isListView) "Switch to grid view" else "Switch to list view",
+                    contentDescription = stringResource(
+                        if (isListView) R.string.tools_switch_grid_desc else R.string.tools_switch_list_desc
+                    ),
                     modifier = Modifier.padding(8.dp).size(20.dp),
                     tint = PaperPink
                 )
@@ -208,7 +215,7 @@ private fun ToolsHeader(
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
-                        Text("Search 20+ tools...", color = Color.Gray, fontSize = 14.sp)
+                        Text(stringResource(R.string.tools_search_placeholder), color = Color.Gray, fontSize = 14.sp)
                     }
                     BasicTextField(
                         value = searchQuery,
@@ -234,9 +241,9 @@ private fun ToolsHeader(
 }
 
 @Composable
-private fun CategoryHeader(category: String) {
+private fun CategoryHeader(category: ToolCategory) {
     Text(
-        text = category.uppercase(),
+        text = stringResource(category.labelRes).uppercase(Locale.getDefault()),
         fontSize = 10.sp,
         fontWeight = FontWeight.Black,
         color = Color.Gray.copy(alpha = 0.65f),
@@ -284,7 +291,7 @@ private fun PremiumGridItem(tool: Tool, onClick: () -> Unit) {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = tool.name,
+                text = stringResource(tool.name),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -296,7 +303,7 @@ private fun PremiumGridItem(tool: Tool, onClick: () -> Unit) {
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = tool.description.uppercase(),
+                text = stringResource(tool.description).uppercase(Locale.getDefault()),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -347,7 +354,7 @@ private fun PremiumListItem(tool: Tool, onClick: () -> Unit) {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool.name,
+                    text = stringResource(tool.name),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -356,7 +363,7 @@ private fun PremiumListItem(tool: Tool, onClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = tool.description,
+                    text = stringResource(tool.description),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -395,14 +402,15 @@ private fun EmptyToolsState(query: String) {
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "No tools found",
+                text = stringResource(R.string.tools_no_results_title),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (query.isBlank()) "No tools available." else "Nothing matches \"$query\".",
+                text = if (query.isBlank()) stringResource(R.string.tools_no_tools_available)
+                    else stringResource(R.string.tools_no_results_query, query),
                 fontSize = 12.sp,
                 color = Color.Gray,
                 textAlign = TextAlign.Center

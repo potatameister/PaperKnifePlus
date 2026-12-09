@@ -1,0 +1,831 @@
+<resources>
+    <!-- Japanese (ja) — machine translated (AI), needs native review. -->
+    <string name="app_name" translatable="false">PaperKnife+</string>
+    <string name="language_section_title">言語</string>
+    <string name="settings_language_title">アプリの言語</string>
+    <string name="language_system_default">システムの既定</string>
+    <string name="language_name">日本語</string>
+
+    <!-- Shared chrome -->
+    <string name="common_task_complete">完了</string>
+    <string name="common_saved_successfully">保存しました</string>
+    <string name="common_done_in">%1$s で完了</string>
+    <string name="common_process_another_file">別のファイルを処理</string>
+    <string name="common_open_preview">プレビューを開く</string>
+    <string name="common_preview_unavailable">プレビュー（利用不可）</string>
+    <string name="common_back_to_tools_catalog">ツール一覧に戻る</string>
+    <string name="common_file_meta">%1$s • %2$s</string>
+    <string name="common_page_of">%2$d ページ中 %1$d ページ</string>
+    <string name="common_processing_may_take_moment">処理にはデバイスに応じて時間がかかる場合があります。</string>
+    <string name="common_complex_operation_keep_open">複雑な操作です。アプリを開いたままにしてください。</string>
+    <string name="common_password_required">パスワードが必要です</string>
+    <string name="common_pdf_locked">この PDF はロックされています</string>
+    <string name="common_pdf_password_label">PDF パスワード</string>
+    <string name="common_enter_password_placeholder">パスワードを入力</string>
+    <string name="common_unlocking">ロック解除中...</string>
+    <string name="common_unlock_pdf">PDF のロックを解除</string>
+    <string name="common_cancel">キャンセル</string>
+    <string name="common_password_privacy_note">パスワードは端末上でのみ確認され、外部に送信されることはありません。</string>
+    <string name="common_document">ドキュメント</string>
+    <string name="common_open_with">開くアプリ</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">ホーム</string>
+    <string name="nav_tools">ツール</string>
+    <string name="nav_history">履歴</string>
+    <string name="nav_settings">設定</string>
+
+    <!-- Errors and toasts -->
+    <string name="error_wrong_password">パスワードが正しくありません。もう一度お試しください。</string>
+    <string name="error_enter_password_first">先に PDF のパスワードを入力してください。</string>
+    <string name="toast_no_app_can_open">このファイルを開けるアプリがありません</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_back">戻る</string>
+    <string name="a11y_hide_password">パスワードを非表示</string>
+    <string name="a11y_show_password">パスワードを表示</string>
+
+    <!-- Tool categories -->
+    <string name="cat_edit_label">編集</string>
+    <string name="cat_edit_desc">整理・変更</string>
+    <string name="cat_optimize_label">最適化</string>
+    <string name="cat_optimize_desc">圧縮・修復</string>
+    <string name="cat_secure_label">保護</string>
+    <string name="cat_secure_desc">保護・ロック解除</string>
+    <string name="cat_convert_label">変換</string>
+    <string name="cat_convert_desc">アセットを書き出し</string>
+
+    <!-- Tool catalog: Merge -->
+    <string name="tool_merge_name">マージ</string>
+    <string name="tool_merge_desc">PDF を結合</string>
+    <string name="tool_merge_subtitle">ファイルを結合</string>
+    <string name="tool_merge_headersub">複数のドキュメントを結合</string>
+
+    <!-- Tool catalog: Split -->
+    <string name="tool_split_name">分割</string>
+    <string name="tool_split_desc">ページを抽出</string>
+    <string name="tool_split_subtitle">ページを抽出</string>
+    <string name="tool_split_headersub">PDF からページを抽出</string>
+
+    <!-- Tool catalog: Delete -->
+    <string name="tool_delete_name">削除</string>
+    <string name="tool_delete_desc">ページを削除</string>
+    <string name="tool_delete_subtitle">ページを消去</string>
+    <string name="tool_delete_headersub">PDF からページを削除</string>
+
+    <!-- Tool catalog: Rearrange -->
+    <string name="tool_rearrange_name">並べ替え</string>
+    <string name="tool_rearrange_desc">ページを整理</string>
+    <string name="tool_rearrange_subtitle">順序を変更</string>
+    <string name="tool_rearrange_headersub">ページを新しい位置へ移動</string>
+
+    <!-- Tool catalog: Rotate -->
+    <string name="tool_rotate_name">回転</string>
+    <string name="tool_rotate_desc">向きを修正</string>
+    <string name="tool_rotate_subtitle">角度を修正</string>
+    <string name="tool_rotate_headersub">ドキュメントの向きを修正</string>
+
+    <!-- Tool catalog: Sign -->
+    <string name="tool_sign_name">PDF に署名</string>
+    <string name="tool_sign_desc">署名を追加</string>
+    <string name="tool_sign_subtitle">署名を追加</string>
+    <string name="tool_sign_headersub">安全な署名</string>
+
+    <!-- Tool catalog: Watermark -->
+    <string name="tool_watermark_name">透かし</string>
+    <string name="tool_watermark_desc">オーバーレイを追加</string>
+    <string name="tool_watermark_subtitle">カスタムオーバーレイ</string>
+    <string name="tool_watermark_headersub">カスタムオーバーレイ</string>
+
+    <!-- Tool catalog: Page Numbers -->
+    <string name="tool_page_numbers_name">ページ番号</string>
+    <string name="tool_page_numbers_desc">ページ番号を追加</string>
+    <string name="tool_page_numbers_subtitle">番号を追加</string>
+    <string name="tool_page_numbers_headersub">カスタムページ番号</string>
+
+    <!-- Tool catalog: Bookmarks -->
+    <string name="tool_bookmarks_name">ブックマーク</string>
+    <string name="tool_bookmarks_desc">ブックマークを編集</string>
+    <string name="tool_bookmarks_subtitle">ナビアンカー</string>
+    <string name="tool_bookmarks_headersub">ドキュメントのナビゲーションを編集</string>
+
+    <!-- Tool catalog: Compress -->
+    <string name="tool_compress_name">圧縮</string>
+    <string name="tool_compress_desc">サイズを縮小</string>
+    <string name="tool_compress_subtitle">サイズを削減</string>
+    <string name="tool_compress_headersub">PDF のサイズを最適化</string>
+
+    <!-- Tool catalog: Grayscale -->
+    <string name="tool_grayscale_name">グレースケール</string>
+    <string name="tool_grayscale_desc">グレー階調</string>
+    <string name="tool_grayscale_subtitle">白黒</string>
+    <string name="tool_grayscale_headersub">PDF を白黒に変換</string>
+
+    <!-- Tool catalog: Repair -->
+    <string name="tool_repair_name">修復</string>
+    <string name="tool_repair_desc">破損を修正</string>
+    <string name="tool_repair_subtitle">不具合を修正</string>
+    <string name="tool_repair_headersub">破損したドキュメントを復元</string>
+
+    <!-- Tool catalog: Compare -->
+    <string name="tool_compare_name">比較</string>
+    <string name="tool_compare_desc">差分を表示</string>
+    <string name="tool_compare_subtitle">並べて比較</string>
+    <string name="tool_compare_headersub">視覚的差分ツール</string>
+
+    <!-- Tool catalog: Protect -->
+    <string name="tool_protect_name">ロック</string>
+    <string name="tool_protect_desc">パスワード</string>
+    <string name="tool_protect_subtitle">パスワードを設定</string>
+    <string name="tool_protect_headersub">ドキュメントを暗号化</string>
+
+    <!-- Tool catalog: Unlock -->
+    <string name="tool_unlock_name">ロック解除</string>
+    <string name="tool_unlock_desc">パスワードを解除</string>
+    <string name="tool_unlock_subtitle">パスワードを解除</string>
+    <string name="tool_unlock_headersub">PDF の制限を解除</string>
+
+    <!-- Tool catalog: Metadata -->
+    <string name="tool_metadata_name">メタデータ</string>
+    <string name="tool_metadata_desc">プロパティを編集</string>
+    <string name="tool_metadata_subtitle">情報を編集</string>
+    <string name="tool_metadata_headersub">ドキュメントのプロパティを編集</string>
+
+    <!-- Tool catalog: PDF to Image -->
+    <string name="tool_pdf2img_name">PDF→画像</string>
+    <string name="tool_pdf2img_desc">高解像度で書き出し</string>
+    <string name="tool_pdf2img_subtitle">フレームを書き出し</string>
+    <string name="tool_pdf2img_headersub">ネイティブ書き出しエンジン</string>
+
+    <!-- Tool catalog: Image to PDF -->
+    <string name="tool_img2pdf_name">画像→PDF</string>
+    <string name="tool_img2pdf_desc">写真から作成</string>
+    <string name="tool_img2pdf_subtitle">PDF を作成</string>
+    <string name="tool_img2pdf_headersub">写真をドキュメントに変換</string>
+
+    <!-- Tool catalog: PDF to ZIP -->
+    <string name="tool_pdf2zip_name">PDF→ZIP</string>
+    <string name="tool_pdf2zip_desc">ドキュメントをアーカイブ</string>
+    <string name="tool_pdf2zip_subtitle">ページを ZIP 化</string>
+    <string name="tool_pdf2zip_headersub">ページをアーカイブ</string>
+
+    <!-- Tool catalog: Extract Images -->
+    <string name="tool_extract_images_name">画像を抽出</string>
+    <string name="tool_extract_images_desc">アセットを保存</string>
+    <string name="tool_extract_images_subtitle">素材を抽出</string>
+    <string name="tool_extract_images_headersub">PDF からアセットを抽出</string>
+
+    <!-- Tool catalog: PDF to Text -->
+    <string name="tool_pdf2text_name">PDF→テキスト</string>
+    <string name="tool_pdf2text_desc">テキストを抽出</string>
+    <string name="tool_pdf2text_subtitle">プレーンテキスト</string>
+    <string name="tool_pdf2text_headersub">生の内容を抽出</string>
+
+    <!-- Home screen -->
+    <string name="home_core_tools">主要ツール</string>
+    <string name="home_edit">編集</string>
+    <string name="home_no_core_tools">主要ツールはまだありません</string>
+    <string name="home_no_core_tools_hint">タップしてホームにツールを追加</string>
+    <string name="home_support_icon_desc">PaperKnife を支援</string>
+    <string name="home_support_title">PaperKnife+ を支援</string>
+    <string name="home_support_subtitle">開発を支援する</string>
+    <string name="home_toggle_theme_desc">テーマを切り替え</string>
+    <string name="home_select_pdf">PDF を選択</string>
+    <string name="home_select_pdf_hint">タップして端末から読み込み</string>
+    <string name="home_start_session">セッションを開始</string>
+    <string name="home_recent_activity">最近のアクティビティ</string>
+    <string name="home_view_all">すべて表示</string>
+    <string name="home_no_recent_sessions">最近のセッションはありません</string>
+    <string name="home_more_tools">その他のツール</string>
+    <string name="home_full_catalog">全ツール一覧</string>
+    <string name="translation_notice">インターフェースは機械翻訳です。誤りを見つけましたか？</string>
+    <string name="translation_report">報告</string>
+    <string name="translation_dismiss">今後表示しない</string>
+
+    <!-- Tools screen -->
+    <string name="tools_title">ツール</string>
+    <string name="tools_switch_grid_desc">グリッド表示に切り替え</string>
+    <string name="tools_switch_list_desc">リスト表示に切り替え</string>
+    <string name="tools_search_placeholder">20 以上のツールを検索...</string>
+    <string name="tools_no_results_title">ツールが見つかりません</string>
+    <string name="tools_no_tools_available">利用可能なツールがありません。</string>
+    <string name="tools_no_results_query">「%1$s」に一致するものはありません。</string>
+    <string name="tools_new_task_title">新しいタスク</string>
+    <string name="tools_new_task_subtitle">この PDF に使うツールを選択</string>
+    <string name="tools_close_new_task_desc">新しいタスクを閉じる</string>
+    <string name="tools_pdf_badge">PDF</string>
+    <string name="tools_search_tools_placeholder">ツールを検索...</string>
+    <string name="tools_clear_search_desc">検索をクリア</string>
+    <string name="tools_try_different_word">別のキーワードをお試しください。</string>
+
+    <!-- History screen -->
+    <string name="history_title">履歴</string>
+    <string name="history_search_placeholder">セッションを検索...</string>
+    <string name="history_empty">最近のアクティビティはありません</string>
+    <string name="history_no_results">「%1$s」の結果はありません</string>
+    <string name="history_share_chooser_title">ファイルを保存または共有</string>
+    <string name="history_export_failed">ファイルを書き出せません</string>
+    <string name="history_open">開く</string>
+    <string name="history_close_desc">閉じる</string>
+    <string name="history_clipboard_label">PaperKnife+ のテキスト</string>
+    <string name="history_text_copied">テキストをコピーしました</string>
+    <string name="history_copy_text">テキストをコピー</string>
+    <string name="history_delete_desc">Delete from history</string>
+    <string name="history_deleted">Removed from history</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">設定</string>
+    <string name="settings_appearance">外観</string>
+    <string name="settings_theme_system">システム</string>
+    <string name="settings_theme_light">ライト</string>
+    <string name="settings_theme_dark">ダーク</string>
+    <string name="settings_user_profile">ユーザープロフィール</string>
+    <string name="settings_default_author">既定の作成者</string>
+    <string name="settings_default_author_desc">この名前は、保存するすべての PDF のメタデータにある「作成者」フィールドに自動的に追加されます。</string>
+    <string name="settings_author_placeholder">例：山田 太郎</string>
+    <string name="settings_privacy_storage">プライバシーとストレージ</string>
+    <string name="settings_auto_delete_title">履歴の自動削除</string>
+    <string name="settings_retention_unlimited_summary">無制限（削除しない）</string>
+    <string name="settings_retention_24h_summary">24 時間後に削除</string>
+    <string name="settings_retention_7d_summary">7 日後に削除</string>
+    <string name="settings_retention_30d_summary">30 日後に削除</string>
+    <string name="settings_clear_history_title">履歴を消去</string>
+    <string name="settings_clear_history_desc">すべてのセッション履歴を今すぐ消去</string>
+    <string name="settings_clear_cache_title">キャッシュを消去</string>
+    <string name="settings_clear_cache_desc">一時ドキュメントとプレビューをすべて削除</string>
+    <string name="settings_cache_cleared">キャッシュを消去しました</string>
+    <string name="settings_cache_partial">キャッシュを一部消去しました</string>
+    <!-- TODO: translate new cache strings -->
+    <string name="settings_clear_cache_confirm_title">Clear Cache?</string>
+    <string name="settings_clear_cache_confirm_body">This removes cached previews and leftover temporary documents. Files you have already saved are not affected.</string>
+    <string name="settings_wipe_cache">CLEAR CACHE</string>
+    <string name="settings_cache_freed">Freed %1$s</string>
+    <string name="settings_cache_empty">Cache is already empty</string>
+    <string name="settings_community">コミュニティ</string>
+    <string name="settings_translation_title">翻訳</string>
+    <string name="settings_translation_desc">機械翻訳 · 修正にご協力ください</string>
+    <string name="settings_about_title">PaperKnife+ について</string>
+    <string name="settings_about_desc">私たちの使命と仕組み</string>
+    <string name="settings_support_title">支援する</string>
+    <string name="settings_support_desc">開発の支援にご協力ください</string>
+    <string name="settings_cannot_open_link">リンクを開けません</string>
+    <string name="settings_hall_title">殿堂</string>
+    <string name="settings_hall_desc">これを実現した伝説の功労者たち</string>
+    <string name="settings_version_footer">PaperKnife+ V1.3</string>
+    <string name="settings_retention_unlimited">無制限</string>
+    <string name="settings_retention_24h">24 時間</string>
+    <string name="settings_retention_7d">7 日間</string>
+    <string name="settings_retention_30d">30 日間</string>
+    <string name="settings_clear_history_confirm_title">履歴を消去しますか？</string>
+    <string name="settings_clear_history_confirm_body">履歴タブのすべての項目が完全に削除されます。この操作は元に戻せません。</string>
+    <string name="settings_history_wiped">履歴を消去しました</string>
+    <string name="settings_wipe_everything">すべて消去</string>
+    <string name="settings_cancel">キャンセル</string>
+
+    <!-- About screen -->
+    <string name="about_title_about">概要</string>
+    <string name="about_title_hall">殿堂</string>
+    <string name="about_title_open_source">オープンソース</string>
+    <string name="about_title_license">ライセンス</string>
+    <string name="about_subtitle_supporters">サポーター</string>
+    <string name="about_subtitle_built_with">使用技術</string>
+    <string name="about_subtitle_legal">法的情報</string>
+    <string name="about_subtitle_tagline">プライベート PDF ワークショップ</string>
+    <string name="about_version_line">V1.3 · %1$d ツール · 100%% オフライン</string>
+    <string name="about_translation_note">インターフェースは機械翻訳です。誤りを報告 →</string>
+    <string name="about_privacy_title">プライバシーのために設計</string>
+    <string name="about_privacy_subtitle">ファイルがこの端末から外に出ることはありません。</string>
+    <string name="about_privacy_body">アカウント、アップロード、追跡はありません。すべてのツールはネイティブ PDF エンジンを使用して端末上だけで動作します。ドキュメントは非公開のまま、接続がなくてもアプリは動作します。</string>
+    <string name="about_feature_offline">オフライン</string>
+    <string name="about_feature_no_tracking">追跡なし</string>
+    <string name="about_feature_open_source">オープンソース</string>
+    <string name="about_section_community">コミュニティ</string>
+    <string name="about_support_title">PaperKnife+ を支援</string>
+    <string name="about_support_desc">ワークショップを無料で維持するためにご協力ください</string>
+    <string name="about_section_connect">つながる</string>
+    <string name="about_social_github">GitHub</string>
+    <string name="about_social_x">X</string>
+    <string name="about_social_discord">Discord</string>
+    <string name="about_section_legal">法的情報</string>
+    <string name="about_libraries_title">オープンソースライブラリ</string>
+    <string name="about_libraries_desc">エンジンを支える技術</string>
+    <string name="about_license_title">GPL v3</string>
+    <string name="about_license_desc">ライセンスを読む</string>
+    <string name="about_version_footer">PaperKnife+ V1.3</string>
+    <string name="about_footer_tagline">心を込めて、完全オフラインで作りました。</string>
+    <string name="about_core_engine">コアエンジン</string>
+    <string name="about_license_apache">[Apache 2.0]</string>
+    <string name="about_lib_pdfbox_name">PDFBox-Android</string>
+    <string name="about_lib_pdfbox_desc">エンジンのネイティブな心臓部</string>
+    <string name="about_lib_coroutines_name">Kotlin Coroutines</string>
+    <string name="about_lib_coroutines_desc">マルチスレッド描画エンジンを支える</string>
+    <string name="about_ui_design">UI とデザイン</string>
+    <string name="about_lib_compose_name">Jetpack Compose</string>
+    <string name="about_lib_compose_desc">Android ネイティブ向けのモダン UI ツールキット</string>
+    <string name="about_lib_material_name">Material 3</string>
+    <string name="about_lib_material_desc">モダンなデザインシステムの実装</string>
+    <string name="about_media">メディア</string>
+    <string name="about_lib_coil_name">Coil</string>
+    <string name="about_license_mit">[MIT]</string>
+    <string name="about_lib_coil_desc">高性能画像読み込みエンジン</string>
+    <string name="about_become_supporter">サポーターになる</string>
+    <string name="about_become_supporter_desc">PaperKnife+ を無料でオフラインのまま維持するためにご協力ください。</string>
+    <string name="about_supporter_badge">サポーター</string>
+    <string name="about_license_text" translatable="false">GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nCopyright (C) 2007 Free Software Foundation, Inc.\nhttps://www.gnu.org/licenses/gpl-3.0.html\n\nThis program is free software: you can redistribute it\nand/or modify it under the terms of the GNU General Public\nLicense as published by the Free Software Foundation,\neither version 3 of the License\nany later version.\n\nThis program is distributed in the hope that it will be\nuseful, but WITHOUT ANY WARRANTY; without even the implied\nwarranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR\nPURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public\nLicense along with this program. If not, see\nhttps://www.gnu.org/licenses/.</string>
+
+    <!-- Home tools editor -->
+    <string name="home_tools_title">ホームのツール</string>
+    <string name="home_tools_close_desc">閉じる</string>
+    <string name="home_tools_choose_up_to">最大 %1$d 個まで選択</string>
+    <string name="home_tools_count_selected">%1$d/%2$d</string>
+    <string name="home_tools_reset">リセット</string>
+    <string name="home_tools_done">完了</string>
+
+    <!-- Tool screen: Merge -->
+    <string name="tool_merge_change">変更</string>
+    <string name="tool_merge_loading">ファイルを読み込み中...</string>
+    <string name="tool_merge_select_title">タップしてファイルを選択</string>
+    <string name="tool_merge_select_subtitle">複数の PDF を選択</string>
+    <string name="tool_merge_drag_drop_soon">ドラッグ＆ドロップは近日対応予定</string>
+    <string name="tool_merge_add_more">ファイルを追加</string>
+    <string name="tool_merge_unlock_all">先にすべてのファイルをロック解除</string>
+    <string name="tool_merge_processing">ドキュメントをマージ中...</string>
+    <string name="tool_merge_success_title">マージ完了</string>
+    <string name="tool_merge_preview_title">マージ済み PDF</string>
+    <string name="tool_merge_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_merge_locked">ロック中</string>
+    <string name="tool_merge_failed">マージに失敗しました：%1$s</string>
+
+    <!-- Tool screen: Split -->
+    <string name="tool_split_change">変更</string>
+    <string name="tool_split_loading">ドキュメントを準備中...</string>
+    <string name="tool_split_select_title">タップしてファイルを選択</string>
+    <string name="tool_split_select_subtitle">PDF を分割</string>
+    <string name="tool_split_selected_count">%1$d / %2$d ページを選択</string>
+    <string name="tool_split_enter_range">範囲を入力</string>
+    <string name="tool_split_hide_range">範囲を非表示</string>
+    <string name="tool_split_select_all">すべて選択</string>
+    <string name="tool_split_clear_all">すべてクリア</string>
+    <string name="tool_split_range_label">例：1-5, 8, 11-13</string>
+    <string name="tool_split_range_tip">ヒント：リストはカンマ、範囲はハイフンで区切ります。</string>
+    <string name="tool_split_processing">指定したページを抽出中...</string>
+    <string name="tool_split_success_title">分割完了</string>
+    <string name="tool_split_success_sub">選択したページを保存しました</string>
+    <string name="tool_split_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_split_error">エラー：%1$s</string>
+
+    <!-- Tool screen: Compress -->
+    <string name="tool_compress_change">変更</string>
+    <string name="tool_compress_loading">ファイル構造を解析中...</string>
+    <string name="tool_compress_select_title">タップしてファイルを選択</string>
+    <string name="tool_compress_select_subtitle">任意の PDF を最適化</string>
+    <string name="tool_compress_level_title">圧縮レベル</string>
+    <string name="tool_compress_level_basic">基本</string>
+    <string name="tool_compress_level_recommended">推奨</string>
+    <string name="tool_compress_level_extreme">最大</string>
+    <string name="tool_compress_level_basic_desc">高い画質を維持します</string>
+    <string name="tool_compress_level_recommended_desc">サイズと画質の最適なバランス</string>
+    <string name="tool_compress_level_extreme_desc">最小サイズ、画質は低下します</string>
+    <string name="tool_compress_action">PDF を圧縮して保存</string>
+    <string name="tool_compress_processing">ドキュメントサイズを最適化中...</string>
+    <string name="tool_compress_success_title">圧縮完了</string>
+    <string name="tool_compress_space_saved">%1$d%% 削減 • %2$s</string>
+    <string name="tool_compress_no_reduction">サイズは縮小されませんでした</string>
+    <string name="tool_compress_estimate_pending">圧縮後のサイズを見積もり中...</string>
+    <string name="tool_compress_estimate_reduction">推定削減率</string>
+    <string name="tool_compress_estimate_size">サイズ見積もり</string>
+    <string name="tool_compress_original_size">元のサイズ</string>
+    <string name="tool_compress_size_arrow">%1$s → %2$s</string>
+    <string name="tool_compress_savings_badge">-%1$d%%</string>
+    <string name="tool_compress_percent_badge">%1$d%%</string>
+    <string name="tool_compress_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_compress_error">エラー：%1$s</string>
+    <string name="tool_compress_output_error">出力ファイルを開けません</string>
+    <string name="tool_compress_history_size">最適化済み</string>
+
+    <!-- Tool screen: Protect -->
+    <string name="tool_protect_change">変更</string>
+    <string name="tool_protect_loading">ドキュメントを準備中...</string>
+    <string name="tool_protect_select_title">タップしてファイルを選択</string>
+    <string name="tool_protect_select_subtitle">任意の PDF を保護</string>
+    <string name="tool_protect_set_title">保護を設定</string>
+    <string name="tool_protect_password_label">新しいパスワード</string>
+    <string name="tool_protect_warning">PaperKnife+ は紛失したパスワードを復元できません。</string>
+    <string name="tool_protect_action">保護して保存</string>
+    <string name="tool_protect_processing">暗号化ポリシーを適用中...</string>
+    <string name="tool_protect_success_title">保護完了</string>
+    <string name="tool_protect_success_sub">パスワードでドキュメントを暗号化しました</string>
+    <string name="tool_protect_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_protect_error">エラー：%1$s</string>
+    <string name="tool_protect_history_size">暗号化済み</string>
+
+    <!-- Tool screen: Unlock -->
+    <string name="tool_unlock_change">変更</string>
+    <string name="tool_unlock_loading">ドキュメントを準備中...</string>
+    <string name="tool_unlock_select_title">タップしてロックされたファイルを選択</string>
+    <string name="tool_unlock_select_subtitle">パスワード保護を解除</string>
+    <string name="tool_unlock_unlocked_title">ドキュメントのロックを解除しました</string>
+    <string name="tool_unlock_ready">制限なしで保存できます。</string>
+    <string name="tool_unlock_action">制限なしの PDF を保存</string>
+    <string name="tool_unlock_processing">ドキュメントを復号中...</string>
+    <string name="tool_unlock_success_title">ロック解除完了</string>
+    <string name="tool_unlock_success_sub">パスワード保護を解除しました</string>
+    <string name="tool_unlock_not_encrypted">ファイルは暗号化されていません</string>
+    <string name="tool_unlock_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_unlock_error">エラー：%1$s</string>
+    <string name="tool_unlock_history_size">復号済み</string>
+
+    <!-- Tool screen: Rotate -->
+    <string name="tool_rotate_change">変更</string>
+    <string name="tool_rotate_loading">ドキュメントを準備中...</string>
+    <string name="tool_rotate_select_title">タップしてファイルを選択</string>
+    <string name="tool_rotate_select_subtitle">任意の PDF を回転</string>
+    <string name="tool_rotate_modified_count">%1$d / %2$d ページを変更</string>
+    <string name="tool_rotate_all">すべて 90° 回転</string>
+    <string name="tool_rotate_tap_hint">ページをタップして回転</string>
+    <string name="tool_rotate_action">回転した PDF を保存</string>
+    <string name="tool_rotate_processing">ドキュメントに回転を適用中...</string>
+    <string name="tool_rotate_success_title">回転完了</string>
+    <string name="tool_rotate_success_sub">向きを更新しました</string>
+    <string name="tool_rotate_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_rotate_error">エラー：%1$s</string>
+    <string name="tool_rotate_history_size">向きを修正済み</string>
+
+    <!-- Tool screen: Delete -->
+    <string name="tool_delete_loading">ドキュメントを準備中...</string>
+    <string name="tool_delete_select_title">タップしてファイルを選択</string>
+    <string name="tool_delete_select_subtitle">ページを即座に削除</string>
+    <string name="tool_delete_marked_count">%1$d / %2$d ページを削除対象に指定</string>
+    <string name="tool_delete_enter_range">範囲を入力</string>
+    <string name="tool_delete_hide_range">範囲を非表示</string>
+    <string name="tool_delete_select_all">すべて選択</string>
+    <string name="tool_delete_clear_all">すべてクリア</string>
+    <string name="tool_delete_range_label">例：2, 4-6, 9</string>
+    <string name="tool_delete_range_tip">ヒント：グリッドで選択したページが削除されます。</string>
+    <string name="tool_delete_processing">選択したページを削除中...</string>
+    <string name="tool_delete_success_title">削除完了</string>
+    <string name="tool_delete_success_sub">選択したページを削除しました</string>
+    <string name="tool_delete_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_delete_error">エラー：%1$s</string>
+
+    <!-- Tool screens: batch 4b -->
+
+    <!-- Tool screen: Rearrange -->
+    <string name="tool_rearrange_change">変更</string>
+    <string name="tool_rearrange_loading">並べ替えグリッドを準備中...</string>
+    <string name="tool_rearrange_select_title">タップしてファイルを選択</string>
+    <string name="tool_rearrange_select_subtitle">ページを確実に並べ替え</string>
+    <string name="tool_rearrange_pages_hint">%1$d ページ • タップして選択</string>
+    <string name="tool_rearrange_clear">クリア</string>
+    <string name="tool_rearrange_move_back">後ろへ移動</string>
+    <string name="tool_rearrange_move_forward">前へ移動</string>
+    <string name="tool_rearrange_move_to">移動先...</string>
+    <string name="tool_rearrange_save_order">新しい順序を保存</string>
+    <string name="tool_rearrange_processing">新しい順序を適用中...</string>
+    <string name="tool_rearrange_success_title">並べ替え完了</string>
+    <string name="tool_rearrange_success_sub">ページの順序を更新しました</string>
+    <string name="tool_rearrange_dialog_title">ページを移動</string>
+    <string name="tool_rearrange_dialog_current">現在の位置：%1$d</string>
+    <string name="tool_rearrange_dialog_target">移動先ページ（1-%1$d）</string>
+    <string name="tool_rearrange_dialog_move">移動</string>
+    <string name="tool_rearrange_dialog_cancel">キャンセル</string>
+    <string name="tool_rearrange_invalid_page">ページ番号が正しくありません</string>
+    <string name="tool_rearrange_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_rearrange_error">エラー：%1$s</string>
+    <string name="tool_rearrange_history_size">ページを並べ替え済み</string>
+
+    <!-- Tool screen: Sign -->
+    <string name="tool_sign_change">変更</string>
+    <string name="tool_sign_loading">ドキュメントを準備中...</string>
+    <string name="tool_sign_select_title">タップしてファイルを選択</string>
+    <string name="tool_sign_select_subtitle">任意の PDF に署名</string>
+    <string name="tool_sign_save">署名した PDF を保存</string>
+    <string name="tool_sign_select_page">署名するページを選択</string>
+    <string name="tool_sign_processing">PDF を合成中...</string>
+    <string name="tool_sign_success_title">署名完了</string>
+    <string name="tool_sign_success_sub">署名を配置しました</string>
+    <string name="tool_sign_history_size">ドキュメントにローカルで署名しました</string>
+    <string name="tool_sign_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_sign_error">エラー：%1$s</string>
+    <string name="tool_sign_exported">署名を書き出しました</string>
+    <string name="tool_sign_export_failed">書き出しに失敗しました：%1$s</string>
+    <string name="tool_sign_cancel">キャンセル</string>
+    <string name="tool_sign_apply">適用</string>
+    <string name="tool_sign_add_sign">署名を追加</string>
+    <string name="tool_sign_more">さらに署名</string>
+    <string name="tool_sign_save_short">保存</string>
+    <string name="tool_sign_dialog_title">署名を追加</string>
+    <string name="tool_sign_option_draw">手書き</string>
+    <string name="tool_sign_option_upload">アップロード</string>
+    <string name="tool_sign_saved_signatures">保存済みの署名</string>
+    <string name="tool_sign_export_desc">署名を書き出し</string>
+    <string name="tool_sign_pad_title">署名を描く</string>
+    <string name="tool_sign_save_signature">署名を保存</string>
+    <string name="tool_sign_clear">クリア</string>
+    <string name="tool_sign_adopt">適用</string>
+
+    <!-- Tool screen: Watermark -->
+    <string name="tool_watermark_change">変更</string>
+    <string name="tool_watermark_loading">ドキュメントを読み込み中...</string>
+    <string name="tool_watermark_select_title">タップしてファイルを選択</string>
+    <string name="tool_watermark_select_subtitle">ページに透かし</string>
+    <string name="tool_watermark_save">透かし入り PDF を保存</string>
+    <string name="tool_watermark_select_page">透かしを入れるページを選択</string>
+    <string name="tool_watermark_processing">透かしを適用中...</string>
+    <string name="tool_watermark_success_title">透かし完了</string>
+    <string name="tool_watermark_success_sub">透かしを適用しました</string>
+    <string name="tool_watermark_history_size">透かしを適用済み</string>
+    <string name="tool_watermark_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_watermark_error">エラー：%1$s</string>
+    <string name="tool_watermark_opacity">不透明度</string>
+    <string name="tool_watermark_cancel">キャンセル</string>
+    <string name="tool_watermark_all_pages">すべてのページ</string>
+    <string name="tool_watermark_apply">適用</string>
+    <string name="tool_watermark_add">透かしを追加</string>
+    <string name="tool_watermark_add_more">さらに追加</string>
+    <string name="tool_watermark_save_short">保存</string>
+    <string name="tool_watermark_dialog_title">透かしを選択</string>
+    <string name="tool_watermark_color">色</string>
+    <string name="tool_watermark_templates">テンプレート</string>
+    <string name="tool_watermark_template_draft">下書き</string>
+    <string name="tool_watermark_template_confidential">社外秘</string>
+    <string name="tool_watermark_template_approved">承認済み</string>
+    <string name="tool_watermark_text">テキストの透かし</string>
+    <string name="tool_watermark_upload_image">画像をアップロード</string>
+    <string name="tool_watermark_text_title">テキストの透かし</string>
+    <string name="tool_watermark_text_field">透かしのテキストを入力</string>
+    <string name="tool_watermark_continue">続行</string>
+
+    <!-- Tool screen: Page Numbers -->
+    <string name="tool_page_numbers_change">変更</string>
+    <string name="tool_page_numbers_loading">ドキュメントを準備中...</string>
+    <string name="tool_page_numbers_select_title">タップしてファイルを選択</string>
+    <string name="tool_page_numbers_select_subtitle">ページ番号を追加</string>
+    <string name="tool_page_numbers_save">ドキュメントを保存</string>
+    <string name="tool_page_numbers_processing">ページ番号を適用中...</string>
+    <string name="tool_page_numbers_success_title">ページ番号の追加完了</string>
+    <string name="tool_page_numbers_success_sub">ページ番号を追加しました</string>
+    <string name="tool_page_numbers_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_page_numbers_error">エラー：%1$s</string>
+    <string name="tool_page_numbers_settings_title">ページ番号の設定</string>
+    <string name="tool_page_numbers_live_preview">ライブプレビュー</string>
+    <string name="tool_page_numbers_format_label">形式（{n}）</string>
+    <string name="tool_page_numbers_color">色</string>
+    <string name="tool_page_numbers_font_size">フォントサイズ：%1$d pt</string>
+    <string name="tool_page_numbers_position">位置</string>
+    <string name="tool_page_numbers_select_position">位置を選択</string>
+    <string name="tool_page_numbers_select_color">色を選択</string>
+    <string name="tool_page_numbers_default_format">ページ {n}</string>
+    <string name="tool_page_numbers_position_top_left">左上</string>
+    <string name="tool_page_numbers_position_top_center">中央上</string>
+    <string name="tool_page_numbers_position_top_right">右上</string>
+    <string name="tool_page_numbers_position_bottom_left">左下</string>
+    <string name="tool_page_numbers_position_bottom_center">中央下</string>
+    <string name="tool_page_numbers_position_bottom_right">右下</string>
+    <string name="tool_page_numbers_color_black">黒</string>
+    <string name="tool_page_numbers_color_white">白</string>
+    <string name="tool_page_numbers_color_red">赤</string>
+    <string name="tool_page_numbers_color_blue">青</string>
+    <string name="tool_page_numbers_color_indigo">インディゴ</string>
+    <string name="tool_page_numbers_color_emerald">エメラルド</string>
+
+    <!-- Tool screen: Bookmarks -->
+    <string name="tool_bookmarks_change">変更</string>
+    <string name="tool_bookmarks_loading">アウトラインを読み込み中...</string>
+    <string name="tool_bookmarks_select_title">タップしてファイルを選択</string>
+    <string name="tool_bookmarks_select_subtitle">PDF のブックマークを管理</string>
+    <string name="tool_bookmarks_count">%1$d 個のブックマーク</string>
+    <string name="tool_bookmarks_add">追加</string>
+    <string name="tool_bookmarks_empty">ブックマークが見つかりません</string>
+    <string name="tool_bookmarks_page">%1$d ページ</string>
+    <string name="tool_bookmarks_save_pdf">PDF を保存</string>
+    <string name="tool_bookmarks_extract_pages">ページを抽出</string>
+    <string name="tool_bookmarks_processing">ドキュメントを更新中...</string>
+    <string name="tool_bookmarks_success_sub">ドキュメントを更新しました</string>
+    <string name="tool_bookmarks_dialog_title">ブックマークを追加</string>
+    <string name="tool_bookmarks_title_label">タイトル</string>
+    <string name="tool_bookmarks_page_label">ページ（1-%1$d）</string>
+    <string name="tool_bookmarks_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_bookmarks_error">エラー：%1$s</string>
+    <string name="tool_bookmarks_extraction_failed">抽出に失敗しました：%1$s</string>
+
+    <!-- Tool screen: Grayscale -->
+    <string name="tool_grayscale_change">変更</string>
+    <string name="tool_grayscale_loading">ドキュメントのレイヤーを読み込み中...</string>
+    <string name="tool_grayscale_select_title">タップしてファイルを選択</string>
+    <string name="tool_grayscale_select_subtitle">任意の PDF をグレースケール化</string>
+    <string name="tool_grayscale_preview">プレビュー</string>
+    <string name="tool_grayscale_preview_sub">即座に白黒プレビュー</string>
+    <string name="tool_grayscale_action">PDF を変換して保存</string>
+    <string name="tool_grayscale_processing">グレースケールフィルターを適用中...</string>
+    <string name="tool_grayscale_success_title">グレースケール完了</string>
+    <string name="tool_grayscale_success_sub">すべての要素から色を除去しました</string>
+    <string name="tool_grayscale_history_size">白黒に変換済み</string>
+    <string name="tool_grayscale_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_grayscale_error">エラー：%1$s</string>
+
+    <!-- Tool screen: Repair -->
+    <string name="tool_repair_change">変更</string>
+    <string name="tool_repair_loading">構造を解析中...</string>
+    <string name="tool_repair_select_title">タップしてファイルを選択</string>
+    <string name="tool_repair_select_subtitle">壊れた PDF 構造を修復</string>
+    <string name="tool_repair_ready">修復の準備完了</string>
+    <string name="tool_repair_description">PaperKnife+ は PDF のインデックスと相互参照テーブルを再構築し、アクセス可能な状態に戻します。</string>
+    <string name="tool_repair_action">PDF を修復して保存</string>
+    <string name="tool_repair_processing">XRef テーブルを再構築中...</string>
+    <string name="tool_repair_success_title">修復完了</string>
+    <string name="tool_repair_success_sub">構造を再構築しました</string>
+    <string name="tool_repair_history_size">復元済み</string>
+    <string name="tool_repair_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_repair_error">エラー：%1$s</string>
+
+    <!-- Tool screen: Compare -->
+    <string name="tool_compare_change">変更</string>
+    <string name="tool_compare_reset">リセット</string>
+    <string name="tool_compare_view_sync">同期ビュー</string>
+    <string name="tool_compare_loading">ドキュメントを解析中...</string>
+    <string name="tool_compare_select_documents">ドキュメントを選択</string>
+    <string name="tool_compare_original">元のファイル（A）</string>
+    <string name="tool_compare_revised">変更後（B）</string>
+    <string name="tool_compare_pick_two">比較するファイルを 2 つ選択してください。</string>
+    <string name="tool_compare_start">比較を開始</string>
+    <string name="tool_compare_end_of_file_a">ファイル A の終端</string>
+    <string name="tool_compare_end_of_file_b">ファイル B の終端</string>
+    <string name="tool_compare_select_file">ファイルを選択</string>
+    <string name="tool_compare_invalid_password">パスワードが正しくありません</string>
+
+    <!-- Tool screen: PDF to Image -->
+    <string name="tool_pdf2img_change">変更</string>
+    <string name="tool_pdf2img_select_title">タップして PDF を選択</string>
+    <string name="tool_pdf2img_select_subtitle">ドキュメントを画像に変換</string>
+    <string name="tool_pdf2img_export_config">書き出し設定</string>
+    <string name="tool_pdf2img_format">形式</string>
+    <string name="tool_pdf2img_format_jpg">JPG</string>
+    <string name="tool_pdf2img_format_png">PNG</string>
+    <string name="tool_pdf2img_format_webp">WebP</string>
+    <string name="tool_pdf2img_quality">画質</string>
+    <string name="tool_pdf2img_quality_standard">標準</string>
+    <string name="tool_pdf2img_quality_hd">HD</string>
+    <string name="tool_pdf2img_quality_ultra">Ultra+</string>
+    <string name="tool_pdf2img_select_pages">書き出すページを選択</string>
+    <string name="tool_pdf2img_action">%1$d ページを %2$s に変換</string>
+    <string name="tool_pdf2img_processing">%2$d ページ中 %1$d ページをレンダリング中...</string>
+    <string name="tool_pdf2img_success_title">画像を書き出しました</string>
+    <string name="tool_pdf2img_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_pdf2img_error">エラー：%1$s</string>
+
+    <!-- Tool screen: Image to PDF -->
+    <string name="tool_img2pdf_select_title">タップして画像を選択</string>
+    <string name="tool_img2pdf_select_subtitle">JPG、PNG、WebP</string>
+    <string name="tool_img2pdf_reorder_assets">アセットを並べ替え</string>
+    <string name="tool_img2pdf_images_selected">%1$d 枚の画像を選択</string>
+    <string name="tool_img2pdf_original">元のサイズ</string>
+    <string name="tool_img2pdf_a4">A4 用紙</string>
+    <string name="tool_img2pdf_position">位置：%1$d</string>
+    <string name="tool_img2pdf_action">%1$d 枚の画像から PDF を作成</string>
+    <string name="tool_img2pdf_processing">高解像度ドキュメントをパッケージ中...</string>
+    <string name="tool_img2pdf_success_title">PDF を作成しました</string>
+    <string name="tool_img2pdf_success_sub">画像をドキュメントに結合しました</string>
+    <string name="tool_img2pdf_created_name">作成した PDF</string>
+    <string name="tool_img2pdf_error">エラー：%1$s</string>
+    <!-- TODO: translate Image to PDF page size strings -->
+    <string name="tool_img2pdf_letter">LETTER</string>
+    <string name="tool_img2pdf_legal">LEGAL</string>
+    <string name="tool_img2pdf_custom">CUSTOM</string>
+    <string name="tool_img2pdf_unit_mm">MM</string>
+    <string name="tool_img2pdf_unit_in">IN</string>
+    <string name="tool_img2pdf_width">WIDTH</string>
+    <string name="tool_img2pdf_height">HEIGHT</string>
+    <string name="tool_img2pdf_custom_error">Enter a size between %1$s and %2$s %3$s</string>
+    <string name="tool_img2pdf_page_size">PAGE SIZE</string>
+    <string name="tool_img2pdf_size_original">Original image size</string>
+    <string name="tool_img2pdf_size_a4">A4 · 210 × 297 mm</string>
+    <string name="tool_img2pdf_size_letter">Letter · 216 × 279 mm</string>
+    <string name="tool_img2pdf_size_legal">Legal · 216 × 356 mm</string>
+    <string name="tool_img2pdf_size_custom">%1$s × %2$s %3$s</string>
+    <string name="tool_img2pdf_add_more">ADD MORE</string>
+    <string name="tool_img2pdf_clear_all">CLEAR</string>
+    <string name="tool_img2pdf_tap_reorder">TAP AN IMAGE TO REORDER</string>
+    <string name="tool_img2pdf_position_of">POSITION %1$d OF %2$d</string>
+    <string name="tool_img2pdf_move_up">Move earlier</string>
+    <string name="tool_img2pdf_move_down">Move later</string>
+    <string name="tool_img2pdf_done_reorder">Finish reordering</string>
+    <string name="tool_img2pdf_remove_image">Remove image</string>
+    <string name="tool_img2pdf_image_desc">Image %1$d</string>
+    <string name="tool_img2pdf_custom_size">CUSTOM SIZE</string>
+    <string name="tool_img2pdf_custom_hint">Valid size: %1$s–%2$s %3$s</string>
+    <string name="tool_img2pdf_success_sub_size">Images merged into %1$s</string>
+
+    <!-- Tool screen: PDF to ZIP -->
+    <string name="tool_pdf2zip_change">変更</string>
+    <string name="tool_pdf2zip_loading">ドキュメントを準備中...</string>
+    <string name="tool_pdf2zip_select_title">タップしてファイルを選択</string>
+    <string name="tool_pdf2zip_select_subtitle">ページのアーカイブを作成</string>
+    <string name="tool_pdf2zip_archive_info">アーカイブ情報</string>
+    <string name="tool_pdf2zip_archive_desc">すべてのページを個別の PDF として 1 つの ZIP アーカイブにまとめます。</string>
+    <string name="tool_pdf2zip_action">変換して ZIP を保存</string>
+    <string name="tool_pdf2zip_processing">%2$d ページ中 %1$d ページをアーカイブ中...</string>
+    <string name="tool_pdf2zip_success_title">アーカイブを作成しました</string>
+    <string name="tool_pdf2zip_read_failed">元のファイルを読み込めませんでした</string>
+    <string name="tool_pdf2zip_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_pdf2zip_error">エラー：%1$s</string>
+
+    <!-- Tool screen: Extract Images -->
+    <string name="tool_extract_images_change">変更</string>
+    <string name="tool_extract_images_loading">ドキュメントを準備中...</string>
+    <string name="tool_extract_images_select_title">タップしてファイルを選択</string>
+    <string name="tool_extract_images_select_subtitle">PDF からアセットを抽出</string>
+    <string name="tool_extract_images_ready">アセット抽出の準備完了</string>
+    <string name="tool_extract_images_description">ドキュメントからすべての生画像ファイルを抽出して保存します。</string>
+    <string name="tool_extract_images_action">画像を抽出（ZIP）</string>
+    <string name="tool_extract_images_processing">画像アセットを抽出中...</string>
+    <string name="tool_extract_images_success_title">抽出完了</string>
+    <string name="tool_extract_images_no_images">PDF に画像が見つかりません</string>
+    <string name="tool_extract_images_bitmap_null">ビットマップが null です</string>
+    <string name="tool_extract_images_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_extract_images_error">エラー：%1$s</string>
+
+    <!-- Tool screen: PDF to Text -->
+    <string name="tool_pdf2text_change">変更</string>
+    <string name="tool_pdf2text_loading">ドキュメントを準備中...</string>
+    <string name="tool_pdf2text_select_title">タップして PDF を選択</string>
+    <string name="tool_pdf2text_select_subtitle">テキストデータを抽出</string>
+    <string name="tool_pdf2text_ready">抽出の準備完了</string>
+    <string name="tool_pdf2text_description">PDF のテキストレイヤーをスキャンし、プレーンな .txt ファイルとして出力します。</string>
+    <string name="tool_pdf2text_action">テキストを抽出</string>
+    <string name="tool_pdf2text_processing">テキストレイヤーを読み込み中...</string>
+    <string name="tool_pdf2text_extracted">抽出された内容</string>
+    <string name="tool_pdf2text_chars">%1$d 文字を検出</string>
+    <string name="tool_pdf2text_copied">クリップボードにコピーしました</string>
+    <string name="tool_pdf2text_saved">TXT として保存しました</string>
+    <string name="tool_pdf2text_no_text">テキストが検出されませんでした。高解像度のスキャンの可能性があります。</string>
+    <string name="tool_pdf2text_done">完了</string>
+    <string name="tool_pdf2text_clipboard_label">PDF テキスト</string>
+    <string name="tool_pdf2text_page_marker">--- ページ %1$d ---</string>
+    <string name="tool_pdf2text_history_size">%1$d 文字</string>
+    <string name="tool_pdf2text_error">エラー：%1$s</string>
+    <string name="tool_pdf2text_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_pdf2text_save_failed">テキストファイルを保存できませんでした</string>
+
+    <!-- Tool screen: Metadata -->
+    <string name="tool_metadata_change">変更</string>
+    <string name="tool_metadata_loading">ファイルプロパティを読み込み中...</string>
+    <string name="tool_metadata_select_title">タップしてファイルを選択</string>
+    <string name="tool_metadata_select_subtitle">PDF のプロパティを編集</string>
+    <string name="tool_metadata_group_core">基本メタデータ</string>
+    <string name="tool_metadata_group_additional">追加タグ</string>
+    <string name="tool_metadata_group_source">ソースエンジン</string>
+    <string name="tool_metadata_label_title">タイトル</string>
+    <string name="tool_metadata_label_author">作成者</string>
+    <string name="tool_metadata_label_subject">件名</string>
+    <string name="tool_metadata_label_keywords">キーワード</string>
+    <string name="tool_metadata_label_creator">クリエイター</string>
+    <string name="tool_metadata_label_producer">プロデューサー</string>
+    <string name="tool_metadata_save">プロパティを保存</string>
+    <string name="tool_metadata_processing">ドキュメントのメタデータを更新中...</string>
+    <string name="tool_metadata_success_title">プロパティを更新しました</string>
+    <string name="tool_metadata_success_sub">ドキュメントのメタデータを保存しました</string>
+    <string name="tool_metadata_history_size">プロパティを編集済み</string>
+    <string name="tool_metadata_invalid_password">パスワードが正しくありません</string>
+    <string name="tool_metadata_error">エラー：%1$s</string>
+
+    <!-- Viewer: UltraPreview -->
+    <string name="preview_loading_document">ドキュメントビューを読み込み中...</string>
+    <string name="preview_pdf_viewer">PDF ビューア</string>
+    <string name="preview_pages_suffix">\u0020/ %1$d ページ</string>
+    <string name="preview_find_in_document">ドキュメント内を検索</string>
+    <string name="preview_action_print">印刷</string>
+    <string name="preview_action_share_pdf">PDF を共有</string>
+    <string name="preview_new_task">新しいタスク</string>
+    <string name="preview_previous_match">前の一致</string>
+    <string name="preview_next_match">次の一致</string>
+    <string name="preview_close_search">検索を閉じる</string>
+    <string name="preview_page_content_description">%1$d ページ</string>
+    <string name="preview_jump_title">ページへ移動</string>
+    <string name="preview_page_number">ページ番号（1-%1$d）</string>
+    <string name="preview_go">移動</string>
+    <string name="preview_cancel">キャンセル</string>
+    <string name="preview_error_share_failed">ファイルを共有できません</string>
+    <string name="preview_error_print_failed">ファイルを印刷できません</string>
+    <string name="preview_error_load_failed">ドキュメントを読み込めませんでした</string>
+    <string name="preview_error_open_link">リンクを開けません</string>
+
+    <!-- Viewer: PageLightbox -->
+    <string name="lightbox_page_counter">%1$d / %2$d</string>
+    <string name="lightbox_select">選択</string>
+    <string name="lightbox_selected">選択済み</string>
+    <string name="lightbox_error_share_failed">このファイルを共有できません</string>
+
+    <!-- Viewer: UnifiedPdfPreview -->
+    <string name="unified_preview_document_cover">ドキュメントの表紙</string>
+    <string name="unified_preview_drag_drop_soon">ドラッグ＆ドロップは近日対応予定</string>
+    <string name="unified_preview_page_content_description">%1$d ページ</string>
+
+    <!-- Viewer: SynchronizedComparison -->
+    <string name="comparison_back_to_edit">編集に戻る</string>
+    <string name="comparison_title">比較プレビュー</string>
+    <string name="comparison_subtitle">変更前（左）と変更後（右）</string>
+    <string name="comparison_commit">確定</string>
+
+
+</resources>

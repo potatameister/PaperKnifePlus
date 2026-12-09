@@ -13,13 +13,20 @@ android {
         applicationId = "com.paperknifeplus.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2"
+        versionCode = 7
+        versionName = "1.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
+    }
+
+    androidResources {
+        // Ship only the locales we actually translate. Add new codes here
+        // together with a matching values-<code>/ folder and locales_config.xml entry.
+        // Region subtags must use the aapt2 "-r" form (zh-rCN), not BCP-47 (zh-CN).
+        localeFilters += listOf("en", "in", "fr", "it", "es", "zh-rCN", "ja", "de", "pt-rBR", "hi")
     }
 
     signingConfigs {

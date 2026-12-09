@@ -1,0 +1,2 @@
+PaperKnife+ v1.2
+- Nouvelle navigation plate, outils d'accueil personnalisables, améliorations de la visionneuse et corrections de bugs.

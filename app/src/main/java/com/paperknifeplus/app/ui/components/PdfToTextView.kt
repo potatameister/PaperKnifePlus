@@ -23,12 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -98,9 +100,15 @@ fun PdfToTextView(
         uri?.let { saveUri ->
             scope.launch(Dispatchers.IO) {
                 try {
-                    context.contentResolver.openOutputStream(saveUri)?.use { it.write(extractedText.toByteArray()) }
-                    withContext(Dispatchers.Main) { Toast.makeText(context, "Saved as TXT", Toast.LENGTH_SHORT).show() }
-                } catch (e: Exception) { }
+                    val outputStream = context.contentResolver.openOutputStream(saveUri)
+                        ?: throw IllegalStateException(context.getString(R.string.tool_pdf2text_save_failed))
+                    outputStream.use { it.write(extractedText.toByteArray()) }
+                    withContext(Dispatchers.Main) { Toast.makeText(context, context.getString(R.string.tool_pdf2text_saved), Toast.LENGTH_SHORT).show() }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(R.string.tool_pdf2text_save_failed), Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
     }
@@ -112,7 +120,7 @@ fun PdfToTextView(
                 extractedText = text
                 processingTime = time
                 withContext(Dispatchers.Main) {
-                    SessionManager.addEntry(fileName, "PDF to Text", "${text.length} chars", ToolCatalog.icon("pdf2text"), mimeType = "text/plain", textContent = text)
+                    SessionManager.addEntry(fileName, context.getString(R.string.tool_pdf2text_name), "pdf2text", context.getString(R.string.tool_pdf2text_history_size, text.length), ToolCatalog.icon("pdf2text"), mimeType = "text/plain", textContent = text)
                     currentState = ToolState.SUCCESS
                 }
             }
@@ -152,7 +160,7 @@ fun PdfToTextView(
                 ToolTopBar(
                     toolId = "pdf2text",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_pdf2text_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -161,7 +169,7 @@ fun PdfToTextView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, showLoadingWarning, "Preparing document...")
+                LoadingStateView(accentColor, showLoadingWarning, stringResource(R.string.tool_pdf2text_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -169,8 +177,8 @@ fun PdfToTextView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("pdf2text"),
-                            title = "Tap to select PDF",
-                            subtitle = "EXTRACT TEXT DATA",
+                            title = stringResource(R.string.tool_pdf2text_select_title),
+                            subtitle = stringResource(R.string.tool_pdf2text_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -194,8 +202,8 @@ fun PdfToTextView(
                             Text(fileName, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             
                             Spacer(Modifier.height(24.dp))
-                            Text("READY TO EXTRACT", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
-                            Text("Scan PDF text layers and output a plain .txt file.", fontSize = 12.sp, color = Color.Gray)
+                            Text(stringResource(R.string.tool_pdf2text_ready), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
+                            Text(stringResource(R.string.tool_pdf2text_description), fontSize = 12.sp, color = Color.Gray)
                             
                             Spacer(Modifier.height(24.dp))
                             Button(
@@ -204,7 +212,7 @@ fun PdfToTextView(
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White),
                                 shape = RoundedCornerShape(20.dp)
                             ) {
-                                Text("EXTRACT TEXT", fontWeight = FontWeight.Black)
+                                Text(stringResource(R.string.tool_pdf2text_action), fontWeight = FontWeight.Black)
                             }
                             Spacer(Modifier.height(32.dp))
                         }
@@ -214,7 +222,7 @@ fun PdfToTextView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Reading text layers...",
+                            text = stringResource(R.string.tool_pdf2text_processing),
                             current = 0,
                             total = pageCount,
                             showWarning = showLoadingWarning
@@ -231,15 +239,15 @@ fun PdfToTextView(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("EXTRACTED CONTENT", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
-                                    Text("${extractedText.length} CHARACTERS FOUND", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                                    Text(stringResource(R.string.tool_pdf2text_extracted), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
+                                    Text(stringResource(R.string.tool_pdf2text_chars, extractedText.length), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                                 }
                                 Row {
                                     IconButton(onClick = { 
                                         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                        val clip = android.content.ClipData.newPlainText("PDF Text", extractedText)
+                                        val clip = android.content.ClipData.newPlainText(context.getString(R.string.tool_pdf2text_clipboard_label), extractedText)
                                         clipboard.setPrimaryClip(clip)
-                                        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.tool_pdf2text_copied), Toast.LENGTH_SHORT).show()
                                     }, modifier = Modifier.background(accentColor.copy(alpha = 0.1f), CircleShape).size(36.dp)) {
                                         Icon(Icons.Filled.ContentCopy, null, tint = accentColor, modifier = Modifier.size(18.dp))
                                     }
@@ -260,7 +268,7 @@ fun PdfToTextView(
                                     if (extractedText.trim().isEmpty()) {
                                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Icon(Icons.Filled.FindInPage, null, modifier = Modifier.size(48.dp).alpha(0.2f), tint = accentColor)
-                                            Text("No text detected. The document might be a high-res scan.", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
+                                            Text(stringResource(R.string.tool_pdf2text_no_text), fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
                                         }
                                     } else {
                                         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -285,7 +293,7 @@ fun PdfToTextView(
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("DONE", fontWeight = FontWeight.Black)
+                                Text(stringResource(R.string.tool_pdf2text_done), fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -309,7 +317,7 @@ fun PdfToTextView(
                                     currentState = ToolState.CONFIGURING
                                     isFileLoading = false
                                 } else {
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_pdf2text_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false
                                 }
                             }
@@ -336,7 +344,7 @@ private suspend fun processText(context: android.content.Context, uri: Uri, pass
                 stripper.startPage = i
                 stripper.endPage = i
                 val pageText = stripper.getText(document)
-                builder.append("--- PAGE $i ---\n")
+                builder.append(context.getString(R.string.tool_pdf2text_page_marker, i)).append("\n")
                 builder.append(pageText)
                 builder.append("\n\n")
             }
@@ -346,6 +354,6 @@ private suspend fun processText(context: android.content.Context, uri: Uri, pass
             onResult(builder.toString(), time)
         }
     } catch (e: Exception) {
-        onResult("Error: ${e.message}", "0s")
+        onResult(context.getString(R.string.tool_pdf2text_error, e.message), "0s")
     }
 }

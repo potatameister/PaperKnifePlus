@@ -20,10 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import androidx.compose.material.icons.outlined.FolderZip
@@ -116,7 +119,7 @@ fun PdfToZipView(
             scope.launch(Dispatchers.IO) {
                 try {
                     // Load the document into memory completely to avoid stream closure issues
-                    val bytes = context.contentResolver.openInputStream(selectedUri!!)?.use { it.readBytes() } ?: throw Exception("Failed to read source file")
+                    val bytes = context.contentResolver.openInputStream(selectedUri!!)?.use { it.readBytes() } ?: throw Exception(context.getString(R.string.tool_pdf2zip_read_failed))
                     
                     context.contentResolver.openOutputStream(saveUri)?.use { os ->
                         ZipOutputStream(os).use { zipOut ->
@@ -149,12 +152,12 @@ fun PdfToZipView(
                     withContext(Dispatchers.Main) {
                         processingTime = timeStr
                         fileName = getUriDetails(context, saveUri).name
-                        SessionManager.addEntry(fileName, "PDF to ZIP", "$pageCount pages archived", ToolCatalog.icon("pdf2zip"), saveUri, mimeType = "application/zip")
+                        SessionManager.addEntry(fileName, context.getString(R.string.tool_pdf2zip_name), "pdf2zip", context.resources.getQuantityString(R.plurals.tool_pdf2zip_history_size, pageCount, pageCount), ToolCatalog.icon("pdf2zip"), saveUri, mimeType = "application/zip")
                         currentState = ToolState.SUCCESS
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.tool_pdf2zip_error, e.message), Toast.LENGTH_LONG).show()
                         currentState = ToolState.CONFIGURING
                     }
                 }
@@ -168,7 +171,7 @@ fun PdfToZipView(
                 ToolTopBar(
                     toolId = "pdf2zip",
                     onBack = onBack,
-                    actionLabel = "CHANGE",
+                    actionLabel = stringResource(R.string.tool_pdf2zip_change),
                     onAction = { selectedUri = null; currentState = ToolState.SELECTING },
                     showAction = selectedUri != null && currentState == ToolState.CONFIGURING,
                 )
@@ -177,7 +180,7 @@ fun PdfToZipView(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             if (isFileLoading) {
-                LoadingStateView(accentColor, false, "Preparing document...")
+                LoadingStateView(accentColor, false, stringResource(R.string.tool_pdf2zip_loading))
             } else {
                 when (currentState) {
                     ToolState.SELECTING -> {
@@ -185,8 +188,8 @@ fun PdfToZipView(
                             onSelect = { pickLauncher.launch("application/pdf") }, 
                             isDark = isDark,
                             icon = ToolCatalog.icon("pdf2zip"),
-                            title = "Tap to enter file",
-                            subtitle = "CREATE PAGES ARCHIVE",
+                            title = stringResource(R.string.tool_pdf2zip_select_title),
+                            subtitle = stringResource(R.string.tool_pdf2zip_select_subtitle),
                             accentColor = accentColor,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -210,12 +213,12 @@ fun PdfToZipView(
                             
                             Spacer(Modifier.height(12.dp))
                             Text(fileName, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("$fileSize • $pageCount PAGES", fontSize = 10.sp, color = Color.Gray)
+                            Text(pluralStringResource(R.plurals.tool_pdf2zip_file_meta, pageCount, fileSize, pageCount), fontSize = 10.sp, color = Color.Gray)
 
                             Spacer(Modifier.height(20.dp))
-                            Text("ARCHIVE INFO", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
+                            Text(stringResource(R.string.tool_pdf2zip_archive_info), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accentColor, letterSpacing = 1.5.sp)
                             Text(
-                                "Bundle all document pages as individual PDFs into a single ZIP archive.", 
+                                stringResource(R.string.tool_pdf2zip_archive_desc), 
                                 fontSize = 11.sp, 
                                 color = Color.Gray, 
                                 modifier = Modifier.padding(top = 4.dp),
@@ -230,7 +233,7 @@ fun PdfToZipView(
                                 shape = RoundedCornerShape(20.dp), 
                                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
                             ) {
-                                Text("CONVERT & SAVE ZIP", fontWeight = FontWeight.Black, color = Color.White)
+                                Text(stringResource(R.string.tool_pdf2zip_action), fontWeight = FontWeight.Black, color = Color.White)
                             }
                             Spacer(Modifier.height(32.dp))
                         }
@@ -240,7 +243,7 @@ fun PdfToZipView(
                             accentColor = accentColor,
                             uri = selectedUri,
                             password = unlockPassword.ifEmpty { null },
-                            text = "Archiving page $progressCount of $pageCount...",
+                            text = stringResource(R.string.tool_pdf2zip_processing, progressCount, pageCount),
                             current = progressCount,
                             total = pageCount,
                             showWarning = false
@@ -248,8 +251,8 @@ fun PdfToZipView(
                     }
                     ToolState.SUCCESS -> {
                         SuccessView(
-                            message = "Archive Created",
-                            subMessage = "$pageCount individual pages saved to ZIP",
+                            message = stringResource(R.string.tool_pdf2zip_success_title),
+                            subMessage = pluralStringResource(R.plurals.tool_pdf2zip_success_sub, pageCount, pageCount),
                             processingTime = processingTime,
                             onDone = onBack,
                             onProcessMore = { selectedUri = null; unlockPassword = ""; currentState = ToolState.SELECTING },
@@ -279,7 +282,7 @@ fun PdfToZipView(
                                 }
                             } else {
                                 withContext(Dispatchers.Main) { 
-                                    Toast.makeText(context, "Invalid Password", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.tool_pdf2zip_invalid_password), Toast.LENGTH_SHORT).show()
                                     isFileLoading = false 
                                 }
                             }

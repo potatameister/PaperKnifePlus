@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,21 +39,23 @@ import androidx.compose.animation.core.*
 import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 
+private const val CONTACT_EMAIL = "potata@tuta.io"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onBack: () -> Unit) {
+fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onOpenSupport: () -> Unit, onBack: () -> Unit) {
     var currentSubPage by remember { mutableStateOf(initialPage) }
     val title = when (currentSubPage) {
-        "hall" -> "Hall of Fame"
-        "libraries" -> "Open Source"
-        "license" -> "License"
-        else -> "About"
+        "hall" -> stringResource(R.string.about_title_hall)
+        "libraries" -> stringResource(R.string.about_title_open_source)
+        "license" -> stringResource(R.string.about_title_license)
+        else -> stringResource(R.string.about_title_about)
     }
     val subtitle = when (currentSubPage) {
-        "hall" -> "OUR SUPPORTERS"
-        "libraries" -> "BUILT WITH"
-        "license" -> "LEGAL"
-        else -> "PRIVATE PDF WORKSHOP"
+        "hall" -> stringResource(R.string.about_subtitle_supporters)
+        "libraries" -> stringResource(R.string.about_subtitle_built_with)
+        "license" -> stringResource(R.string.about_subtitle_legal)
+        else -> stringResource(R.string.about_subtitle_tagline)
     }
 
     Scaffold(
@@ -77,7 +81,11 @@ fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onB
                             currentSubPage = "main"
                         }
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", modifier = Modifier.size(22.dp))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            stringResource(R.string.a11y_back),
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                     Spacer(Modifier.width(8.dp))
                     Column {
@@ -96,7 +104,7 @@ fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onB
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (currentSubPage) {
-                "main" -> AboutMain(onNavigate = { currentSubPage = it })
+                "main" -> AboutMain(onNavigate = { currentSubPage = it }, onOpenSupport = onOpenSupport)
                 "hall" -> HallOfFamePage()
                 "libraries" -> LibrariesPage()
                 "license" -> LicensePage()
@@ -106,10 +114,10 @@ fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onB
 }
 
 @Composable
-fun AboutMain(onNavigate: (String) -> Unit) {
+fun AboutMain(onNavigate: (String) -> Unit, onOpenSupport: () -> Unit) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == Color.Black
-    val accent = Color(0xFF14B8A6)
+    val accent = PaperPink
 
     fun openUrl(url: String) {
         try {
@@ -118,38 +126,69 @@ fun AboutMain(onNavigate: (String) -> Unit) {
         }
     }
 
+    val supportCard = if (isDark) Color(0xFF2A2400) else Color(0xFFFFF3C4)
+    val supportTitle = if (isDark) Color(0xFFFFF3B0) else Color(0xFF3B2F00)
+    val supportDesc = if (isDark) Color(0xFFD6C77A) else Color(0xFF6B5A00)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Logo(modifier = Modifier.size(64.dp), partColor = if (isDark) Color.White else Color.Black)
-                Spacer(Modifier.height(14.dp))
-                Text("PaperKnife+", fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.8).sp)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "PRIVATE PDF WORKSHOP",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Black,
-                    color = accent,
-                    letterSpacing = 1.8.sp
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(30.dp),
+                color = if (isDark) Color(0xFF121212) else Color.White,
+                border = BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
                 )
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Logo(modifier = Modifier.size(60.dp), partColor = if (isDark) Color.White else Color.Black)
+                    Spacer(Modifier.height(14.dp))
                     Text(
-                        "V1.2 · ${ToolCatalog.all.size} tools · 100% offline",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        stringResource(R.string.app_name),
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.8).sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.about_subtitle_tagline),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = accent,
+                        letterSpacing = 1.8.sp
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ) {
+                        Text(
+                            stringResource(R.string.about_version_line, ToolCatalog.all.size),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.about_translation_note),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { openUrl(TRANSLATION_ISSUES_URL) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        color = if (isDark) accent else accent.copy(alpha = 0.75f),
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -157,6 +196,7 @@ fun AboutMain(onNavigate: (String) -> Unit) {
 
         item {
             Surface(
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.06f))
@@ -173,78 +213,163 @@ fun AboutMain(onNavigate: (String) -> Unit) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Built for privacy", fontSize = 16.sp, fontWeight = FontWeight.Black)
-                            Text("Your files never leave this device.", fontSize = 11.sp, color = Color.Gray)
+                            Text(
+                                stringResource(R.string.about_privacy_title),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                stringResource(R.string.about_privacy_subtitle),
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "No accounts, no uploads, no tracking. Every tool runs entirely on your phone using the native PDF engine. Your documents stay private, and the app works even without a connection.",
+                        stringResource(R.string.about_privacy_body),
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                     )
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MiniFeature("Offline", Icons.Filled.WifiOff, accent, Modifier.weight(1f))
-                        MiniFeature("No tracking", Icons.Filled.VisibilityOff, accent, Modifier.weight(1f))
-                        MiniFeature("Open source", Icons.Filled.Code, accent, Modifier.weight(1f))
+                        MiniFeature(
+                            stringResource(R.string.about_feature_offline),
+                            Icons.Filled.WifiOff,
+                            accent,
+                            Modifier.weight(1f)
+                        )
+                        MiniFeature(
+                            stringResource(R.string.about_feature_no_tracking),
+                            Icons.Filled.VisibilityOff,
+                            accent,
+                            Modifier.weight(1f)
+                        )
+                        MiniFeature(
+                            stringResource(R.string.about_feature_open_source),
+                            Icons.Filled.Code,
+                            accent,
+                            Modifier.weight(1f)
+                        )
                     }
                 }
             }
         }
 
         item {
-            AboutSection("COMMUNITY") {
-                AboutMenuItem(
-                    Icons.Filled.Favorite,
-                    "Support PaperKnife+",
-                    "Help keep the workshop free",
-                    accentColor = Color(0xFFE11D48)
+            Surface(
+                onClick = onOpenSupport,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                color = supportCard,
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    openUrl("https://potatameister.github.io/support")
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .background(Color(0xFFFFDD00), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_bmc_logo),
+                            contentDescription = stringResource(R.string.about_support_title),
+                            tint = Color.Black,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.about_support_title),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = supportTitle
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            stringResource(R.string.about_support_options),
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = supportDesc
+                        )
+                    }
+                    Icon(
+                        Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = supportTitle.copy(alpha = 0.55f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
+            }
+        }
+
+        item {
+            AboutSection(stringResource(R.string.about_section_community)) {
                 AboutMenuItem(
                     Icons.Filled.Star,
-                    "Hall of Fame",
-                    "21 supporters who made this possible",
+                    stringResource(R.string.about_title_hall),
+                    pluralStringResource(R.plurals.about_supporters_desc, SUPPORTER_NAMES.size, SUPPORTER_NAMES.size),
                     accentColor = Color(0xFFFFC107)
                 ) { onNavigate("hall") }
             }
         }
 
         item {
-            AboutSection("CONNECT") {
+            AboutSection(stringResource(R.string.about_section_connect)) {
                 val socialDark = MaterialTheme.colorScheme.background == Color.Black
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    SocialIcon(painterResource(R.drawable.ic_github), "GitHub", if (socialDark) Color.White else Color(0xFF24292E)) {
+                    SocialIcon(
+                        Icons.Outlined.MailOutline,
+                        stringResource(R.string.about_contact_email),
+                        accent
+                    ) {
+                        openUrl("mailto:$CONTACT_EMAIL")
+                    }
+                    SocialIcon(
+                        painterResource(R.drawable.ic_github),
+                        stringResource(R.string.about_social_github),
+                        if (socialDark) Color.White else Color(0xFF24292E)
+                    ) {
                         openUrl("https://github.com/potatameister")
                     }
-                    SocialIcon(painterResource(R.drawable.ic_x), "X", if (socialDark) Color.White else Color(0xFF000000)) {
+                    SocialIcon(
+                        painterResource(R.drawable.ic_x),
+                        stringResource(R.string.about_social_x),
+                        if (socialDark) Color.White else Color(0xFF000000)
+                    ) {
                         openUrl("https://x.com/potatameister")
                     }
-                    SocialIcon(painterResource(R.drawable.ic_discord), "Discord", Color(0xFF5865F2)) {
-                        openUrl("https://discord.gg/7538nAWYx")
+                    SocialIcon(
+                        painterResource(R.drawable.ic_discord),
+                        stringResource(R.string.about_social_discord),
+                        Color(0xFF5865F2)
+                    ) {
+                        openUrl("https://discord.gg/dSPXHWtHAX")
                     }
                 }
             }
         }
 
         item {
-            AboutSection("LEGAL") {
+            AboutSection(stringResource(R.string.about_section_legal)) {
                 AboutMenuItem(
                     Icons.Filled.Code,
-                    "Open Source Libraries",
-                    "The tech powering the engine",
+                    stringResource(R.string.about_libraries_title),
+                    stringResource(R.string.about_libraries_desc),
                     accentColor = accent
                 ) { onNavigate("libraries") }
                 AboutMenuItem(
                     Icons.Filled.Description,
-                    "GPL v3",
-                    "Read the license",
+                    stringResource(R.string.about_license_title),
+                    stringResource(R.string.about_license_desc),
                     accentColor = accent
                 ) { onNavigate("license") }
             }
@@ -253,7 +378,7 @@ fun AboutMain(onNavigate: (String) -> Unit) {
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    "PaperKnife+ V1.2",
+                    stringResource(R.string.about_version_footer),
                     fontSize = 10.sp,
                     color = Color.Gray,
                     fontWeight = FontWeight.Black,
@@ -261,7 +386,7 @@ fun AboutMain(onNavigate: (String) -> Unit) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Made with care, entirely offline.",
+                    stringResource(R.string.about_footer_tagline),
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                 )
@@ -311,6 +436,23 @@ fun SocialIcon(painter: androidx.compose.ui.graphics.painter.Painter, label: Str
 }
 
 @Composable
+fun SocialIcon(imageVector: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }.padding(4.dp)) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(color.copy(alpha = 0.1f), CircleShape)
+                .border(1.dp, color.copy(alpha = 0.2f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(imageVector, label, tint = color, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+    }
+}
+
+@Composable
 fun LibrariesPage() {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -321,7 +463,7 @@ fun LibrariesPage() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Settings, null, tint = PaperPink, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("CORE ENGINE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.2.sp)
+                Text(stringResource(R.string.about_core_engine), fontSize = 10.sp, fontWeight = FontWeight.Black, color = PaperPink, letterSpacing = 1.2.sp)
             }
         }
         
@@ -341,12 +483,12 @@ fun LibrariesPage() {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("PDFBox-Android", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text(stringResource(R.string.about_lib_pdfbox_name), fontWeight = FontWeight.Black, fontSize = 14.sp)
                             Spacer(Modifier.width(8.dp))
-                            Text("[Apache 2.0]", fontSize = 10.sp, color = PaperPink, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.about_license_apache), fontSize = 10.sp, color = PaperPink, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("The native heart of our engine", fontSize = 11.sp, color = Color.Gray)
+                        Text(stringResource(R.string.about_lib_pdfbox_desc), fontSize = 11.sp, color = Color.Gray)
                     }
                 }
             }
@@ -368,12 +510,12 @@ fun LibrariesPage() {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Kotlin Coroutines", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text(stringResource(R.string.about_lib_coroutines_name), fontWeight = FontWeight.Black, fontSize = 14.sp)
                             Spacer(Modifier.width(8.dp))
-                            Text("[Apache 2.0]", fontSize = 10.sp, color = PaperPink, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.about_license_apache), fontSize = 10.sp, color = PaperPink, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Powering our multi-threaded rendering engine", fontSize = 11.sp, color = Color.Gray)
+                        Text(stringResource(R.string.about_lib_coroutines_desc), fontSize = 11.sp, color = Color.Gray)
                     }
                 }
             }
@@ -384,7 +526,7 @@ fun LibrariesPage() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Palette, null, tint = Color(0xFF8B5CF6), modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("UI & DESIGN", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF8B5CF6), letterSpacing = 1.2.sp)
+                Text(stringResource(R.string.about_ui_design), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF8B5CF6), letterSpacing = 1.2.sp)
             }
         }
         
@@ -404,12 +546,12 @@ fun LibrariesPage() {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Jetpack Compose", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text(stringResource(R.string.about_lib_compose_name), fontWeight = FontWeight.Black, fontSize = 14.sp)
                             Spacer(Modifier.width(8.dp))
-                            Text("[Apache 2.0]", fontSize = 10.sp, color = Color(0xFF8B5CF6), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.about_license_apache), fontSize = 10.sp, color = Color(0xFF8B5CF6), fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Modern UI toolkit for native Android", fontSize = 11.sp, color = Color.Gray)
+                        Text(stringResource(R.string.about_lib_compose_desc), fontSize = 11.sp, color = Color.Gray)
                     }
                 }
             }
@@ -431,12 +573,12 @@ fun LibrariesPage() {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Material 3", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text(stringResource(R.string.about_lib_material_name), fontWeight = FontWeight.Black, fontSize = 14.sp)
                             Spacer(Modifier.width(8.dp))
-                            Text("[Apache 2.0]", fontSize = 10.sp, color = Color(0xFF8B5CF6), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.about_license_apache), fontSize = 10.sp, color = Color(0xFF8B5CF6), fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Modern design system implementation", fontSize = 11.sp, color = Color.Gray)
+                        Text(stringResource(R.string.about_lib_material_desc), fontSize = 11.sp, color = Color.Gray)
                     }
                 }
             }
@@ -447,7 +589,7 @@ fun LibrariesPage() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Image, null, tint = Color(0xFF10B981), modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("MEDIA", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF10B981), letterSpacing = 1.2.sp)
+                Text(stringResource(R.string.about_media), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF10B981), letterSpacing = 1.2.sp)
             }
         }
         
@@ -467,12 +609,12 @@ fun LibrariesPage() {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Coil", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text(stringResource(R.string.about_lib_coil_name), fontWeight = FontWeight.Black, fontSize = 14.sp)
                             Spacer(Modifier.width(8.dp))
-                            Text("[MIT]", fontSize = 10.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.about_license_mit), fontSize = 10.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("High-performance image loading engine", fontSize = 11.sp, color = Color.Gray)
+                        Text(stringResource(R.string.about_lib_coil_desc), fontSize = 11.sp, color = Color.Gray)
                     }
                 }
             }
@@ -513,10 +655,10 @@ fun HallOfFamePage() {
                         )
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("Hall of Fame", fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.6).sp)
+                    Text(stringResource(R.string.about_title_hall), fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.6).sp)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${SUPPORTER_NAMES.size} people who made PaperKnife+ possible.",
+                        pluralStringResource(R.plurals.about_hall_people, SUPPORTER_NAMES.size, SUPPORTER_NAMES.size),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
@@ -563,13 +705,13 @@ fun HallOfFamePage() {
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Become a supporter",
+                                stringResource(R.string.about_become_supporter),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color(0xFFF59E0B)
                             )
                             Text(
-                                "Help keep PaperKnife+ free and offline.",
+                                stringResource(R.string.about_become_supporter_desc),
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                             )
@@ -662,7 +804,7 @@ private fun SupporterCard(name: String, color: Color) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "SUPPORTER",
+                text = stringResource(R.string.about_supporter_badge),
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
@@ -685,28 +827,7 @@ fun LicensePage() {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    """
-                    GNU GENERAL PUBLIC LICENSE
-                    Version 3, 29 June 2007
-                    
-                    Copyright (C) 2007 Free Software Foundation, Inc.
-                    https://www.gnu.org/licenses/gpl-3.0.html
-                    
-                    This program is free software: you can redistribute it
-                    and/or modify it under the terms of the GNU General Public
-                    License as published by the Free Software Foundation,
-                    either version 3 of the License
-                    any later version.
-                    
-                    This program is distributed in the hope that it will be
-                    useful, but WITHOUT ANY WARRANTY; without even the implied
-                    warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
-                    PURPOSE. See the GNU General Public License for more details.
-                    
-                    You should have received a copy of the GNU General Public
-                    License along with this program. If not, see
-                    https://www.gnu.org/licenses/.
-                    """.trimIndent(),
+                    stringResource(R.string.about_license_text),
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
                     modifier = Modifier.padding(20.dp),

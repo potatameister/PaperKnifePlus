@@ -158,38 +158,44 @@ class PdfPageFetcher(
         try {
             // 1. Try Native Renderer (Turbo Path)
             if (data.password == null) {
-                val renderer = NativeRendererPool.acquire(context, data.uri)
-                if (renderer != null && isActive) {
-                    try {
-                        renderSemaphore.withPermit {
-                            if (!isActive) return@withContext null
-                            if (data.pageIndex < renderer.pageCount) {
-                                val page = renderer.openPage(data.pageIndex)
-                                try {
-                                    val width = (page.width * data.scale).toInt().coerceAtLeast(1)
-                                    val height = (page.height * data.scale).toInt().coerceAtLeast(1)
-                                    
-                                    val bitmap = BitmapPool.get(width, height, Bitmap.Config.ARGB_8888)
-                                    val canvas = Canvas(bitmap)
-                                    canvas.drawColor(Color.WHITE)
-                                    
-                                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                                    
-                                    val finalBitmap = if (data.rotation != 0) applyRotation(bitmap, data.rotation) else bitmap
-                                    
-                                    return@withContext DrawableResult(
-                                        drawable = android.graphics.drawable.BitmapDrawable(context.resources, finalBitmap),
-                                        isSampled = data.scale < 1.0f,
-                                        dataSource = DataSource.MEMORY
-                                    )
-                                } finally {
-                                    try { page.close() } catch (e: Exception) {}
+                try {
+                    val renderer = NativeRendererPool.acquire(context, data.uri)
+                    if (renderer != null && isActive) {
+                        try {
+                            renderSemaphore.withPermit {
+                                if (!isActive) return@withContext null
+                                if (data.pageIndex < renderer.pageCount) {
+                                    val page = renderer.openPage(data.pageIndex)
+                                    try {
+                                        val width = (page.width * data.scale).toInt().coerceAtLeast(1)
+                                        val height = (page.height * data.scale).toInt().coerceAtLeast(1)
+
+                                        val bitmap = BitmapPool.get(width, height, Bitmap.Config.ARGB_8888)
+                                        val canvas = Canvas(bitmap)
+                                        canvas.drawColor(Color.WHITE)
+
+                                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+
+                                        val finalBitmap = if (data.rotation != 0) applyRotation(bitmap, data.rotation) else bitmap
+
+                                        return@withContext DrawableResult(
+                                            drawable = android.graphics.drawable.BitmapDrawable(context.resources, finalBitmap),
+                                            isSampled = data.scale < 1.0f,
+                                            dataSource = DataSource.MEMORY
+                                        )
+                                    } finally {
+                                        try { page.close() } catch (e: Exception) {}
+                                    }
                                 }
                             }
+                        } finally {
+                            NativeRendererPool.release(renderer)
                         }
-                    } finally {
-                        NativeRendererPool.release(renderer)
                     }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    // Native PdfRenderer cannot handle some files (for example
+                    // owner-password-only PDFs). Fall through to PDFBox below.
                 }
             }
 

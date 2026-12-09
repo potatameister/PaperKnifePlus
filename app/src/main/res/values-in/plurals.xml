@@ -1,0 +1,117 @@
+<resources>
+    <plurals name="pages_selected">
+        <item quantity="one">%d halaman dipilih</item>
+        <item quantity="other">%d halaman dipilih</item>
+    </plurals>
+    <!-- machine translated (AI), needs native review -->
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d HALAMAN</item>
+        <item quantity="other">%1$d HALAMAN</item>
+    </plurals>
+
+    <!-- machine translated (AI), needs native review -->
+    <plurals name="tools_pages_ready">
+        <item quantity="one">%1$d halaman · siap diproses</item>
+        <item quantity="other">%1$d halaman · siap diproses</item>
+    </plurals>
+    <plurals name="tools_result_count">
+        <item quantity="one">%1$d HASIL</item>
+        <item quantity="other">%1$d HASIL</item>
+    </plurals>
+
+    <!-- About screen: machine translated (AI), needs native review -->
+    <plurals name="about_supporters_desc">
+        <item quantity="one">%1$d pendukung yang membuat ini terwujud</item>
+        <item quantity="other">%1$d pendukung yang membuat ini terwujud</item>
+    </plurals>
+    <plurals name="about_hall_people">
+        <item quantity="one">%1$d orang yang membuat PaperKnife+ terwujud.</item>
+        <item quantity="other">%1$d orang yang membuat PaperKnife+ terwujud.</item>
+    </plurals>
+
+    <!-- Tool screens batch 4a: machine translated (AI), needs native review -->
+    <plurals name="tool_merge_action_merge">
+        <item quantity="one">GABUNG %1$d FILE</item>
+        <item quantity="other">GABUNG %1$d FILE</item>
+    </plurals>
+    <plurals name="tool_merge_success_sub">
+        <item quantity="one">Berhasil menggabungkan %1$d dokumen</item>
+        <item quantity="other">Berhasil menggabungkan %1$d dokumen</item>
+    </plurals>
+    <plurals name="tool_merge_history_size">
+        <item quantity="one">%1$d file digabung</item>
+        <item quantity="other">%1$d file digabung</item>
+    </plurals>
+    <plurals name="tool_split_extract_action">
+        <item quantity="one">AMBIL %1$d HALAMAN</item>
+        <item quantity="other">AMBIL %1$d HALAMAN</item>
+    </plurals>
+    <plurals name="tool_split_history_size">
+        <item quantity="one">%1$d halaman diambil</item>
+        <item quantity="other">%1$d halaman diambil</item>
+    </plurals>
+    <plurals name="tool_protect_file_meta">
+        <item quantity="one">%1$s • %2$d HALAMAN</item>
+        <item quantity="other">%1$s • %2$d HALAMAN</item>
+    </plurals>
+    <plurals name="tool_unlock_file_meta">
+        <item quantity="one">%1$s • %2$d HALAMAN</item>
+        <item quantity="other">%1$s • %2$d HALAMAN</item>
+    </plurals>
+    <plurals name="tool_delete_action">
+        <item quantity="one">HAPUS %1$d HALAMAN</item>
+        <item quantity="other">HAPUS %1$d HALAMAN</item>
+    </plurals>
+    <plurals name="tool_delete_history_size">
+        <item quantity="one">%1$d halaman dihapus</item>
+        <item quantity="other">%1$d halaman dihapus</item>
+    </plurals>
+
+    <!-- Tool screens batch 4b: machine translated (AI), needs native review -->
+    <plurals name="tool_pdf2img_history_size">
+        <item quantity="one">%1$d gambar</item>
+        <item quantity="other">%1$d gambar</item>
+    </plurals>
+    <plurals name="tool_pdf2img_success_sub">
+        <item quantity="one">%1$d halaman disimpan ke ZIP</item>
+        <item quantity="other">%1$d halaman disimpan ke ZIP</item>
+    </plurals>
+    <plurals name="tool_img2pdf_history_size">
+        <item quantity="one">%1$d gambar</item>
+        <item quantity="other">%1$d gambar</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_file_meta">
+        <item quantity="one">%1$s • %2$d HALAMAN</item>
+        <item quantity="other">%1$s • %2$d HALAMAN</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_success_sub">
+        <item quantity="one">%1$d halaman terpisah disimpan ke ZIP</item>
+        <item quantity="other">%1$d halaman terpisah disimpan ke ZIP</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_history_size">
+        <item quantity="one">%1$d halaman diarsipkan</item>
+        <item quantity="other">%1$d halaman diarsipkan</item>
+    </plurals>
+    <plurals name="tool_extract_images_file_meta">
+        <item quantity="one">%1$s • %2$d HALAMAN</item>
+        <item quantity="other">%1$s • %2$d HALAMAN</item>
+    </plurals>
+    <plurals name="tool_extract_images_success_sub">
+        <item quantity="one">%1$d aset ditemukan di dokumen</item>
+        <item quantity="other">%1$d aset ditemukan di dokumen</item>
+    </plurals>
+    <plurals name="tool_extract_images_history_size">
+        <item quantity="one">%1$d aset</item>
+        <item quantity="other">%1$d aset</item>
+    </plurals>
+
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">%1$d gambar tidak dapat diekstrak</item>
+        <item quantity="other">%1$d gambar tidak dapat diekstrak</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d bookmark tanpa halaman; memakai halaman 1</item>
+        <item quantity="other">%1$d bookmark tanpa halaman; memakai halaman 1</item>
+    </plurals>
+
+</resources>

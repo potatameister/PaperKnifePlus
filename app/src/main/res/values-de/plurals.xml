@@ -1,0 +1,117 @@
+<resources>
+    <!-- German (de) — machine translated (AI), needs native review. -->
+    <plurals name="pages_selected">
+        <item quantity="one">%d Seite ausgewählt</item>
+        <item quantity="other">%d Seiten ausgewählt</item>
+    </plurals>
+    <plurals name="common_page_count">
+        <item quantity="one">%1$d SEITE</item>
+        <item quantity="other">%1$d SEITEN</item>
+    </plurals>
+
+    <!-- Tools screen -->
+    <plurals name="tools_pages_ready">
+        <item quantity="one">%1$d Seite · bereit zur Verarbeitung</item>
+        <item quantity="other">%1$d Seiten · bereit zur Verarbeitung</item>
+    </plurals>
+    <plurals name="tools_result_count">
+        <item quantity="one">%1$d ERGEBNIS</item>
+        <item quantity="other">%1$d ERGEBNISSE</item>
+    </plurals>
+
+    <!-- About screen -->
+    <plurals name="about_supporters_desc">
+        <item quantity="one">%1$d Unterstützer, der das möglich gemacht hat</item>
+        <item quantity="other">%1$d Unterstützer, die das möglich gemacht haben</item>
+    </plurals>
+    <plurals name="about_hall_people">
+        <item quantity="one">%1$d Person, die PaperKnife+ möglich gemacht hat.</item>
+        <item quantity="other">%1$d Personen, die PaperKnife+ möglich gemacht haben.</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4a -->
+    <plurals name="tool_merge_action_merge">
+        <item quantity="one">%1$d DATEI ZUSAMMENFÜHREN</item>
+        <item quantity="other">%1$d DATEIEN ZUSAMMENFÜHREN</item>
+    </plurals>
+    <plurals name="tool_merge_success_sub">
+        <item quantity="one">%1$d Dokument erfolgreich zusammengeführt</item>
+        <item quantity="other">%1$d Dokumente erfolgreich zusammengeführt</item>
+    </plurals>
+    <plurals name="tool_merge_history_size">
+        <item quantity="one">%1$d Datei zusammengeführt</item>
+        <item quantity="other">%1$d Dateien zusammengeführt</item>
+    </plurals>
+    <plurals name="tool_split_extract_action">
+        <item quantity="one">%1$d SEITE EXTRAHIEREN</item>
+        <item quantity="other">%1$d SEITEN EXTRAHIEREN</item>
+    </plurals>
+    <plurals name="tool_split_history_size">
+        <item quantity="one">%1$d Seite extrahiert</item>
+        <item quantity="other">%1$d Seiten extrahiert</item>
+    </plurals>
+    <plurals name="tool_protect_file_meta">
+        <item quantity="one">%1$s • %2$d SEITE</item>
+        <item quantity="other">%1$s • %2$d SEITEN</item>
+    </plurals>
+    <plurals name="tool_unlock_file_meta">
+        <item quantity="one">%1$s • %2$d SEITE</item>
+        <item quantity="other">%1$s • %2$d SEITEN</item>
+    </plurals>
+    <plurals name="tool_delete_action">
+        <item quantity="one">%1$d SEITE LÖSCHEN</item>
+        <item quantity="other">%1$d SEITEN LÖSCHEN</item>
+    </plurals>
+    <plurals name="tool_delete_history_size">
+        <item quantity="one">%1$d Seite entfernt</item>
+        <item quantity="other">%1$d Seiten entfernt</item>
+    </plurals>
+
+    <!-- Tool screens: batch 4b -->
+    <plurals name="tool_pdf2img_history_size">
+        <item quantity="one">%1$d Bild</item>
+        <item quantity="other">%1$d Bilder</item>
+    </plurals>
+    <plurals name="tool_pdf2img_success_sub">
+        <item quantity="one">%1$d Seite im ZIP gespeichert</item>
+        <item quantity="other">%1$d Seiten im ZIP gespeichert</item>
+    </plurals>
+    <plurals name="tool_img2pdf_history_size">
+        <item quantity="one">%1$d Bild</item>
+        <item quantity="other">%1$d Bilder</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_file_meta">
+        <item quantity="one">%1$s • %2$d SEITE</item>
+        <item quantity="other">%1$s • %2$d SEITEN</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_success_sub">
+        <item quantity="one">%1$d einzelne Seite im ZIP gespeichert</item>
+        <item quantity="other">%1$d einzelne Seiten im ZIP gespeichert</item>
+    </plurals>
+    <plurals name="tool_pdf2zip_history_size">
+        <item quantity="one">%1$d Seite archiviert</item>
+        <item quantity="other">%1$d Seiten archiviert</item>
+    </plurals>
+    <plurals name="tool_extract_images_file_meta">
+        <item quantity="one">%1$s • %2$d SEITE</item>
+        <item quantity="other">%1$s • %2$d SEITEN</item>
+    </plurals>
+    <plurals name="tool_extract_images_success_sub">
+        <item quantity="one">%1$d Asset im Dokument gefunden</item>
+        <item quantity="other">%1$d Assets im Dokument gefunden</item>
+    </plurals>
+    <plurals name="tool_extract_images_history_size">
+        <item quantity="one">%1$d Asset</item>
+        <item quantity="other">%1$d Assets</item>
+    </plurals>
+
+    <plurals name="tool_extract_images_skipped">
+        <item quantity="one">%1$d Bild konnte nicht extrahiert werden</item>
+        <item quantity="other">%1$d Bilder konnten nicht extrahiert werden</item>
+    </plurals>
+    <plurals name="tool_bookmarks_unresolved">
+        <item quantity="one">%1$d Lesezeichen ohne Seitenangabe; Seite 1 wird verwendet</item>
+        <item quantity="other">%1$d Lesezeichen ohne Seitenangabe; Seite 1 wird verwendet</item>
+    </plurals>
+
+</resources>
