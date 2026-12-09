@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
                         var toolInitialPassword by remember { mutableStateOf<String?>(null) }
                         var aboutInitialPage by remember { mutableStateOf("main") }
                         var isAboutFromSettings by remember { mutableStateOf(false) }
+                        var supportFromAbout by remember { mutableStateOf(false) }
                         var homeToolIds by remember {
                             mutableStateOf(PreferencesManager.getHomeToolIds(applicationContext))
                         }
@@ -307,7 +308,10 @@ class MainActivity : ComponentActivity() {
                                                 isAboutFromSettings = true
                                                 currentTool = "about" 
                                             },
-                                            onNavigateToSupport = { currentTool = "support" }
+                                            onNavigateToSupport = {
+                                                supportFromAbout = false
+                                                currentTool = "support"
+                                            }
                                         )
                                     }
                                 }
@@ -334,8 +338,19 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                                     when (currentTool) {
-                                        "about" -> AboutView(initialPage = aboutInitialPage, isFromSettings = isAboutFromSettings, onBack = { currentTool = null })
-                                        "support" -> SupportView(onBack = { currentTool = null })
+                                        "about" -> AboutView(
+                                            initialPage = aboutInitialPage,
+                                            isFromSettings = isAboutFromSettings,
+                                            onOpenSupport = {
+                                                supportFromAbout = true
+                                                currentTool = "support"
+                                            },
+                                            onBack = { currentTool = null }
+                                        )
+                                        "support" -> SupportView(onBack = {
+                                            currentTool = if (supportFromAbout) "about" else null
+                                            supportFromAbout = false
+                                        })
                                         "merge" -> MergeView(initialUri = toolInitialUri, initialPassword = toolInitialPassword, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "split" -> SplitView(initialUri = toolInitialUri, initialPassword = toolInitialPassword, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "delete" -> DeleteView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })

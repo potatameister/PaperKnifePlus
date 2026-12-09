@@ -285,6 +285,8 @@
     <string name="about_section_community">कम्युनिटी</string>
     <string name="about_support_title">PaperKnife+ का सहयोग करें</string>
     <string name="about_support_desc">वर्कशॉप को मुफ़्त रखने में मदद करें</string>
+    <string name="about_support_options">एक बार टिप या हर महीने स्पॉन्सरशिप</string>
+    <string name="about_contact_email">ईमेल</string>
     <string name="about_section_connect">जुड़ें</string>
     <string name="about_social_github">GitHub</string>
     <string name="about_social_x">X</string>

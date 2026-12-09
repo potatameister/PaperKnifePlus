@@ -326,6 +326,8 @@
     <string name="about_section_community">COMMUNITY</string>
     <string name="about_support_title">Support PaperKnife+</string>
     <string name="about_support_desc">Help keep the workshop free</string>
+    <string name="about_support_options">One-time tip or monthly sponsorship</string>
+    <string name="about_contact_email">Email</string>
     <string name="about_section_connect">CONNECT</string>
     <string name="about_social_github">GitHub</string>
     <string name="about_social_x">X</string>

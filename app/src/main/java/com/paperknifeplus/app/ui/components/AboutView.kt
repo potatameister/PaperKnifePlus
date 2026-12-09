@@ -39,9 +39,11 @@ import androidx.compose.animation.core.*
 import com.paperknifeplus.app.R
 import com.paperknifeplus.app.ui.theme.PaperPink
 
+private const val CONTACT_EMAIL = "potata@tuta.io"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onBack: () -> Unit) {
+fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onOpenSupport: () -> Unit, onBack: () -> Unit) {
     var currentSubPage by remember { mutableStateOf(initialPage) }
     val title = when (currentSubPage) {
         "hall" -> stringResource(R.string.about_title_hall)
@@ -102,7 +104,7 @@ fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onB
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (currentSubPage) {
-                "main" -> AboutMain(onNavigate = { currentSubPage = it })
+                "main" -> AboutMain(onNavigate = { currentSubPage = it }, onOpenSupport = onOpenSupport)
                 "hall" -> HallOfFamePage()
                 "libraries" -> LibrariesPage()
                 "license" -> LicensePage()
@@ -112,10 +114,10 @@ fun AboutView(initialPage: String = "main", isFromSettings: Boolean = false, onB
 }
 
 @Composable
-fun AboutMain(onNavigate: (String) -> Unit) {
+fun AboutMain(onNavigate: (String) -> Unit, onOpenSupport: () -> Unit) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == Color.Black
-    val accent = Color(0xFF14B8A6)
+    val accent = PaperPink
 
     fun openUrl(url: String) {
         try {
@@ -124,57 +126,77 @@ fun AboutMain(onNavigate: (String) -> Unit) {
         }
     }
 
+    val supportCard = if (isDark) Color(0xFF2A2400) else Color(0xFFFFF3C4)
+    val supportTitle = if (isDark) Color(0xFFFFF3B0) else Color(0xFF3B2F00)
+    val supportDesc = if (isDark) Color(0xFFD6C77A) else Color(0xFF6B5A00)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Logo(modifier = Modifier.size(64.dp), partColor = if (isDark) Color.White else Color.Black)
-                Spacer(Modifier.height(14.dp))
-                Text(stringResource(R.string.app_name), fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.8).sp)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.about_subtitle_tagline),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Black,
-                    color = accent,
-                    letterSpacing = 1.8.sp
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(30.dp),
+                color = if (isDark) Color(0xFF121212) else Color.White,
+                border = BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
                 )
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Logo(modifier = Modifier.size(60.dp), partColor = if (isDark) Color.White else Color.Black)
+                    Spacer(Modifier.height(14.dp))
                     Text(
-                        stringResource(R.string.about_version_line, ToolCatalog.all.size),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        stringResource(R.string.app_name),
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.8).sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.about_subtitle_tagline),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = accent,
+                        letterSpacing = 1.8.sp
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ) {
+                        Text(
+                            stringResource(R.string.about_version_line, ToolCatalog.all.size),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.about_translation_note),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { openUrl(TRANSLATION_ISSUES_URL) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        color = accent.copy(alpha = 0.75f),
+                        textAlign = TextAlign.Center
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.about_translation_note),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { openUrl(TRANSLATION_ISSUES_URL) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent.copy(alpha = 0.75f),
-                    textAlign = TextAlign.Center
-                )
             }
         }
 
         item {
             Surface(
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.06f))
@@ -191,8 +213,16 @@ fun AboutMain(onNavigate: (String) -> Unit) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text(stringResource(R.string.about_privacy_title), fontSize = 16.sp, fontWeight = FontWeight.Black)
-                            Text(stringResource(R.string.about_privacy_subtitle), fontSize = 11.sp, color = Color.Gray)
+                            Text(
+                                stringResource(R.string.about_privacy_title),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                stringResource(R.string.about_privacy_subtitle),
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -204,24 +234,82 @@ fun AboutMain(onNavigate: (String) -> Unit) {
                     )
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MiniFeature(stringResource(R.string.about_feature_offline), Icons.Filled.WifiOff, accent, Modifier.weight(1f))
-                        MiniFeature(stringResource(R.string.about_feature_no_tracking), Icons.Filled.VisibilityOff, accent, Modifier.weight(1f))
-                        MiniFeature(stringResource(R.string.about_feature_open_source), Icons.Filled.Code, accent, Modifier.weight(1f))
+                        MiniFeature(
+                            stringResource(R.string.about_feature_offline),
+                            Icons.Filled.WifiOff,
+                            accent,
+                            Modifier.weight(1f)
+                        )
+                        MiniFeature(
+                            stringResource(R.string.about_feature_no_tracking),
+                            Icons.Filled.VisibilityOff,
+                            accent,
+                            Modifier.weight(1f)
+                        )
+                        MiniFeature(
+                            stringResource(R.string.about_feature_open_source),
+                            Icons.Filled.Code,
+                            accent,
+                            Modifier.weight(1f)
+                        )
                     }
                 }
             }
         }
 
         item {
-            AboutSection(stringResource(R.string.about_section_community)) {
-                AboutMenuItem(
-                    Icons.Filled.Favorite,
-                    stringResource(R.string.about_support_title),
-                    stringResource(R.string.about_support_desc),
-                    accentColor = Color(0xFFE11D48)
+            Surface(
+                onClick = onOpenSupport,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                color = supportCard,
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    openUrl("https://potatameister.github.io/support")
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .background(Color(0xFFFFDD00), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_bmc_logo),
+                            contentDescription = stringResource(R.string.about_support_title),
+                            tint = Color.Black,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.about_support_title),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = supportTitle
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            stringResource(R.string.about_support_options),
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = supportDesc
+                        )
+                    }
+                    Icon(
+                        Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = supportTitle.copy(alpha = 0.55f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
+            }
+        }
+
+        item {
+            AboutSection(stringResource(R.string.about_section_community)) {
                 AboutMenuItem(
                     Icons.Filled.Star,
                     stringResource(R.string.about_title_hall),
@@ -233,18 +321,36 @@ fun AboutMain(onNavigate: (String) -> Unit) {
 
         item {
             AboutSection(stringResource(R.string.about_section_connect)) {
+                AboutMenuItem(
+                    Icons.Outlined.MailOutline,
+                    stringResource(R.string.about_contact_email),
+                    CONTACT_EMAIL,
+                    accentColor = accent
+                ) { openUrl("mailto:$CONTACT_EMAIL") }
                 val socialDark = MaterialTheme.colorScheme.background == Color.Black
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    SocialIcon(painterResource(R.drawable.ic_github), stringResource(R.string.about_social_github), if (socialDark) Color.White else Color(0xFF24292E)) {
+                    SocialIcon(
+                        painterResource(R.drawable.ic_github),
+                        stringResource(R.string.about_social_github),
+                        if (socialDark) Color.White else Color(0xFF24292E)
+                    ) {
                         openUrl("https://github.com/potatameister")
                     }
-                    SocialIcon(painterResource(R.drawable.ic_x), stringResource(R.string.about_social_x), if (socialDark) Color.White else Color(0xFF000000)) {
+                    SocialIcon(
+                        painterResource(R.drawable.ic_x),
+                        stringResource(R.string.about_social_x),
+                        if (socialDark) Color.White else Color(0xFF000000)
+                    ) {
                         openUrl("https://x.com/potatameister")
                     }
-                    SocialIcon(painterResource(R.drawable.ic_discord), stringResource(R.string.about_social_discord), Color(0xFF5865F2)) {
+                    SocialIcon(
+                        painterResource(R.drawable.ic_discord),
+                        stringResource(R.string.about_social_discord),
+                        Color(0xFF5865F2)
+                    ) {
                         openUrl("https://discord.gg/dSPXHWtHAX")
                     }
                 }
