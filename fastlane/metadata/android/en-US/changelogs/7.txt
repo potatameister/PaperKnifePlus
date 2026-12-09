@@ -1,5 +1,6 @@
 PaperKnife+ v1.3
 • Now in 10 languages — pick yours in Settings.
+• Updated to Android 17 SDK (API 37).
 • History now survives closing the app.
 • Image to PDF: A4, Letter, Legal, custom or original size.
 • Refreshed About page.
