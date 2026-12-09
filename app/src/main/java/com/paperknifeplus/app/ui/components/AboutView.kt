@@ -187,7 +187,7 @@ fun AboutMain(onNavigate: (String) -> Unit, onOpenSupport: () -> Unit) {
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = accent.copy(alpha = 0.75f),
+                        color = if (isDark) accent else accent.copy(alpha = 0.75f),
                         textAlign = TextAlign.Center
                     )
                 }
