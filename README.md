@@ -76,7 +76,7 @@ It works on a plane, in a basement, or anywhere else with no signal.
 </a>
 
 - **Android:** 7.0+ (minSdk 24)
-- **Target:** Android 16 (API 36)
+- **Target:** Android 17 (API 37)
 - **Size:** about 8 MB
 - **License:** GPL-3.0-or-later
 
@@ -130,7 +130,7 @@ PaperKnife+ is built with:
 - Kotlin + Jetpack Compose
 - PDFBox-Android + Android `PdfRenderer`
 - Coil with a custom PDF page fetcher
-- MinSdk 24, compile/target SDK 36
+- MinSdk 24, compile/target SDK 37
 - GitHub Actions for release builds
 
 Build locally with JDK 17:
