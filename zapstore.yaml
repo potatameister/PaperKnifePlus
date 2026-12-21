@@ -1,0 +1,5 @@
+release_source: /storage/emulated/0/Download/PaperKnifePlus-v1.3.apk
+metadata_sources:
+    - fastlane
+    - fdroid
+    - playstore
