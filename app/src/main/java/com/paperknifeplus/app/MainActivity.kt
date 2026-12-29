@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
                                     state = pagerState,
                                     modifier = Modifier.weight(1f),
                                     userScrollEnabled = currentTool == null,
-                                    beyondBoundsPageCount = 0
+                                    beyondViewportPageCount = 0
                                 ) { page ->
                                     when (mainScreens[page]) {
                                         "home" -> HomeView(

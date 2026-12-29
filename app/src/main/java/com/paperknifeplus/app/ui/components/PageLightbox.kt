@@ -107,7 +107,7 @@ fun PageLightbox(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 pageSpacing = 16.dp,
-                beyondBoundsPageCount = 1,
+                beyondViewportPageCount = 1,
                 userScrollEnabled = !isCurrentPageZoomed && (bottomBar == null)
             ) { pageIndex ->
                 val request = remember(uri, pageIndex, password) { 
