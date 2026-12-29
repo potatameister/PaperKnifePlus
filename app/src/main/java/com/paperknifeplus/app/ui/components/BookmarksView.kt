@@ -390,7 +390,7 @@ fun BookmarksView(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.tool_bookmarks_title_label)) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = pageNum, onValueChange = { if (it.all { c -> c.isDigit() }) pageNum = it }, label = { Text(stringResource(R.string.tool_bookmarks_page_label, pageCount)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = pageNum, onValueChange = { pageNum = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.tool_bookmarks_page_label, pageCount)) }, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {

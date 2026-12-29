@@ -346,7 +346,7 @@ fun PageLightbox(
                     text = {
                         OutlinedTextField(
                             value = jumpPageInput,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) jumpPageInput = it },
+                            onValueChange = { jumpPageInput = it.filter { char -> char.isDigit() } },
                             label = { Text(stringResource(R.string.preview_page_number, totalCount)) },
                             singleLine = true,
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
