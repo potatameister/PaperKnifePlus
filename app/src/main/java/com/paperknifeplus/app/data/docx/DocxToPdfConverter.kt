@@ -8,9 +8,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
+import android.print.PaperKnifeLayoutResultCallback
+import android.print.PaperKnifeWriteResultCallback
 import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -154,8 +154,8 @@ object DocxToPdfConverter {
                     null,
                     attrs,
                     null,
-                    object : PrintDocumentAdapter.LayoutResultCallback() {
-                        override fun onLayoutFinished(info: PrintDocumentInfo?, changed: Boolean) {
+                    PaperKnifeLayoutResultCallback(
+                        onFinished = { _, _ ->
                             mainHandler.post {
                                 val pfd: ParcelFileDescriptor? = try {
                                     ParcelFileDescriptor.open(
@@ -174,16 +174,15 @@ object DocxToPdfConverter {
                                         arrayOf(PageRange.ALL_PAGES),
                                         pfd,
                                         null,
-                                        object : PrintDocumentAdapter.WriteResultCallback() {
-                                            override fun onWriteFinished(pages: Array<out PageRange>?) {
+                                        PaperKnifeWriteResultCallback(
+                                            onFinished = { _ ->
                                                 try {
                                                     pfd.close()
                                                 } catch (_: Exception) {
                                                 }
                                                 written.complete(Unit)
-                                            }
-
-                                            override fun onWriteFailed(error: CharSequence?) {
+                                            },
+                                            onFailed = { error ->
                                                 try {
                                                     pfd.close()
                                                 } catch (_: Exception) {
@@ -191,9 +190,8 @@ object DocxToPdfConverter {
                                                 written.completeExceptionally(
                                                     IOException("Print failed: ${error ?: "unknown error"}")
                                                 )
-                                            }
-
-                                            override fun onWriteCancelled() {
+                                            },
+                                            onCancelled = {
                                                 try {
                                                     pfd.close()
                                                 } catch (_: Exception) {
@@ -202,7 +200,7 @@ object DocxToPdfConverter {
                                                     IOException("Print failed: cancelled")
                                                 )
                                             }
-                                        }
+                                        )
                                     )
                                 } catch (e: Exception) {
                                     try {
@@ -212,18 +210,16 @@ object DocxToPdfConverter {
                                     written.completeExceptionally(IOException("Print failed", e))
                                 }
                             }
-                        }
-
-                        override fun onLayoutFailed(error: CharSequence?) {
+                        },
+                        onFailed = { error ->
                             written.completeExceptionally(
                                 IOException("Print failed: ${error ?: "layout failed"}")
                             )
-                        }
-
-                        override fun onLayoutCancelled() {
+                        },
+                        onCancelled = {
                             written.completeExceptionally(IOException("Print failed: cancelled"))
                         }
-                    },
+                    ),
                     null
                 )
             }
