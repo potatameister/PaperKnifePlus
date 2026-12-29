@@ -70,8 +70,8 @@ fun NewTaskScreen(
     var query by remember { mutableStateOf("") }
     val context = LocalContext.current
     val allTools = remember {
-        // Img -> PDF builds a new document and cannot consume the open PDF.
-        ToolCatalog.all.filterNot { it.id == "img2pdf" }
+        // Img -> PDF and Word -> PDF build a new document and cannot consume the open PDF.
+        ToolCatalog.all.filterNot { it.id == "img2pdf" || it.id == "word2pdf" }
     }
     val filteredTools = remember(query) {
         if (query.isBlank()) allTools

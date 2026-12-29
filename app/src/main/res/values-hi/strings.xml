@@ -158,6 +158,10 @@
     <string name="tool_pdf2word_desc">एडिटेबल Word दस्तावेज़</string>
     <string name="tool_pdf2word_subtitle">Word दस्तावेज़</string>
     <string name="tool_pdf2word_headersub">PDF से WORD</string>
+    <string name="tool_word2pdf_name">Word से PDF</string>
+    <string name="tool_word2pdf_desc">Word से PDF</string>
+    <string name="tool_word2pdf_subtitle">PDF आउटपुट</string>
+    <string name="tool_word2pdf_headersub">WORD से PDF</string>
 
     <string name="home_core_tools">मुख्य टूल्स</string>
     <string name="home_edit">एडिट</string>
@@ -736,6 +740,22 @@
     <string name="tool_pdf2word_save_failed">दस्तावेज़ सेव नहीं हो सका</string>
     <string name="tool_pdf2word_invalid_password">गलत पासवर्ड</string>
     <string name="tool_pdf2word_error">गड़बड़ी: %1$s</string>
+
+    <!-- Tool screen: Word to PDF -->
+    <string name="tool_word2pdf_change">बदलें</string>
+    <string name="tool_word2pdf_select_title">फ़ाइल चुनने के लिए टैप करें</string>
+    <string name="tool_word2pdf_select_subtitle">PDF में बदलें</string>
+    <string name="tool_word2pdf_ready">बदलने के लिए तैयार</string>
+    <string name="tool_word2pdf_description">Word (.docx) दस्तावेज़ को ऑफ़लाइन PDF में बदलें। जटिल लेआउट थोड़ा बदल सकते हैं।</string>
+    <string name="tool_word2pdf_action">बदलें और PDF सेव करें</string>
+    <string name="tool_word2pdf_processing">Word को PDF में बदला जा रहा है...</string>
+    <string name="tool_word2pdf_success_title">PDF बन गया</string>
+    <string name="tool_word2pdf_success_sub">.pdf के रूप में सेव हुआ</string>
+    <string name="tool_word2pdf_unsupported">पुरानी .doc फ़ाइलें समर्थित नहीं हैं। पहले .docx में सेव करें।</string>
+    <string name="tool_word2pdf_invalid_file">Word (.docx) दस्तावेज़ चुनें</string>
+    <string name="tool_word2pdf_read_failed">दस्तावेज़ पढ़ने में विफल</string>
+    <string name="tool_word2pdf_save_failed">PDF सेव नहीं हो सका</string>
+    <string name="tool_word2pdf_error">गड़बड़ी: %1$s</string>
 
     <string name="tool_metadata_change">बदलें</string>
     <string name="tool_metadata_loading">फ़ाइल प्रॉपर्टी पढ़ी जा रही है...</string>
