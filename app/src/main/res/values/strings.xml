@@ -180,6 +180,12 @@
     <string name="tool_pdf2text_subtitle">Plain Text</string>
     <string name="tool_pdf2text_headersub">EXTRACT RAW CONTENT</string>
 
+    <!-- Tool catalog: PDF to Word -->
+    <string name="tool_pdf2word_name">PDF to Word</string>
+    <string name="tool_pdf2word_desc">Editable Word docs</string>
+    <string name="tool_pdf2word_subtitle">Word Document</string>
+    <string name="tool_pdf2word_headersub">PDF TO WORD</string>
+
     <!-- Home screen -->
     <string name="home_core_tools">CORE TOOLS</string>
     <string name="home_edit">EDIT</string>
@@ -781,6 +787,22 @@
     <string name="tool_pdf2text_error">Error: %1$s</string>
     <string name="tool_pdf2text_invalid_password">Invalid Password</string>
     <string name="tool_pdf2text_save_failed">Could not save text file</string>
+
+    <!-- Tool screen: PDF to Word -->
+    <string name="tool_pdf2word_change">CHANGE</string>
+    <string name="tool_pdf2word_loading">Preparing document...</string>
+    <string name="tool_pdf2word_select_title">Tap to enter file</string>
+    <string name="tool_pdf2word_select_subtitle">CONVERT TO WORD</string>
+    <string name="tool_pdf2word_ready">READY TO CONVERT</string>
+    <string name="tool_pdf2word_description">Convert text and images into an editable Word (.docx) document. Complex layouts may be simplified.</string>
+    <string name="tool_pdf2word_action">CONVERT &amp; SAVE DOCX</string>
+    <string name="tool_pdf2word_processing">Converting page %1$d of %2$d...</string>
+    <string name="tool_pdf2word_success_title">Word Document Created</string>
+    <string name="tool_pdf2word_success_sub">Saved as .docx</string>
+    <string name="tool_pdf2word_read_failed">Failed to read source file</string>
+    <string name="tool_pdf2word_save_failed">Could not save document</string>
+    <string name="tool_pdf2word_invalid_password">Invalid Password</string>
+    <string name="tool_pdf2word_error">Error: %1$s</string>
 
     <!-- Tool screen: Metadata -->
     <string name="tool_metadata_change">CHANGE</string>

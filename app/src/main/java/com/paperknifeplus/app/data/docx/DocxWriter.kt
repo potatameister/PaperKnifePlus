@@ -1,0 +1,358 @@
+package com.paperknifeplus.app.data.docx
+
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.math.roundToInt
+
+data class DocxRun(
+    val text: String,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val sizePt: Float? = null,
+    val fontFamily: String? = null
+)
+
+data class DocxParagraph(
+    val runs: List<DocxRun>,
+    val alignCenter: Boolean = false,
+    val spaceAfterTwips: Int = 0
+)
+
+data class DocxImage(
+    val bytes: ByteArray,
+    val extension: String,
+    val widthEmu: Long,
+    val heightEmu: Long
+)
+
+data class DocxPage(
+    val paragraphs: List<DocxParagraph>,
+    val images: List<DocxImage> = emptyList()
+)
+
+data class DocxDocument(
+    val pages: List<DocxPage>,
+    val pageWidthTwips: Int,
+    val pageHeightTwips: Int,
+    val landscape: Boolean,
+    val marginTwips: Int = 1440
+)
+
+/**
+ * Minimal pure-JVM OOXML (.docx) writer.
+ *
+ * Produces a valid WordprocessingML package with paragraphs, basic run styling,
+ * inline JPEG/PNG images and a single section. No Android dependencies so it can
+ * be exercised from plain JVM unit tests.
+ */
+object DocxWriter {
+
+    private const val XML_HEADER = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+
+    private const val NS_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    private const val NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    private const val NS_WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+    private const val NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+    private const val NS_PIC = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+
+    private const val REL_OFFICE_DOCUMENT =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+    private const val REL_IMAGE =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+    private const val REL_STYLES =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"
+
+    private const val CONTENT_TYPE_RELS = "application/vnd.openxmlformats-package.relationships+xml"
+    private const val CONTENT_TYPE_XML = "application/xml"
+    private const val CONTENT_TYPE_DOCUMENT =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+    private const val CONTENT_TYPE_STYLES =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"
+
+    private data class ImageEntry(
+        val relId: String,
+        val documentPrId: Int,
+        val fileName: String,
+        val extension: String,
+        val image: DocxImage
+    )
+
+    fun write(document: DocxDocument, outputStream: OutputStream) {
+        val images = ArrayList<ImageEntry>()
+        var nextRelId = 1
+        var nextDocPrId = 1
+        var nextImageNumber = 1
+
+        for (page in document.pages) {
+            for (image in page.images) {
+                val extension = normalizeExtension(image.extension)
+                images.add(
+                    ImageEntry(
+                        relId = "rId${nextRelId++}",
+                        documentPrId = nextDocPrId++,
+                        fileName = "image${nextImageNumber++}.$extension",
+                        extension = extension,
+                        image = image
+                    )
+                )
+            }
+        }
+        val stylesRelId = "rId${nextRelId++}"
+
+        val zip = ZipOutputStream(outputStream)
+        writeEntry(zip, "[Content_Types].xml", buildContentTypesXml(images))
+        writeEntry(zip, "_rels/.rels", buildRootRelsXml())
+        writeEntry(zip, "word/document.xml", buildDocumentXml(document, images))
+        writeEntry(zip, "word/styles.xml", buildStylesXml())
+        writeEntry(zip, "word/_rels/document.xml.rels", buildDocumentRelsXml(images, stylesRelId))
+
+        for (entry in images) {
+            zip.putNextEntry(ZipEntry("word/media/${entry.fileName}"))
+            zip.write(entry.image.bytes)
+            zip.closeEntry()
+        }
+
+        zip.finish()
+        zip.flush()
+    }
+
+    private fun writeEntry(zip: ZipOutputStream, name: String, xml: String) {
+        zip.putNextEntry(ZipEntry(name))
+        zip.write(xml.toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+    }
+
+    private fun normalizeExtension(extension: String): String {
+        return when (extension.trim().lowercase().removePrefix(".")) {
+            "png" -> "png"
+            "jpeg", "jpg" -> "jpg"
+            else -> "jpg"
+        }
+    }
+
+    private fun contentTypesFor(extension: String): String {
+        return if (extension == "png") "image/png" else "image/jpeg"
+    }
+
+    private fun buildContentTypesXml(images: List<ImageEntry>): String {
+        val extensions = LinkedHashSet<String>()
+        for (entry in images) extensions.add(entry.extension)
+
+        return buildString {
+            append(XML_HEADER)
+            append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">")
+            append("<Default Extension=\"rels\" ContentType=\"").append(CONTENT_TYPE_RELS).append("\"/>")
+            append("<Default Extension=\"xml\" ContentType=\"").append(CONTENT_TYPE_XML).append("\"/>")
+            for (extension in extensions) {
+                append("<Default Extension=\"").append(extension)
+                    .append("\" ContentType=\"").append(contentTypesFor(extension)).append("\"/>")
+            }
+            append("<Override PartName=\"/word/document.xml\" ContentType=\"")
+                .append(CONTENT_TYPE_DOCUMENT).append("\"/>")
+            append("<Override PartName=\"/word/styles.xml\" ContentType=\"")
+                .append(CONTENT_TYPE_STYLES).append("\"/>")
+            append("</Types>")
+        }
+    }
+
+    private fun buildRootRelsXml(): String {
+        return buildString {
+            append(XML_HEADER)
+            append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
+            append("<Relationship Id=\"rId1\" Type=\"").append(REL_OFFICE_DOCUMENT)
+                .append("\" Target=\"word/document.xml\"/>")
+            append("</Relationships>")
+        }
+    }
+
+    private fun buildDocumentRelsXml(images: List<ImageEntry>, stylesRelId: String): String {
+        return buildString {
+            append(XML_HEADER)
+            append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
+            for (entry in images) {
+                append("<Relationship Id=\"").append(entry.relId)
+                    .append("\" Type=\"").append(REL_IMAGE)
+                    .append("\" Target=\"media/").append(entry.fileName).append("\"/>")
+            }
+            append("<Relationship Id=\"").append(stylesRelId)
+                .append("\" Type=\"").append(REL_STYLES)
+                .append("\" Target=\"styles.xml\"/>")
+            append("</Relationships>")
+        }
+    }
+
+    private fun buildStylesXml(): String {
+        return buildString {
+            append(XML_HEADER)
+            append("<w:styles xmlns:w=\"").append(NS_W).append("\">")
+            append("<w:docDefaults>")
+            append("<w:rPrDefault><w:rPr>")
+            append("<w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\"/>")
+            append("<w:sz w:val=\"22\"/>")
+            append("<w:szCs w:val=\"22\"/>")
+            append("</w:rPr></w:rPrDefault>")
+            append("<w:pPrDefault/>")
+            append("</w:docDefaults>")
+            append("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\">")
+            append("<w:name w:val=\"Normal\"/>")
+            append("<w:qFormat/>")
+            append("</w:style>")
+            append("</w:styles>")
+        }
+    }
+
+    private fun buildDocumentXml(document: DocxDocument, images: List<ImageEntry>): String {
+        return buildString {
+            append(XML_HEADER)
+            append("<w:document xmlns:w=\"").append(NS_W)
+                .append("\" xmlns:r=\"").append(NS_R)
+                .append("\" xmlns:wp=\"").append(NS_WP)
+                .append("\" xmlns:a=\"").append(NS_A)
+                .append("\" xmlns:pic=\"").append(NS_PIC).append("\">")
+            append("<w:body>")
+
+            var imageIndex = 0
+            document.pages.forEachIndexed { pageIndex, page ->
+                if (pageIndex > 0) {
+                    append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>")
+                }
+                for (paragraph in page.paragraphs) {
+                    append(buildParagraph(paragraph))
+                }
+                repeat(page.images.size) {
+                    append(buildImageParagraph(images[imageIndex++]))
+                }
+            }
+
+            val width = document.pageWidthTwips.coerceAtLeast(1)
+            val height = document.pageHeightTwips.coerceAtLeast(1)
+            val margin = document.marginTwips.coerceAtLeast(0)
+            append("<w:sectPr>")
+            append("<w:pgSz w:w=\"").append(width).append("\" w:h=\"").append(height).append("\"")
+            if (document.landscape) append(" w:orient=\"landscape\"")
+            append("/>")
+            append("<w:pgMar w:top=\"").append(margin)
+                .append("\" w:right=\"").append(margin)
+                .append("\" w:bottom=\"").append(margin)
+                .append("\" w:left=\"").append(margin)
+                .append("\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>")
+            append("</w:sectPr>")
+
+            append("</w:body></w:document>")
+        }
+    }
+
+    private fun buildParagraph(paragraph: DocxParagraph): String {
+        val hasProps = paragraph.alignCenter || paragraph.spaceAfterTwips > 0
+        if (paragraph.runs.isEmpty() && !hasProps) {
+            return "<w:p/>"
+        }
+        return buildString {
+            append("<w:p>")
+            if (hasProps) {
+                append("<w:pPr>")
+                if (paragraph.spaceAfterTwips > 0) {
+                    append("<w:spacing w:after=\"").append(paragraph.spaceAfterTwips).append("\"/>")
+                }
+                if (paragraph.alignCenter) {
+                    append("<w:jc w:val=\"center\"/>")
+                }
+                append("</w:pPr>")
+            }
+            for (run in paragraph.runs) {
+                append(buildRun(run))
+            }
+            append("</w:p>")
+        }
+    }
+
+    private fun buildRun(run: DocxRun): String {
+        val family = run.fontFamily?.trim()
+        val hasProps = run.bold || run.italic || run.sizePt != null || !family.isNullOrEmpty()
+        return buildString {
+            append("<w:r>")
+            if (hasProps) {
+                append("<w:rPr>")
+                if (!family.isNullOrEmpty()) {
+                    val escapedFamily = escapeXml(family)
+                    append("<w:rFonts w:ascii=\"").append(escapedFamily)
+                        .append("\" w:hAnsi=\"").append(escapedFamily).append("\"/>")
+                }
+                if (run.bold) append("<w:b/>")
+                if (run.italic) append("<w:i/>")
+                val size = run.sizePt
+                if (size != null && size > 0f) {
+                    val halfPoints = (size * 2f).roundToInt().coerceAtLeast(1)
+                    append("<w:sz w:val=\"").append(halfPoints).append("\"/>")
+                    append("<w:szCs w:val=\"").append(halfPoints).append("\"/>")
+                }
+                append("</w:rPr>")
+            }
+            append("<w:t xml:space=\"preserve\">").append(escapeXml(run.text)).append("</w:t>")
+            append("</w:r>")
+        }
+    }
+
+    private fun buildImageParagraph(entry: ImageEntry): String {
+        val cx = entry.image.widthEmu.coerceAtLeast(1L)
+        val cy = entry.image.heightEmu.coerceAtLeast(1L)
+        val id = entry.documentPrId
+        return buildString {
+            append("<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:drawing>")
+            append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">")
+            append("<wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")
+            append("<wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>")
+            append("<wp:docPr id=\"").append(id).append("\" name=\"Picture ").append(id).append("\"/>")
+            append("<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>")
+            append("<a:graphic>")
+            append("<a:graphicData uri=\"").append(NS_PIC).append("\">")
+            append("<pic:pic>")
+            append("<pic:nvPicPr><pic:cNvPr id=\"").append(id)
+                .append("\" name=\"").append(escapeXml(entry.fileName)).append("\"/>")
+            append("<pic:cNvPicPr/></pic:nvPicPr>")
+            append("<pic:blipFill><a:blip r:embed=\"").append(entry.relId)
+                .append("\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>")
+            append("<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/>")
+            append("<a:ext cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/></a:xfrm>")
+            append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>")
+            append("</pic:pic>")
+            append("</a:graphicData>")
+            append("</a:graphic>")
+            append("</wp:inline>")
+            append("</w:drawing></w:r></w:p>")
+        }
+    }
+
+    private fun escapeXml(text: String): String {
+        val sb = StringBuilder(text.length + 16)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            when {
+                c == '&' -> sb.append("&amp;")
+                c == '<' -> sb.append("&lt;")
+                c == '>' -> sb.append("&gt;")
+                c == '"' -> sb.append("&quot;")
+                c == '\'' -> sb.append("&apos;")
+                c == '\t' || c == '\n' || c == '\r' -> sb.append(c)
+                c.code < 0x20 || c.code == 0x7F || c.code == 0xFFFE || c.code == 0xFFFF -> {
+                    // Illegal XML 1.0 control character: drop it.
+                }
+                Character.isHighSurrogate(c) -> {
+                    if (i + 1 < text.length && Character.isLowSurrogate(text[i + 1])) {
+                        sb.append(c).append(text[i + 1])
+                        i++
+                    }
+                    // Lone high surrogate is dropped.
+                }
+                Character.isLowSurrogate(c) -> {
+                    // Lone low surrogate is dropped.
+                }
+                else -> sb.append(c)
+            }
+            i++
+        }
+        return sb.toString()
+    }
+}

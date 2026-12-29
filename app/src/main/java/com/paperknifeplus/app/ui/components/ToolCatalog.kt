@@ -50,7 +50,8 @@ object ToolCatalog {
         Tool("img2pdf", R.string.tool_img2pdf_name, R.string.tool_img2pdf_desc, R.string.tool_img2pdf_subtitle, Icons.Outlined.PictureAsPdf, ToolCategory.CONVERT, convertColor, convertBg, headerSubtitle = R.string.tool_img2pdf_headersub),
         Tool("pdf2zip", R.string.tool_pdf2zip_name, R.string.tool_pdf2zip_desc, R.string.tool_pdf2zip_subtitle, Icons.Outlined.FolderZip, ToolCategory.CONVERT, convertColor, convertBg, headerSubtitle = R.string.tool_pdf2zip_headersub),
         Tool("extract-images", R.string.tool_extract_images_name, R.string.tool_extract_images_desc, R.string.tool_extract_images_subtitle, Icons.Outlined.PhotoLibrary, ToolCategory.CONVERT, convertColor, convertBg, headerSubtitle = R.string.tool_extract_images_headersub),
-        Tool("pdf2text", R.string.tool_pdf2text_name, R.string.tool_pdf2text_desc, R.string.tool_pdf2text_subtitle, Icons.Outlined.TextSnippet, ToolCategory.CONVERT, convertColor, convertBg, headerSubtitle = R.string.tool_pdf2text_headersub)
+        Tool("pdf2text", R.string.tool_pdf2text_name, R.string.tool_pdf2text_desc, R.string.tool_pdf2text_subtitle, Icons.Outlined.TextSnippet, ToolCategory.CONVERT, convertColor, convertBg, headerSubtitle = R.string.tool_pdf2text_headersub),
+        Tool("pdf2word", R.string.tool_pdf2word_name, R.string.tool_pdf2word_desc, R.string.tool_pdf2word_subtitle, Icons.Outlined.Description, ToolCategory.CONVERT, convertColor, convertBg, headerSubtitle = R.string.tool_pdf2word_headersub)
     )
 
     val byId: Map<String, Tool> = all.associateBy { it.id }
