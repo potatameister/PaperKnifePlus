@@ -1,0 +1,248 @@
+package com.paperknifeplus.app.data.docx
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DocxWriterTest {
+
+    @Test
+    fun writesLandscapePackageWithStyledTextImagesAndPageBreak() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(),
+            0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01
+        )
+        val pngBytes = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01
+        )
+
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(
+                                DocxRun(
+                                    text = "A & B <tag> \"quote\"",
+                                    bold = true,
+                                    italic = true,
+                                    sizePt = 14f,
+                                    fontFamily = "Roboto"
+                                )
+                            )
+                        ),
+                        DocxParagraph(runs = listOf(DocxRun(text = ""))),
+                        DocxParagraph(runs = emptyList())
+                    ),
+                    images = listOf(
+                        DocxImage(
+                            bytes = jpgBytes,
+                            extension = "jpg",
+                            widthEmu = 914400L,
+                            heightEmu = 457200L
+                        ),
+                        DocxImage(
+                            bytes = pngBytes,
+                            extension = "png",
+                            widthEmu = 1828800L,
+                            heightEmu = 914400L
+                        )
+                    )
+                ),
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(runs = listOf(DocxRun(text = "Second page")))
+                    )
+                )
+            ),
+            pageWidthTwips = 16838,
+            pageHeightTwips = 11906,
+            landscape = true
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+
+        val requiredEntries = listOf(
+            "[Content_Types].xml",
+            "_rels/.rels",
+            "word/document.xml",
+            "word/styles.xml",
+            "word/_rels/document.xml.rels",
+            "word/media/image1.jpg",
+            "word/media/image2.png"
+        )
+        for (name in requiredEntries) {
+            assertTrue("Missing entry: $name", entries.containsKey(name))
+            assertNotNull(entries[name])
+        }
+
+        val mediaJpg = entries["word/media/image1.jpg"]
+        val mediaPng = entries["word/media/image2.png"]
+        assertNotNull(mediaJpg)
+        assertNotNull(mediaPng)
+        assertArrayEquals(jpgBytes, mediaJpg!!)
+        assertArrayEquals(pngBytes, mediaPng!!)
+
+        val xmlEntries = listOf(
+            "[Content_Types].xml",
+            "_rels/.rels",
+            "word/document.xml",
+            "word/styles.xml",
+            "word/_rels/document.xml.rels"
+        )
+        for (name in xmlEntries) {
+            val bytes = entries[name]
+            assertNotNull("Missing XML entry: $name", bytes)
+            parseXml(bytes!!)
+        }
+
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        assertTrue(documentXml.contains("A &amp; B &lt;tag&gt; &quot;quote&quot;"))
+        assertTrue(documentXml.contains("<w:b/>"))
+        assertTrue(documentXml.contains("<w:i/>"))
+        assertTrue(documentXml.contains("<w:sz w:val=\"28\"/>"))
+        assertTrue(documentXml.contains("<w:rFonts w:ascii=\"Roboto\""))
+        assertTrue(documentXml.contains("<w:p/>"))
+        assertTrue(documentXml.contains("<w:br w:type=\"page\"/>"))
+        assertTrue(
+            documentXml.contains(
+                "<w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/>"
+            )
+        )
+        assertTrue(documentXml.contains("<w:pgMar w:top=\"1440\""))
+        assertTrue(documentXml.contains("<a:blip r:embed=\"rId1\"/>"))
+        assertTrue(documentXml.contains("<a:blip r:embed=\"rId2\"/>"))
+        assertTrue(documentXml.contains("<w:t xml:space=\"preserve\">Second page</w:t>"))
+
+        val relsXml = String(entries["word/_rels/document.xml.rels"]!!, Charsets.UTF_8)
+        assertTrue(relsXml.contains("Id=\"rId1\""))
+        assertTrue(relsXml.contains("Target=\"media/image1.jpg\""))
+        assertTrue(relsXml.contains("Id=\"rId2\""))
+        assertTrue(relsXml.contains("Target=\"media/image2.png\""))
+        assertTrue(relsXml.contains("Target=\"styles.xml\""))
+
+        val contentTypesXml = String(entries["[Content_Types].xml"]!!, Charsets.UTF_8)
+        assertTrue(contentTypesXml.contains("Extension=\"jpg\" ContentType=\"image/jpeg\""))
+        assertTrue(contentTypesXml.contains("Extension=\"png\" ContentType=\"image/png\""))
+        assertTrue(contentTypesXml.contains("PartName=\"/word/document.xml\""))
+        assertTrue(contentTypesXml.contains("PartName=\"/word/styles.xml\""))
+
+        val rootRelsXml = String(entries["_rels/.rels"]!!, Charsets.UTF_8)
+        assertTrue(rootRelsXml.contains("Target=\"word/document.xml\""))
+
+        val stylesXml = String(entries["word/styles.xml"]!!, Charsets.UTF_8)
+        assertTrue(stylesXml.contains("<w:docDefaults>"))
+        assertTrue(stylesXml.contains("w:styleId=\"Normal\""))
+        assertTrue(stylesXml.contains("w:default=\"1\""))
+        assertTrue(stylesXml.contains("<w:name w:val=\"Normal\"/>"))
+    }
+
+    @Test
+    fun writesPortraitDocumentWithoutImages() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(runs = listOf(DocxRun(text = "Portrait page")))
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+
+        assertTrue(entries.containsKey("word/document.xml"))
+        assertTrue(entries.containsKey("word/styles.xml"))
+        assertTrue(entries.containsKey("word/_rels/document.xml.rels"))
+        assertTrue(entries.containsKey("[Content_Types].xml"))
+        assertTrue(entries.containsKey("_rels/.rels"))
+        assertFalse(entries.keys.any { it.startsWith("word/media/") })
+
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertFalse(documentXml.contains("w:orient=\"landscape\""))
+        assertTrue(documentXml.contains("<w:pgSz w:w=\"11906\" w:h=\"16838\"/>"))
+        assertFalse(documentXml.contains("<w:drawing>"))
+        assertFalse(documentXml.contains("r:embed="))
+        assertFalse(documentXml.contains("w:type=\"page\""))
+
+        val relsXml = String(entries["word/_rels/document.xml.rels"]!!, Charsets.UTF_8)
+        parseXml(entries["word/_rels/document.xml.rels"]!!)
+        assertFalse(relsXml.contains("media/"))
+        assertTrue(relsXml.contains("Target=\"styles.xml\""))
+
+        val contentTypesXml = String(entries["[Content_Types].xml"]!!, Charsets.UTF_8)
+        parseXml(entries["[Content_Types].xml"]!!)
+        assertFalse(contentTypesXml.contains("Extension=\"jpg\""))
+        assertFalse(contentTypesXml.contains("Extension=\"png\""))
+    }
+
+    @Test
+    fun stripsIllegalXmlControlCharacters() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(
+                                DocxRun(text = "keep\u0001this\u0002safe")
+                            )
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertFalse(documentXml.contains('\u0001'))
+        assertFalse(documentXml.contains('\u0002'))
+        assertTrue(documentXml.contains("keepthissafe"))
+    }
+
+    private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
+        val entries = LinkedHashMap<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { stream ->
+            while (true) {
+                val entry = stream.nextEntry ?: break
+                if (!entry.isDirectory) {
+                    entries[entry.name] = stream.readBytes()
+                }
+                stream.closeEntry()
+            }
+        }
+        return entries
+    }
+
+    private fun parseXml(bytes: ByteArray) {
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.isNamespaceAware = true
+        val builder = factory.newDocumentBuilder()
+        builder.parse(ByteArrayInputStream(bytes))
+    }
+}
