@@ -44,10 +44,10 @@ import java.util.Locale
 @Composable
 fun ToolsView(onToolClick: (String) -> Unit) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var isListView by rememberSaveable { mutableStateOf(true) }
+    val context = LocalContext.current
+    var isListView by remember { mutableStateOf(PreferencesManager.getToolsListView(context)) }
 
     val categories = ToolCatalog.categories
-    val context = LocalContext.current
 
     val groupedTools = remember(searchQuery) {
         ToolCatalog.all
@@ -65,7 +65,11 @@ fun ToolsView(onToolClick: (String) -> Unit) {
             searchQuery = searchQuery,
             onSearchChange = { searchQuery = it },
             isListView = isListView,
-            onToggleView = { isListView = !isListView }
+            onToggleView = {
+                val next = !isListView
+                isListView = next
+                PreferencesManager.setToolsListView(context, next)
+            }
         )
 
         BoxWithConstraints(
