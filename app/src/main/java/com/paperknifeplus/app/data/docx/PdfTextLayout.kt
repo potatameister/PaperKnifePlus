@@ -71,12 +71,14 @@ object PdfTextLayout {
     fun buildParagraphs(
         lines: List<PdfTextLine>,
         pageWidthPt: Float,
-        pageHeightPt: Float
+        pageHeightPt: Float,
+        contentLeftPt: Float? = null,
+        contentRightPt: Float? = null
     ): List<DocxParagraph> {
         val sanitized = sanitizeLines(lines)
         if (sanitized.isEmpty()) return emptyList()
 
-        val body = computeBody(sanitized, pageWidthPt)
+        val body = computeBody(sanitized, pageWidthPt, contentLeftPt, contentRightPt)
         val groups = groupLines(sanitized, body)
         val drafts = groups
             .map { buildParagraphDraft(it, body) }
@@ -169,7 +171,12 @@ object PdfTextLayout {
         return NUMBERED_START.containsMatchIn(trimmed)
     }
 
-    private fun computeBody(lines: List<Line>, pageWidthPt: Float): BodyBounds {
+    private fun computeBody(
+        lines: List<Line>,
+        pageWidthPt: Float,
+        contentLeftPt: Float?,
+        contentRightPt: Float?
+    ): BodyBounds {
         val counts = LinkedHashMap<Int, Int>()
         for (line in lines) {
             val key = line.left.roundToInt()
@@ -180,30 +187,47 @@ object PdfTextLayout {
         val mostCommon = counts.entries
             .filter { it.value >= requiredRepeats }
             .maxByOrNull { it.value }
-        var bodyLeft = mostCommon?.key?.toFloat() ?: minLeft
+        val bodyLeft = mostCommon?.key?.toFloat() ?: minLeft
 
         val maxRight = lines.maxOf { it.right }
+        val explicitLeft = contentLeftPt
+        val explicitRight = contentRightPt
+        if (explicitLeft != null && explicitRight != null &&
+            explicitLeft.isFinite() && explicitRight.isFinite() &&
+            explicitRight > explicitLeft
+        ) {
+            val bodyRight = if (maxRight > bodyLeft) maxRight else explicitRight
+            return BodyBounds(
+                left = bodyLeft,
+                right = bodyRight,
+                width = (bodyRight - bodyLeft).coerceAtLeast(1f),
+                pageCenter = (explicitLeft + explicitRight) / 2f,
+                pageWidthValid = true
+            )
+        }
+
+        var anchoredBodyLeft = bodyLeft
         val pageValid = pageWidthPt.isFinite() && pageWidthPt > 0f
         if (pageValid) {
             val marginGuess = pageWidthPt * 0.12f
             // If every line sits inside the usual margin and the text block is
             // narrow, anchor the body to the typical page margin.
-            if (bodyLeft > marginGuess && (maxRight - bodyLeft) < pageWidthPt * 0.5f) {
-                bodyLeft = marginGuess
+            if (anchoredBodyLeft > marginGuess && (maxRight - anchoredBodyLeft) < pageWidthPt * 0.5f) {
+                anchoredBodyLeft = marginGuess
             }
         }
 
         val bodyRight = when {
-            maxRight <= bodyLeft && pageValid -> pageWidthPt
-            maxRight <= bodyLeft -> bodyLeft + 1f
+            maxRight <= anchoredBodyLeft && pageValid -> pageWidthPt
+            maxRight <= anchoredBodyLeft -> anchoredBodyLeft + 1f
             pageValid -> max(maxRight, pageWidthPt * 0.88f)
             else -> maxRight
         }
-        val pageCenter = if (pageValid) pageWidthPt / 2f else (bodyLeft + bodyRight) / 2f
+        val pageCenter = if (pageValid) pageWidthPt / 2f else (anchoredBodyLeft + bodyRight) / 2f
         return BodyBounds(
-            left = bodyLeft,
+            left = anchoredBodyLeft,
             right = bodyRight,
-            width = (bodyRight - bodyLeft).coerceAtLeast(1f),
+            width = (bodyRight - anchoredBodyLeft).coerceAtLeast(1f),
             pageCenter = pageCenter,
             pageWidthValid = pageValid
         )

@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Region
+import android.graphics.pdf.PdfRenderer
 import com.tom_roush.pdfbox.contentstream.PDFGraphicsStreamEngine
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -20,6 +21,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -41,6 +43,7 @@ data class PdfFigureRegion(
 object PdfFigures {
 
     private const val RENDER_DPI = 150f
+    private const val RENDER_DPI_INT = 150
     private val RENDER_SCALE = RENDER_DPI / 72f
     private const val JPEG_QUALITY = 85
     private const val EMU_PER_POINT = 12700L
@@ -85,10 +88,18 @@ object PdfFigures {
         page: PDPage,
         pageIndex: Int,
         maxWidthEmu: Long,
-        maxHeightEmu: Long
+        maxHeightEmu: Long,
+        pageBitmapProvider: ((pageIndex: Int, dpi: Int) -> Bitmap?)? = null
     ): List<PdfFigureRegion> {
         return try {
-            extractInternal(document, page, pageIndex, maxWidthEmu, maxHeightEmu)
+            extractInternal(
+                document,
+                page,
+                pageIndex,
+                maxWidthEmu,
+                maxHeightEmu,
+                pageBitmapProvider
+            )
         } catch (o: OutOfMemoryError) {
             emptyList()
         } catch (e: Exception) {
@@ -101,7 +112,8 @@ object PdfFigures {
         page: PDPage,
         pageIndex: Int,
         maxWidthEmu: Long,
-        maxHeightEmu: Long
+        maxHeightEmu: Long,
+        pageBitmapProvider: ((pageIndex: Int, dpi: Int) -> Bitmap?)?
     ): List<PdfFigureRegion> {
         val cropBox = resolveCropBox(page) ?: return emptyList()
         val geometry = PageGeometry(cropBox, normalizeRotation(page.rotation))
@@ -126,7 +138,20 @@ object PdfFigures {
         if (accepted.isEmpty()) return emptyList()
 
         val pageBitmap = try {
-            PDFRenderer(document).renderImageWithDPI(pageIndex, RENDER_DPI)
+            val provided = try {
+                pageBitmapProvider?.invoke(pageIndex, RENDER_DPI_INT)
+            } catch (o: OutOfMemoryError) {
+                null
+            } catch (e: Exception) {
+                null
+            }
+            if (provided != null && !provided.isRecycled &&
+                provided.width > 0 && provided.height > 0
+            ) {
+                provided
+            } else {
+                PDFRenderer(document).renderImageWithDPI(pageIndex, RENDER_DPI)
+            }
         } catch (o: OutOfMemoryError) {
             null
         } catch (e: Exception) {
@@ -138,7 +163,21 @@ object PdfFigures {
             return emptyList()
         }
 
-        val paddingPx = CROP_PADDING_PT * RENDER_SCALE
+        val displayWidthPt = geometry.displayWidthPt
+        val displayHeightPt = geometry.displayHeightPt
+        if (!displayWidthPt.isFinite() || displayWidthPt <= 0f ||
+            !displayHeightPt.isFinite() || displayHeightPt <= 0f
+        ) {
+            return emptyList()
+        }
+        val scaleX = pageBitmap.width / displayWidthPt
+        val scaleY = pageBitmap.height / displayHeightPt
+        if (!scaleX.isFinite() || scaleX <= 0f || !scaleY.isFinite() || scaleY <= 0f) {
+            return emptyList()
+        }
+
+        val paddingPxX = CROP_PADDING_PT * scaleX
+        val paddingPxY = CROP_PADDING_PT * scaleY
         val regions = ArrayList<PdfFigureRegion>(accepted.size)
         for (cluster in accepted) {
             try {
@@ -151,37 +190,38 @@ object PdfFigures {
                 )
                 if (displayRect.width() <= 0f || displayRect.height() <= 0f) continue
 
-                val pixelRect = geometry.mapRect(
-                    cluster.minX,
-                    cluster.minY,
-                    cluster.maxX,
-                    cluster.maxY,
-                    RENDER_SCALE
+                val pixelRect = RectF(
+                    displayRect.left * scaleX,
+                    displayRect.top * scaleY,
+                    displayRect.right * scaleX,
+                    displayRect.bottom * scaleY
                 )
-                val left = floor(pixelRect.left - paddingPx)
+                val left = floor(pixelRect.left - paddingPxX)
                     .toInt()
                     .coerceIn(0, pageBitmap.width)
-                val top = floor(pixelRect.top - paddingPx)
+                val top = floor(pixelRect.top - paddingPxY)
                     .toInt()
                     .coerceIn(0, pageBitmap.height)
-                val right = ceil(pixelRect.right + paddingPx)
+                val right = ceil(pixelRect.right + paddingPxX)
                     .toInt()
                     .coerceIn(0, pageBitmap.width)
-                val bottom = ceil(pixelRect.bottom + paddingPx)
+                val bottom = ceil(pixelRect.bottom + paddingPxY)
                     .toInt()
                     .coerceIn(0, pageBitmap.height)
                 val width = right - left
                 val height = bottom - top
                 if (width < MIN_CROP_PX || height < MIN_CROP_PX) continue
 
+                val cropWidthPt = width / scaleX
+                val cropHeightPt = height / scaleY
                 val image = buildDocxImage(
                     pageBitmap,
                     left,
                     top,
                     width,
                     height,
-                    displayRect.width(),
-                    displayRect.height(),
+                    cropWidthPt,
+                    cropHeightPt,
                     maxWidthEmu,
                     maxHeightEmu
                 ) ?: continue
@@ -248,6 +288,12 @@ object PdfFigures {
             cropBox.height,
             rotation
         )
+
+        val displayWidthPt: Float
+            get() = if (rotation == 90 || rotation == 270) heightPt else widthPt
+
+        val displayHeightPt: Float
+            get() = if (rotation == 90 || rotation == 270) widthPt else heightPt
 
         fun toDisplay(x: Float, y: Float, scale: Float): PointF {
             return when (rotation) {
@@ -759,6 +805,46 @@ object PdfFigures {
             } catch (e: Exception) {
                 // Ignore reset errors.
             }
+        }
+    }
+}
+
+/**
+ * Renders a single page using Android's native [PdfRenderer] at the given DPI.
+ * Returns null when the renderer is closed, the page index is out of range,
+ * or rendering fails. The caller owns both the renderer and the returned bitmap.
+ */
+fun renderNativePdfPage(
+    renderer: PdfRenderer,
+    pageIndex: Int,
+    dpi: Int
+): Bitmap? {
+    if (dpi <= 0) return null
+    var page: PdfRenderer.Page? = null
+    return try {
+        val pageCount = renderer.pageCount
+        if (pageIndex < 0 || pageIndex >= pageCount) return null
+        val currentPage = renderer.openPage(pageIndex)
+        page = currentPage
+        val pageWidth = currentPage.width
+        val pageHeight = currentPage.height
+        if (pageWidth <= 0 || pageHeight <= 0) return null
+        val width = (pageWidth * dpi / 72f).roundToInt().coerceAtLeast(1)
+        val height = (pageHeight * dpi / 72f).roundToInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        currentPage.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+        bitmap
+    } catch (o: OutOfMemoryError) {
+        null
+    } catch (e: Exception) {
+        null
+    } finally {
+        try {
+            page?.close()
+        } catch (e: Exception) {
+            // Ignore close errors.
         }
     }
 }

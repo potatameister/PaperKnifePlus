@@ -33,8 +33,6 @@ object PdfToDocx {
     private const val JPEG_QUALITY = 85
     private const val DEFAULT_PORTRAIT_WIDTH_TWIPS = 12240
     private const val DEFAULT_PORTRAIT_HEIGHT_TWIPS = 15840
-    private const val FIGURE_TEXT_PADDING_PT = 2f
-    private const val FIGURE_LINE_OVERLAP_FRACTION = 0.6f
 
     private data class RunStyle(
         val bold: Boolean,
@@ -45,7 +43,8 @@ object PdfToDocx {
 
     fun convert(
         document: PDDocument,
-        onProgress: ((Int, Int) -> Unit)? = null
+        onProgress: ((Int, Int) -> Unit)? = null,
+        pageBitmapProvider: ((Int, Int) -> Bitmap?)? = null
     ): DocxDocument {
         val pageCount = try {
             document.numberOfPages
@@ -91,27 +90,34 @@ object PdfToDocx {
                 continue
             }
             val pageSize = displaySize(page)
+            val widthPt = pageSize.first
+            val heightPt = pageSize.second
             val figureRegions = try {
                 PdfFigures.extract(
                     document,
                     page,
                     pageIndex,
                     maxImageWidthEmu,
-                    maxImageHeightEmu
+                    maxImageHeightEmu,
+                    pageBitmapProvider
                 )
             } catch (o: OutOfMemoryError) {
                 emptyList<PdfFigureRegion>()
             } catch (e: Exception) {
                 emptyList<PdfFigureRegion>()
             }
-            val pageRotation = ((page.rotation % 360) + 360) % 360
+            val rotation = ((page.rotation % 360) + 360) % 360
+            val displayW = widthPt
+            val displayH = heightPt
+            val figureBoxes = figureRegions.mapNotNull { region ->
+                mapDisplayRectToTextSpace(region.rect, displayW, displayH, rotation)
+            }
             val paragraphs = extractParagraphs(
                 document,
                 pageIndex + 1,
-                pageSize.first,
-                pageSize.second,
-                figureRegions.map { it.rect },
-                pageRotation
+                widthPt,
+                heightPt,
+                figureBoxes
             )
             val images = if (figureRegions.isNotEmpty()) {
                 figureRegions.map { it.image }
@@ -158,356 +164,221 @@ object PdfToDocx {
         return width to height
     }
 
+    /**
+     * Maps a figure rect from display space (rotated page, top-left origin) back
+     * to the unrotated crop-box top-left text space used by [TextPosition.xDirAdj]
+     * and [TextPosition.yDirAdj]. Returns null for non-finite input.
+     */
+    private fun mapDisplayRectToTextSpace(
+        rect: RectF,
+        displayW: Float,
+        displayH: Float,
+        rotation: Int
+    ): PdfRectBox? {
+        val left = rect.left
+        val top = rect.top
+        val right = rect.right
+        val bottom = rect.bottom
+        if (!left.isFinite() || !top.isFinite() ||
+            !right.isFinite() || !bottom.isFinite()
+        ) {
+            return null
+        }
+        val unrotatedW = if (rotation == 90 || rotation == 270) displayH else displayW
+        val unrotatedH = if (rotation == 90 || rotation == 270) displayW else displayH
+        val mappedLeft: Float
+        val mappedTop: Float
+        val mappedRight: Float
+        val mappedBottom: Float
+        when (rotation) {
+            90 -> {
+                mappedLeft = top
+                mappedTop = unrotatedH - right
+                mappedRight = bottom
+                mappedBottom = unrotatedH - left
+            }
+            180 -> {
+                mappedLeft = unrotatedW - right
+                mappedTop = unrotatedH - bottom
+                mappedRight = unrotatedW - left
+                mappedBottom = unrotatedH - top
+            }
+            270 -> {
+                mappedLeft = unrotatedW - bottom
+                mappedTop = left
+                mappedRight = unrotatedW - top
+                mappedBottom = right
+            }
+            else -> {
+                mappedLeft = left
+                mappedTop = top
+                mappedRight = right
+                mappedBottom = bottom
+            }
+        }
+        if (!mappedLeft.isFinite() || !mappedTop.isFinite() ||
+            !mappedRight.isFinite() || !mappedBottom.isFinite()
+        ) {
+            return null
+        }
+        return PdfRectBox(
+            minOf(mappedLeft, mappedRight),
+            minOf(mappedTop, mappedBottom),
+            maxOf(mappedLeft, mappedRight),
+            maxOf(mappedTop, mappedBottom)
+        )
+    }
+
     private fun extractParagraphs(
         document: PDDocument,
         pageNumber: Int,
         pageWidthPt: Float,
         pageHeightPt: Float,
-        figureRects: List<RectF> = emptyList(),
-        pageRotation: Int = 0
+        figureBoxes: List<PdfRectBox>
     ): List<DocxParagraph> {
-        val collector = LineCollector()
+        val collector = WordCollector()
         collector.sortByPosition = true
         collector.startPage = pageNumber
         collector.endPage = pageNumber
         try {
             collector.getText(document)
         } catch (e: Exception) {
-            // Keep whatever lines were collected before the failure.
+            // Keep whatever words were collected before the failure.
         }
-        // Flush any pending line if the stripper did not emit a trailing line separator.
-        collector.flushLine()
-        val lines = if (figureRects.isEmpty()) {
-            collector.lines
-        } else {
-            filterLinesInFigures(
-                collector.lines,
-                figureRects,
-                pageWidthPt,
-                pageHeightPt,
-                pageRotation
-            )
-        }
-        return PdfTextLayout.buildParagraphs(lines, pageWidthPt, pageHeightPt)
-    }
-
-    private fun filterLinesInFigures(
-        lines: List<PdfTextLine>,
-        figureRects: List<RectF>,
-        pageWidthPt: Float,
-        pageHeightPt: Float,
-        pageRotation: Int
-    ): List<PdfTextLine> {
-        val normalizedRotation = ((pageRotation % 360) + 360) % 360
-        val textSpaceRects = ArrayList<RectF>(figureRects.size)
-        for (rect in figureRects) {
-            val mapped = mapDisplayRectToTextSpace(
-                rect,
-                pageWidthPt,
-                pageHeightPt,
-                normalizedRotation
-            )
-            if (mapped != null) textSpaceRects.add(mapped)
-        }
-        if (textSpaceRects.isEmpty()) return lines
-        val filtered = ArrayList<PdfTextLine>(lines.size)
-        for (line in lines) {
-            if (!isLineInsideAnyFigure(line, textSpaceRects)) {
-                filtered.add(line)
-            }
-        }
-        return filtered
+        return PdfPageLayout.buildParagraphs(
+            collector.words,
+            figureBoxes,
+            pageWidthPt,
+            pageHeightPt
+        )
     }
 
     /**
-     * Text positions are reported in top-left crop-box coordinates with text
-     * direction adjustment, but without page-rotation adjustment. Figures are
-     * stored in display-rotated coordinates, so rotate them back for page
-     * rotations 90/180/270. Rotation 0 is an identity mapping.
+     * PDFBox's PDFTextStripper invokes writeString() once per word. Collect each
+     * word as a [PdfWord] with its own geometry so [PdfPageLayout] can drop
+     * figure labels before grouping words into lines and columns.
      */
-    private fun mapDisplayRectToTextSpace(
-        rect: RectF,
-        pageWidthPt: Float,
-        pageHeightPt: Float,
-        rotation: Int
-    ): RectF? {
-        if (!rect.left.isFinite() || !rect.right.isFinite() ||
-            !rect.top.isFinite() || !rect.bottom.isFinite()
-        ) {
-            return null
-        }
-        if (rotation != 90 && rotation != 180 && rotation != 270) {
-            return RectF(rect)
-        }
-        if (!pageWidthPt.isFinite() || !pageHeightPt.isFinite() ||
-            pageWidthPt <= 0f || pageHeightPt <= 0f
-        ) {
-            return null
-        }
-        val unrotatedWidth = if (rotation == 90 || rotation == 270) {
-            pageHeightPt
-        } else {
-            pageWidthPt
-        }
-        val unrotatedHeight = if (rotation == 90 || rotation == 270) {
-            pageWidthPt
-        } else {
-            pageHeightPt
-        }
-        val xs = floatArrayOf(rect.left, rect.right, rect.left, rect.right)
-        val ys = floatArrayOf(rect.top, rect.top, rect.bottom, rect.bottom)
-        var minX = Float.POSITIVE_INFINITY
-        var minY = Float.POSITIVE_INFINITY
-        var maxX = Float.NEGATIVE_INFINITY
-        var maxY = Float.NEGATIVE_INFINITY
-        for (i in 0..3) {
-            val dx = xs[i]
-            val dy = ys[i]
-            val tx: Float
-            val ty: Float
-            when (rotation) {
-                90 -> {
-                    tx = dy
-                    ty = unrotatedHeight - dx
-                }
-                180 -> {
-                    tx = unrotatedWidth - dx
-                    ty = unrotatedHeight - dy
-                }
-                270 -> {
-                    tx = unrotatedWidth - dy
-                    ty = dx
-                }
-                else -> {
-                    tx = dx
-                    ty = dy
-                }
-            }
-            if (!tx.isFinite() || !ty.isFinite()) return null
-            if (tx < minX) minX = tx
-            if (tx > maxX) maxX = tx
-            if (ty < minY) minY = ty
-            if (ty > maxY) maxY = ty
-        }
-        return RectF(minX, minY, maxX, maxY)
-    }
+    private class WordCollector : PDFTextStripper() {
+        val words = mutableListOf<PdfWord>()
 
-    private fun isLineInsideAnyFigure(
-        line: PdfTextLine,
-        figureRects: List<RectF>
-    ): Boolean {
-        if (!line.leftPt.isFinite() || !line.rightPt.isFinite() ||
-            !line.topY.isFinite() || !line.bottomY.isFinite()
-        ) {
-            return false
-        }
-        val left = minOf(line.leftPt, line.rightPt)
-        val right = maxOf(line.leftPt, line.rightPt)
-        val top = minOf(line.topY, line.bottomY)
-        val bottom = maxOf(line.topY, line.bottomY)
-        val centerX = (left + right) * 0.5f
-        val centerY = (top + bottom) * 0.5f
-        val lineArea = (right - left) * (bottom - top)
-        for (figure in figureRects) {
-            val expanded = RectF(
-                figure.left - FIGURE_TEXT_PADDING_PT,
-                figure.top - FIGURE_TEXT_PADDING_PT,
-                figure.right + FIGURE_TEXT_PADDING_PT,
-                figure.bottom + FIGURE_TEXT_PADDING_PT
-            )
-            if (expanded.contains(centerX, centerY)) return true
-            if (lineArea > 0f) {
-                val overlapX = minOf(right, figure.right) - maxOf(left, figure.left)
-                val overlapY = minOf(bottom, figure.bottom) - maxOf(top, figure.top)
-                if (overlapX > 0f && overlapY > 0f) {
-                    val overlapArea = overlapX * overlapY
-                    if (overlapArea / lineArea > FIGURE_LINE_OVERLAP_FRACTION) return true
-                }
-            }
-        }
-        return false
-    }
-
-    /**
-     * PDFBox's PDFTextStripper invokes writeString() once per word, emits spaces
-     * through writeWordSeparator(), and line endings through writeLineSeparator().
-     * Accumulate runs and glyph geometry for the current line, then emit a
-     * [PdfTextLine] so [PdfTextLayout] can infer paragraphs.
-     */
-    private class LineCollector : PDFTextStripper() {
-        val lines = mutableListOf<PdfTextLine>()
-        private val currentLine = mutableListOf<DocxRun>()
-
-        private var lineLeft = Float.POSITIVE_INFINITY
-        private var lineRight = Float.NEGATIVE_INFINITY
-        private var lineBaseline: Float? = null
-        private var lineTop = Float.POSITIVE_INFINITY
-        private var lineBottom = Float.NEGATIVE_INFINITY
-        private var lineFontSize = 0f
+        private var lastRight: Float? = null
         private var lastBaseline: Float? = null
 
         override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
-            val word = text?.replace("\r", "")?.replace("\n", "") ?: return
+            val word = text?.replace("\r", "")?.replace("\n", "")?.trim() ?: return
             if (word.isEmpty()) return
-            if (word.isBlank()) {
-                appendSpace()
-                return
-            }
             val style = styleFromPositions(textPositions)
-            appendRun(word, style)
-            recordGeometry(textPositions, style)
-        }
 
-        private fun recordGeometry(textPositions: MutableList<TextPosition>?, style: RunStyle) {
-            val positions = textPositions ?: return
-            val styleSize = style.sizePt ?: 0f
-            for (position in positions) {
-                try {
-                    val x0 = position.xDirAdj
-                    val y = position.yDirAdj
-                    if (!x0.isFinite() || !y.isFinite()) continue
-                    val width = position.widthDirAdj
-                    val x1 = if (width.isFinite() && width >= 0f) x0 + width else x0
-                    val rawHeight = position.heightDir
-                    val glyphHeight = if (rawHeight.isFinite() && rawHeight > 0f) {
-                        rawHeight
-                    } else {
-                        styleSize
-                    }
-                    var size = styleSize
-                    val positionSize = try {
-                        val inPt = position.fontSizeInPt
-                        if (inPt > 0f) inPt else position.fontSize
+            var left = Float.POSITIVE_INFINITY
+            var right = Float.NEGATIVE_INFINITY
+            var top = Float.POSITIVE_INFINITY
+            var bottom = Float.NEGATIVE_INFINITY
+            var hasGeometry = false
+            var firstBaseline: Float? = null
+            var nonBlankBaseline: Float? = null
+            var positionFontSize = 0f
+            val styleSize = style.sizePt?.takeIf { it.isFinite() && it > 0f } ?: 0f
+
+            val positions = textPositions
+            if (positions != null) {
+                for (position in positions) {
+                    try {
+                        val x0 = position.xDirAdj
+                        val y = position.yDirAdj
+                        if (!x0.isFinite() || !y.isFinite()) continue
+                        val width = position.widthDirAdj
+                        val x1 = if (width.isFinite() && width >= 0f) x0 + width else x0
+                        val posSize = try {
+                            val inPt = position.fontSizeInPt
+                            if (inPt.isFinite() && inPt > 0f) inPt else position.fontSize
+                        } catch (e: Exception) {
+                            0f
+                        }
+                        val effectivePosSize = if (posSize.isFinite() && posSize > 0f) posSize else 0f
+                        val rawHeight = try {
+                            position.heightDir
+                        } catch (e: Exception) {
+                            0f
+                        }
+                        val height = when {
+                            rawHeight.isFinite() && rawHeight > 0f -> rawHeight
+                            effectivePosSize > 0f -> effectivePosSize
+                            styleSize > 0f -> styleSize
+                            else -> 11f
+                        }
+                        if (x0 < left) left = x0
+                        if (x1 > right) right = x1
+                        val topCandidate = y - height
+                        if (topCandidate < top) top = topCandidate
+                        if (y > bottom) bottom = y
+                        if (firstBaseline == null) firstBaseline = y
+                        if (nonBlankBaseline == null && !position.unicode.isNullOrBlank()) {
+                            nonBlankBaseline = y
+                        }
+                        if (effectivePosSize > positionFontSize) positionFontSize = effectivePosSize
+                        hasGeometry = true
                     } catch (e: Exception) {
-                        0f
+                        // Skip malformed glyph geometry; keep collecting the word.
                     }
-                    if (positionSize.isFinite() && positionSize > 0f && positionSize > size) {
-                        size = positionSize
-                    }
-                    if (x0 < lineLeft) lineLeft = x0
-                    if (x1 > lineRight) lineRight = x1
-                    val topCandidate = y - glyphHeight
-                    if (topCandidate < lineTop) lineTop = topCandidate
-                    if (y > lineBottom) lineBottom = y
-                    if (lineBaseline == null) lineBaseline = y
-                    if (size > lineFontSize) lineFontSize = size
-                } catch (e: Exception) {
-                    // Skip malformed glyph geometry; keep collecting the line.
                 }
             }
-        }
 
-        override fun writeWordSeparator() {
-            appendSpace()
-        }
-
-        override fun writeLineSeparator() {
-            flushLine()
-        }
-
-        private fun appendRun(text: String, style: RunStyle) {
-            val last = currentLine.lastOrNull()
-            if (last != null &&
-                last.bold == style.bold &&
-                last.italic == style.italic &&
-                last.sizePt == style.sizePt &&
-                last.fontFamily == style.fontFamily
-            ) {
-                currentLine[currentLine.lastIndex] = last.copy(text = last.text + text)
-            } else {
-                currentLine.add(
-                    DocxRun(
-                        text = text,
-                        bold = style.bold,
-                        italic = style.italic,
-                        sizePt = style.sizePt,
-                        fontFamily = style.fontFamily
-                    )
-                )
-            }
-        }
-
-        private fun appendSpace() {
-            val last = currentLine.lastOrNull() ?: return
-            currentLine[currentLine.lastIndex] = last.copy(text = last.text + " ")
-        }
-
-        fun flushLine() {
-            if (currentLine.isEmpty()) {
-                resetGeometry()
-                return
-            }
-            val runs = currentLine.toMutableList()
-            while (runs.isNotEmpty()) {
-                val last = runs.last()
-                val trimmed = last.text.trimEnd()
-                if (trimmed.isEmpty()) {
-                    runs.removeAt(runs.lastIndex)
-                } else {
-                    if (trimmed.length != last.text.length) {
-                        runs[runs.lastIndex] = last.copy(text = trimmed)
-                    }
-                    break
-                }
-            }
-            currentLine.clear()
-            if (runs.isEmpty()) {
-                resetGeometry()
-                return
-            }
-
-            val text = runs.joinToString("") { it.text }
-            val runFontSize = runs.mapNotNull { it.sizePt }
-                .filter { it.isFinite() && it > 0f }
-                .maxOrNull() ?: 0f
             val fontSize = when {
-                lineFontSize.isFinite() && lineFontSize > 0f -> lineFontSize
-                runFontSize > 0f -> runFontSize
+                styleSize > 0f -> styleSize
+                positionFontSize.isFinite() && positionFontSize > 0f -> positionFontSize
                 else -> 11f
             }
 
-            val baseline: Float
-            val left: Float
-            val right: Float
-            val hasGeometry = lineLeft.isFinite() &&
-                lineRight.isFinite() &&
-                lineBaseline != null
-            if (hasGeometry) {
-                left = lineLeft
-                right = lineRight.coerceAtLeast(left)
-                baseline = lineBaseline ?: fontSize
+            val base = nonBlankBaseline ?: firstBaseline
+            val safeLeft: Float
+            val safeRight: Float
+            val safeBaseline: Float
+            val safeTop: Float
+            val safeBottom: Float
+            if (hasGeometry && left.isFinite() && right.isFinite() &&
+                base != null && base.isFinite() &&
+                top.isFinite() && bottom.isFinite()
+            ) {
+                safeLeft = left
+                safeRight = if (right < left) left else right
+                safeBaseline = base
+                safeTop = minOf(top, base)
+                safeBottom = maxOf(bottom, base)
             } else {
-                val previous = lastBaseline
-                baseline = if (previous != null) previous + fontSize * 1.2f else fontSize
-                left = 0f
-                right = 0f
+                val fallbackLeft = lastRight?.let { it + fontSize } ?: 0f
+                val fallbackRight = fallbackLeft + word.length * 0.5f * fontSize
+                val fallbackBaseline = lastBaseline ?: fontSize
+                safeLeft = if (fallbackLeft.isFinite()) fallbackLeft else 0f
+                safeRight = if (fallbackRight.isFinite()) {
+                    maxOf(fallbackRight, safeLeft)
+                } else {
+                    safeLeft
+                }
+                safeBaseline = if (fallbackBaseline.isFinite()) fallbackBaseline else fontSize
+                safeTop = safeBaseline - fontSize
+                safeBottom = safeBaseline
             }
-            val top = if (lineTop.isFinite()) minOf(lineTop, baseline) else baseline - fontSize
-            val bottom = if (lineBottom.isFinite()) maxOf(lineBottom, baseline) else baseline
 
-            lines.add(
-                PdfTextLine(
-                    runs = runs,
-                    leftPt = left,
-                    rightPt = right,
-                    baselineY = baseline,
-                    topY = top,
-                    bottomY = bottom,
-                    fontSizePt = fontSize,
-                    text = text
+            val run = DocxRun(
+                text = word,
+                bold = style.bold,
+                italic = style.italic,
+                sizePt = style.sizePt,
+                fontFamily = style.fontFamily
+            )
+            words.add(
+                PdfWord(
+                    run = run,
+                    leftPt = safeLeft,
+                    rightPt = safeRight,
+                    baselineY = safeBaseline,
+                    topY = safeTop,
+                    bottomY = safeBottom,
+                    fontSizePt = fontSize
                 )
             )
-            lastBaseline = baseline
-            resetGeometry()
-        }
-
-        private fun resetGeometry() {
-            lineLeft = Float.POSITIVE_INFINITY
-            lineRight = Float.NEGATIVE_INFINITY
-            lineBaseline = null
-            lineTop = Float.POSITIVE_INFINITY
-            lineBottom = Float.NEGATIVE_INFINITY
-            lineFontSize = 0f
+            lastRight = safeRight
+            lastBaseline = safeBaseline
         }
     }
 

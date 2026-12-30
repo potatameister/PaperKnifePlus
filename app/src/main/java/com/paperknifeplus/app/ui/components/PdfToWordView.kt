@@ -1,6 +1,8 @@
 package com.paperknifeplus.app.ui.components
 
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.paperknifeplus.app.R
 import com.paperknifeplus.app.data.docx.DocxWriter
 import com.paperknifeplus.app.data.docx.PdfToDocx
+import com.paperknifeplus.app.data.docx.renderNativePdfPage
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +121,8 @@ fun PdfToWordView(
             val startTime = System.currentTimeMillis()
             scope.launch(Dispatchers.IO) {
                 var document: PDDocument? = null
+                var pdfDescriptor: ParcelFileDescriptor? = null
+                var nativeRenderer: PdfRenderer? = null
                 try {
                     val inputStream = context.contentResolver.openInputStream(selectedUri!!)
                         ?: throw IllegalStateException(context.getString(R.string.tool_pdf2word_read_failed))
@@ -129,12 +134,41 @@ fun PdfToWordView(
                         }
                     }
                     val doc = document ?: throw IllegalStateException(context.getString(R.string.tool_pdf2word_read_failed))
-                    val docx = PdfToDocx.convert(doc) { done, total ->
-                        scope.launch(Dispatchers.Main) {
-                            progressCount = done
-                            totalPagesForProgress = total
+                    if (unlockPassword.isEmpty()) {
+                        try {
+                            val pfd = context.contentResolver.openFileDescriptor(selectedUri!!, "r")
+                            if (pfd != null) {
+                                pdfDescriptor = pfd
+                                nativeRenderer = PdfRenderer(pfd)
+                            }
+                        } catch (e: Exception) {
+                            try {
+                                nativeRenderer?.close()
+                            } catch (_: Exception) {
+                            }
+                            nativeRenderer = null
+                            try {
+                                pdfDescriptor?.close()
+                            } catch (_: Exception) {
+                            }
+                            pdfDescriptor = null
                         }
                     }
+                    val pageBitmapProvider = nativeRenderer?.let { renderer ->
+                        { pageIndex: Int, dpi: Int ->
+                            renderNativePdfPage(renderer, pageIndex, dpi)
+                        }
+                    }
+                    val docx = PdfToDocx.convert(
+                        document = doc,
+                        onProgress = { done, total ->
+                            scope.launch(Dispatchers.Main) {
+                                progressCount = done
+                                totalPagesForProgress = total
+                            }
+                        },
+                        pageBitmapProvider = pageBitmapProvider
+                    )
                     val outputStream = context.contentResolver.openOutputStream(saveUri)
                         ?: throw IllegalStateException(context.getString(R.string.tool_pdf2word_save_failed))
                     outputStream.use { out -> DocxWriter.write(docx, out) }
@@ -166,6 +200,14 @@ fun PdfToWordView(
                         currentState = ToolState.CONFIGURING
                     }
                 } finally {
+                    try {
+                        nativeRenderer?.close()
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        pdfDescriptor?.close()
+                    } catch (_: Exception) {
+                    }
                     try {
                         document?.close()
                     } catch (_: Exception) {
