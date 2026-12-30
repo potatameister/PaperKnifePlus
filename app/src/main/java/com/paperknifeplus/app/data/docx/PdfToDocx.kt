@@ -294,6 +294,7 @@ object PdfToDocx {
             samples.getOrPut(key) { ArrayList() }.add(sides)
         }
         val result = LinkedHashMap<PageKey, DocxMargins>(samples.size)
+        val minMarginPt = MIN_MARGIN_TWIPS.toFloat() / TWIPS_PER_POINT.toFloat()
         for ((key, sidesList) in samples) {
             val pageWidthTwips = (key.widthPt * TWIPS_PER_POINT).coerceAtLeast(1)
             val pageHeightTwips = (key.heightPt * TWIPS_PER_POINT).coerceAtLeast(1)
@@ -301,27 +302,68 @@ object PdfToDocx {
                 .coerceAtLeast(MIN_MARGIN_TWIPS)
             val maxVertical = (pageHeightTwips - MIN_MARGIN_TWIPS)
                 .coerceAtLeast(MIN_MARGIN_TWIPS)
+            val pageWidthPt = key.widthPt.toFloat()
+            val pageHeightPt = key.heightPt.toFloat()
+            val maxHorizontalPt = (pageWidthPt - minMarginPt).coerceAtLeast(minMarginPt)
+            val maxVerticalPt = (pageHeightPt - minMarginPt).coerceAtLeast(minMarginPt)
+
+            var leftPt = medianPoints(
+                sidesList.map { it.leftPt },
+                minMarginPt,
+                maxHorizontalPt
+            )
+            var rightPt = medianPoints(
+                sidesList.map { it.rightPt },
+                minMarginPt,
+                maxHorizontalPt
+            )
+            var topPt = medianPoints(
+                sidesList.map { it.topPt },
+                minMarginPt,
+                maxVerticalPt
+            )
+            var bottomPt = medianPoints(
+                sidesList.map { it.bottomPt },
+                minMarginPt,
+                maxVerticalPt
+            )
+
+            // Sparse content boxes can yield huge per-page margins, leaving an
+            // unusably small text column/height. Expand any dimension below 60%
+            // of the page back to roughly 75% usable, while keeping content-side
+            // margins (left/top) and at least the minimum margin on the other side.
+            val usableWidthPt = pageWidthPt - leftPt - rightPt
+            if (usableWidthPt < 0.6f * pageWidthPt) {
+                val targetWidthPt = 0.75f * pageWidthPt
+                if (leftPt + minMarginPt <= pageWidthPt - targetWidthPt) {
+                    val newRightPt = maxOf(
+                        minMarginPt,
+                        pageWidthPt - leftPt - targetWidthPt
+                    )
+                    if (newRightPt < rightPt) rightPt = newRightPt
+                }
+            }
+            val usableHeightPt = pageHeightPt - topPt - bottomPt
+            if (usableHeightPt < 0.6f * pageHeightPt) {
+                val targetHeightPt = 0.75f * pageHeightPt
+                if (topPt + minMarginPt <= pageHeightPt - targetHeightPt) {
+                    val newBottomPt = maxOf(
+                        minMarginPt,
+                        pageHeightPt - topPt - targetHeightPt
+                    )
+                    if (newBottomPt < bottomPt) bottomPt = newBottomPt
+                }
+            }
+
             result[key] = DocxMargins(
-                topTwips = medianTwips(
-                    sidesList.map { it.topPt },
-                    MIN_MARGIN_TWIPS,
-                    maxVertical
-                ),
-                rightTwips = medianTwips(
-                    sidesList.map { it.rightPt },
-                    MIN_MARGIN_TWIPS,
-                    maxHorizontal
-                ),
-                bottomTwips = medianTwips(
-                    sidesList.map { it.bottomPt },
-                    MIN_MARGIN_TWIPS,
-                    maxVertical
-                ),
-                leftTwips = medianTwips(
-                    sidesList.map { it.leftPt },
-                    MIN_MARGIN_TWIPS,
-                    maxHorizontal
-                )
+                topTwips = (topPt * TWIPS_PER_POINT.toFloat()).roundToInt()
+                    .coerceIn(MIN_MARGIN_TWIPS, maxVertical),
+                rightTwips = (rightPt * TWIPS_PER_POINT.toFloat()).roundToInt()
+                    .coerceIn(MIN_MARGIN_TWIPS, maxHorizontal),
+                bottomTwips = (bottomPt * TWIPS_PER_POINT.toFloat()).roundToInt()
+                    .coerceIn(MIN_MARGIN_TWIPS, maxVertical),
+                leftTwips = (leftPt * TWIPS_PER_POINT.toFloat()).roundToInt()
+                    .coerceIn(MIN_MARGIN_TWIPS, maxHorizontal)
             )
         }
         return result
@@ -383,15 +425,16 @@ object PdfToDocx {
         return ContentBounds(left, right, top, bottom)
     }
 
-    private fun medianTwips(
+    private fun medianPoints(
         values: List<Float>,
-        minTwips: Int,
-        maxTwips: Int
-    ): Int {
-        val upper = maxTwips.coerceAtLeast(minTwips)
+        minPt: Float,
+        maxPt: Float
+    ): Float {
+        val upper = maxPt.coerceAtLeast(minPt)
+        val defaultPt = DEFAULT_MARGIN_TWIPS.toFloat() / TWIPS_PER_POINT.toFloat()
         val sorted = values.filter { it.isFinite() }.sorted()
         if (sorted.isEmpty()) {
-            return DEFAULT_MARGIN_TWIPS.coerceIn(minTwips, upper)
+            return defaultPt.coerceIn(minPt, upper)
         }
         val mid = sorted.size / 2
         val median = if (sorted.size % 2 == 1) {
@@ -400,9 +443,9 @@ object PdfToDocx {
             (sorted[mid - 1] + sorted[mid]) / 2f
         }
         if (!median.isFinite()) {
-            return DEFAULT_MARGIN_TWIPS.coerceIn(minTwips, upper)
+            return defaultPt.coerceIn(minPt, upper)
         }
-        return (median * TWIPS_PER_POINT.toFloat()).roundToInt().coerceIn(minTwips, upper)
+        return median.coerceIn(minPt, upper)
     }
 
     private fun displaySize(page: PDPage): Pair<Float, Float> {
