@@ -77,7 +77,8 @@ object PdfTextLayout {
         val lastFontSize: Float,
         val spaceAfterTwips: Int = 0,
         val lineSpacingTwips: Int = 0,
-        val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT
+        val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT,
+        val tabStopsTwips: List<Int> = emptyList()
     )
 
     fun buildParagraphs(
@@ -126,7 +127,8 @@ object PdfTextLayout {
                 lineSpacingTwips = draft.lineSpacingTwips,
                 lineSpacingRule = draft.lineSpacingRule,
                 keepNext = heading,
-                keepLines = heading || caption
+                keepLines = heading || caption,
+                tabStopsTwips = draft.tabStopsTwips
             )
         }
     }
@@ -280,13 +282,36 @@ object PdfTextLayout {
                 continue
             }
             val previous = lines[index - 1]
-            if (startsNewParagraph(previous, line, body, columnRightEdgePt)) {
+            val previousMono = isMonospaceLine(previous)
+            val currentMono = isMonospaceLine(line)
+            if (!previousMono && !currentMono && isSameBaselineRow(previous, line)) {
+                groups.last().add(line)
+                continue
+            }
+            val previousWasTabbedRowCell = !previousMono && !currentMono &&
+                index >= 2 && isSameBaselineRow(lines[index - 2], previous)
+            if (previousWasTabbedRowCell ||
+                startsNewParagraph(previous, line, body, columnRightEdgePt)
+            ) {
                 groups.add(mutableListOf(line))
             } else {
                 groups.last().add(line)
             }
         }
         return groups
+    }
+
+    private fun baselineTolerance(previous: Line, current: Line): Float {
+        return max(1.5f, 0.35f * max(previous.fontSize, current.fontSize))
+    }
+
+    private fun isSameBaseline(previous: Line, current: Line): Boolean {
+        return abs(current.baseline - previous.baseline) <= baselineTolerance(previous, current)
+    }
+
+    private fun isSameBaselineRow(previous: Line, current: Line): Boolean {
+        return isSameBaseline(previous, current) &&
+            current.left >= previous.right - 1f
     }
 
     private fun startsNewParagraph(
@@ -413,15 +438,31 @@ object PdfTextLayout {
     private fun buildParagraphDraft(group: List<Line>, body: BodyBounds): ParagraphDraft {
         val runs = mutableListOf<DocxRun>()
         val isMonoGroup = group.all { isMonospaceLine(it) }
-        val alignment = computeAlignment(group, body)
+        val hasTabRows = !isMonoGroup && (1 until group.size).any { index ->
+            isSameBaseline(group[index - 1], group[index])
+        }
+        val alignment = if (hasTabRows) {
+            DocxAlignment.LEFT
+        } else {
+            computeAlignment(group, body)
+        }
+        val tabOffsetsTwips = mutableListOf<Int>()
         if (isMonoGroup) {
             buildMonospaceGroupRuns(runs, group)
         } else {
-            val preserveLineBreaks = alignment == DocxAlignment.CENTER ||
-                alignment == DocxAlignment.RIGHT
+            val preserveLineBreaks = !hasTabRows &&
+                (alignment == DocxAlignment.CENTER || alignment == DocxAlignment.RIGHT)
+            val groupMinLeft = group.minOf { it.left }
             for ((index, line) in group.withIndex()) {
                 if (index > 0) {
-                    if (preserveLineBreaks) {
+                    val previousLine = group[index - 1]
+                    if (hasTabRows && isSameBaseline(previousLine, line)) {
+                        val lineStyle = line.runs.firstOrNull { it.text.isNotEmpty() }
+                            ?: line.runs.first()
+                        appendTextWithStyle(runs, "\t", lineStyle)
+                        val offset = ((line.left - groupMinLeft) * 20f).roundToInt()
+                        if (offset >= 0) tabOffsetsTwips.add(offset)
+                    } else if (preserveLineBreaks) {
                         val lineStyle = line.runs.firstOrNull { it.text.isNotEmpty() }
                             ?: line.runs.first()
                         appendTextWithStyle(runs, "\n", lineStyle)
@@ -440,6 +481,12 @@ object PdfTextLayout {
                 .roundToInt()
                 .coerceIn(0, MAX_INDENT_TWIPS)
             firstLineIndentTwips = 0
+        } else if (hasTabRows) {
+            val groupMinLeft = group.minOf { it.left }
+            indentLeftTwips = ((groupMinLeft - body.left) * 20f)
+                .roundToInt()
+                .coerceIn(0, MAX_INDENT_TWIPS)
+            firstLineIndentTwips = 0
         } else if (alignment == DocxAlignment.LEFT || alignment == DocxAlignment.JUSTIFY) {
             val first = group.first()
             val continuationLeft = if (group.size > 1) {
@@ -455,6 +502,18 @@ object PdfTextLayout {
             firstLineIndentTwips = firstTwips
         }
 
+        val tabStopsTwips = if (hasTabRows) {
+            tabOffsetsTwips.asSequence()
+                .map { indentLeftTwips + it }
+                .filter { it > 0 }
+                .map { it.coerceAtMost(31680) }
+                .distinct()
+                .sorted()
+                .toList()
+        } else {
+            emptyList()
+        }
+
         val firstLine = group.first()
         val lastLine = group.last()
         return ParagraphDraft(
@@ -467,7 +526,8 @@ object PdfTextLayout {
             firstFontSize = firstLine.fontSize,
             lastFontSize = lastLine.fontSize,
             lineSpacingTwips = computeLineSpacingTwips(group),
-            lineSpacingRule = DocxLineRule.EXACT
+            lineSpacingRule = DocxLineRule.EXACT,
+            tabStopsTwips = tabStopsTwips
         )
     }
 
@@ -475,8 +535,12 @@ object PdfTextLayout {
         if (group.size < 2) return 0
         val diffs = ArrayList<Float>(group.size - 1)
         for (index in 1 until group.size) {
-            val diff = group[index].baseline - group[index - 1].baseline
-            if (diff.isFinite() && diff > 0f) diffs.add(diff)
+            val previous = group[index - 1]
+            val current = group[index]
+            val diff = current.baseline - previous.baseline
+            if (!diff.isFinite() || diff <= 0f) continue
+            if (diff <= baselineTolerance(previous, current)) continue
+            diffs.add(diff)
         }
         if (diffs.isEmpty()) return 0
         diffs.sort()

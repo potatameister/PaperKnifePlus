@@ -1313,6 +1313,53 @@ class DocxWriterTest {
         assertEquals("landscape", trailingPgSz.getAttributeNS(NS_W, "orient"))
     }
 
+    @Test
+    fun writesParagraphTabStopsBeforeSpacing() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "A\tB")),
+                            tabStopsTwips = listOf(1920, 3840),
+                            spaceBeforeTwips = 120,
+                            spaceAfterTwips = 240
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val pPr = pPrXml(documentXml, "A</w:t>")
+        val tabsIndex = pPr.indexOf("<w:tabs>")
+        val spacingIndex = pPr.indexOf("<w:spacing")
+        assertTrue("tabs missing: $pPr", tabsIndex >= 0)
+        assertTrue("spacing missing: $pPr", spacingIndex >= 0)
+        assertTrue("tabs must precede spacing", tabsIndex < spacingIndex)
+        val firstTab = pPr.indexOf("<w:tab w:val=\"left\" w:pos=\"1920\"/>")
+        val secondTab = pPr.indexOf("<w:tab w:val=\"left\" w:pos=\"3840\"/>")
+        assertTrue("first tab stop missing: $pPr", firstTab >= 0)
+        assertTrue("second tab stop missing: $pPr", secondTab >= 0)
+        assertTrue("tab stops must be sorted", firstTab < secondTab)
+        assertEquals(
+            2,
+            Regex("<w:tab w:val=\"left\"").findAll(pPr).count()
+        )
+        val runsXml = documentXml.substringAfter("</w:pPr>").substringBefore("</w:p>")
+        assertTrue("run tab missing: $runsXml", runsXml.contains("<w:tab/>"))
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)

@@ -28,7 +28,8 @@ data class DocxParagraph(
     val lineSpacingTwips: Int = 0,
     val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT,
     val keepNext: Boolean = false,
-    val keepLines: Boolean = false
+    val keepLines: Boolean = false,
+    val tabStopsTwips: List<Int> = emptyList()
 )
 
 data class DocxImage(
@@ -574,7 +575,8 @@ object DocxWriter {
             paragraph.firstLineIndentTwips != 0 ||
             paragraph.lineSpacingTwips > 0 ||
             paragraph.keepNext ||
-            paragraph.keepLines
+            paragraph.keepLines ||
+            paragraph.tabStopsTwips.isNotEmpty()
         if (paragraph.runs.isEmpty() && !hasProps) {
             return "<w:p/>"
         }
@@ -584,6 +586,20 @@ object DocxWriter {
                 append("<w:pPr>")
                 if (paragraph.keepNext) append("<w:keepNext/>")
                 if (paragraph.keepLines) append("<w:keepLines/>")
+                val tabStops = paragraph.tabStopsTwips
+                    .filter { it > 0 }
+                    .map { it.coerceAtMost(31680) }
+                    .distinct()
+                    .sorted()
+                if (tabStops.isNotEmpty()) {
+                    append("<w:tabs>")
+                    for (pos in tabStops) {
+                        append("<w:tab w:val=\"left\" w:pos=\"")
+                            .append(pos)
+                            .append("\"/>")
+                    }
+                    append("</w:tabs>")
+                }
                 val before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
                 val after = paragraph.spaceAfterTwips.coerceAtLeast(0)
                 val line = paragraph.lineSpacingTwips.coerceAtLeast(0)

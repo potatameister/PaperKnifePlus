@@ -600,4 +600,54 @@ class PdfTextLayoutTest {
             paragraphText(withoutEdge[0])
         )
     }
+
+    @Test
+    fun tableCellsSameBaselineJoinWithTabs() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Tag", 54f, 80f, 100f),
+                line("JS Type", 150f, 200f, 100f),
+                line("Description", 250f, 330f, 100f),
+                line("x", 54f, 60f, 112f),
+                line("object", 150f, 200f, 112f),
+                line("an object", 250f, 310f, 112f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals("Expected one tabbed paragraph per table row", 2, paragraphs.size)
+
+        val first = paragraphs[0]
+        assertEquals("Tag\tJS Type\tDescription", paragraphText(first))
+        assertFalse("cells must not be space joined", paragraphText(first).contains("Tag JS"))
+        assertFalse("cells must not be newline joined", paragraphText(first).contains("\n"))
+        assertEquals(DocxAlignment.LEFT, first.alignment)
+        assertEquals(2, first.tabStopsTwips.size)
+        assertTrue(
+            "first tab stop expected near 1920, was ${first.tabStopsTwips}",
+            abs(first.tabStopsTwips[0] - 1920) <= 80
+        )
+        assertTrue(
+            "second tab stop expected near 3920, was ${first.tabStopsTwips}",
+            abs(first.tabStopsTwips[1] - 3920) <= 80
+        )
+        assertTrue(first.tabStopsTwips[0] < first.tabStopsTwips[1])
+
+        val second = paragraphs[1]
+        assertEquals("x\tobject\tan object", paragraphText(second))
+        assertTrue("second row should contain tabs", paragraphText(second).contains("\t"))
+        assertEquals(DocxAlignment.LEFT, second.alignment)
+        assertEquals(2, second.tabStopsTwips.size)
+        assertTrue(
+            "first tab stop expected near 1920, was ${second.tabStopsTwips}",
+            abs(second.tabStopsTwips[0] - 1920) <= 80
+        )
+        assertTrue(
+            "second tab stop expected near 3920, was ${second.tabStopsTwips}",
+            abs(second.tabStopsTwips[1] - 3920) <= 80
+        )
+    }
 }
