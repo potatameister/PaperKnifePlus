@@ -1285,7 +1285,7 @@ class PdfPageLayoutTest {
     }
 
     @Test
-    fun preservesGapBetweenSpanAndColumns() {
+    fun doesNotOverapplyGapBetweenSpanAndColumns() {
         val words = mutableListOf<PdfWord>()
         words.add(word("Document Title", 150f, 460f, 60f, fontSize = 18f))
         words.add(word("Author Name", 100f, 500f, 90f, fontSize = 11f))
@@ -1356,12 +1356,14 @@ class PdfPageLayoutTest {
         assertTrue("left column first paragraph missing", leftFirstParagraph != null)
         assertTrue("right column first paragraph missing", rightFirstParagraph != null)
         assertTrue(
-            "left column should preserve span gap: ${leftFirstParagraph!!.spaceBeforeTwips}",
-            leftFirstParagraph.spaceBeforeTwips in 800..1300
+            "left column should not get huge cross-group gap: " +
+                "${leftFirstParagraph!!.spaceBeforeTwips}",
+            leftFirstParagraph.spaceBeforeTwips <= 120
         )
         assertTrue(
-            "right column should preserve span gap: ${rightFirstParagraph!!.spaceBeforeTwips}",
-            rightFirstParagraph.spaceBeforeTwips in 800..1300
+            "right column should not get huge cross-group gap: " +
+                "${rightFirstParagraph!!.spaceBeforeTwips}",
+            rightFirstParagraph.spaceBeforeTwips <= 120
         )
     }
 

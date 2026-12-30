@@ -77,9 +77,9 @@ object PdfPageLayout {
     private const val NEAR_SPANNING_FONT_FACTOR = 3.0f
     private const val MIN_COLUMN_IMAGE_WIDTH_PT = 72f
     private const val EMU_PER_POINT = 12700.0
-    private const val CHUNK_TEXT_TEXT_MIN_EXTRA_PT = 2f
     private const val CHUNK_RECT_MIN_GAP_PT = 1f
-    private const val MAX_CHUNK_SPACE_TWIPS = 2880
+    private const val CHUNK_RECT_MAX_GAP_PT = 60f
+    private const val MAX_CHUNK_RECT_SPACE_TWIPS = 720
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -974,18 +974,12 @@ object PdfPageLayout {
     }
 
     private fun boundarySpacingTwips(previous: ChunkSpan, next: ChunkSpan): Int {
-        if (previous is ChunkSpan.Text && next is ChunkSpan.Text) {
-            if (!previous.lastBaseline.isFinite() || !next.firstBaseline.isFinite()) return 0
-            val gapBaseline = next.firstBaseline - previous.lastBaseline
-            val expected = max(previous.lastFontSize, next.firstFontSize) * LINE_HEIGHT_FACTOR
-            val extraPt = gapBaseline - expected
-            if (!extraPt.isFinite() || extraPt <= CHUNK_TEXT_TEXT_MIN_EXTRA_PT) return 0
-            return (extraPt * 20f).roundToInt().coerceIn(0, MAX_CHUNK_SPACE_TWIPS)
-        }
+        if (previous is ChunkSpan.Text && next is ChunkSpan.Text) return 0
         if (!previous.bottom.isFinite() || !next.top.isFinite()) return 0
         val gap = next.top - previous.bottom
         if (!gap.isFinite() || gap <= CHUNK_RECT_MIN_GAP_PT) return 0
-        return (gap * 20f).roundToInt().coerceIn(0, MAX_CHUNK_SPACE_TWIPS)
+        if (gap > CHUNK_RECT_MAX_GAP_PT) return 0
+        return (gap * 20f).roundToInt().coerceIn(0, MAX_CHUNK_RECT_SPACE_TWIPS)
     }
 
     private fun applySpaceBefore(blocks: List<DocxBlock>, extraTwips: Int): List<DocxBlock> {
