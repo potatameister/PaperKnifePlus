@@ -222,7 +222,8 @@ object PdfPageLayout {
         figures: List<PdfFigureBox>,
         pageWidthPt: Float,
         pageHeightPt: Float,
-        rules: List<PdfRuleBox> = emptyList()
+        rules: List<PdfRuleBox> = emptyList(),
+        preserveColumns: Boolean = false
     ): List<DocxBlock> {
         val sanitizedWords = sanitizeWords(words)
         val sanitizedFigures = sanitizeFigureBoxes(figures)
@@ -240,22 +241,26 @@ object PdfPageLayout {
             for (figure in sanitizedFigures) items.add(FlowItem.FigureItem(figure))
             for (rule in sanitizedRules) items.add(FlowItem.RuleItem(rule))
             items.sortWith(compareBy<FlowItem> { it.top }.thenBy { it.left })
-            val blocks = ArrayList<DocxBlock>(items.size)
+            val flowBlocks = ArrayList<DocxBlock>(items.size)
             for (item in items) {
                 when (item) {
                     is FlowItem.Text -> Unit
-                    is FlowItem.FigureItem -> blocks.add(DocxBlock.Image(item.figure.image))
-                    is FlowItem.RuleItem -> blocks.add(toRuleBlock(item.rule))
+                    is FlowItem.FigureItem -> flowBlocks.add(DocxBlock.Image(item.figure.image))
+                    is FlowItem.RuleItem -> flowBlocks.add(toRuleBlock(item.rule))
                 }
             }
-            return blocks
+            return if (preserveColumns && flowBlocks.isNotEmpty()) {
+                listOf(singleColumnStartBlock()) + flowBlocks
+            } else {
+                flowBlocks
+            }
         }
 
         val contentLeft = segments.minOf { it.left }
         val contentRight = segments.maxOf { it.right }
         val split = detectColumnSplit(segments, contentLeft, contentRight)
-        return if (split == null) {
-            buildSingleColumnBlocks(
+        if (split == null) {
+            val blocks = buildSingleColumnBlocks(
                 segments,
                 sanitizedFigures,
                 sanitizedRules,
@@ -264,8 +269,14 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt
             )
-        } else {
-            buildTwoColumnBlocks(
+            return if (preserveColumns && blocks.isNotEmpty()) {
+                listOf(singleColumnStartBlock()) + blocks
+            } else {
+                blocks
+            }
+        }
+        if (!preserveColumns) {
+            return buildTwoColumnBlocks(
                 segments,
                 sanitizedFigures,
                 sanitizedRules,
@@ -276,6 +287,24 @@ object PdfPageLayout {
                 pageHeightPt
             )
         }
+        val layout = buildTwoColumnLayout(segments, sanitizedFigures, sanitizedRules, split)
+        val spaceTwips = computeColumnSpaceTwips(segments, split)
+        return buildPreservedColumnBlocks(
+            layout,
+            split,
+            contentLeft,
+            contentRight,
+            spaceTwips,
+            pageWidthPt,
+            pageHeightPt
+        )
+    }
+
+    private fun singleColumnStartBlock(): DocxBlock.ColumnsStart {
+        return DocxBlock.ColumnsStart(
+            columns = DocxColumns(count = 1),
+            continuous = true
+        )
     }
 
     private fun buildSingleColumnBlocks(
@@ -333,16 +362,17 @@ object PdfPageLayout {
         return blocks
     }
 
-    private fun buildTwoColumnBlocks(
+    private data class TwoColumnLayout(
+        val bands: Array<Array<ArrayList<FlowItem>>>,
+        val spanItems: List<SpanItem>
+    )
+
+    private fun buildTwoColumnLayout(
         segments: List<Segment>,
         figures: List<Figure>,
         rules: List<Rule>,
-        split: Float,
-        contentLeft: Float,
-        contentRight: Float,
-        pageWidthPt: Float,
-        pageHeightPt: Float
-    ): List<DocxBlock> {
+        split: Float
+    ): TwoColumnLayout {
         val spanningSegments = ArrayList<Segment>()
         val nonSpanningSegments = ArrayList<Segment>()
         for (segment in segments) {
@@ -415,81 +445,207 @@ object PdfPageLayout {
             val bandId = bandFor(rule.rect.top, spanBottoms, bandCount)
             bands[bandId][col].add(FlowItem.RuleItem(rule))
         }
+        return TwoColumnLayout(bands, spanItems)
+    }
 
+    private fun buildTwoColumnBlocks(
+        segments: List<Segment>,
+        figures: List<Figure>,
+        rules: List<Rule>,
+        split: Float,
+        contentLeft: Float,
+        contentRight: Float,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxBlock> {
+        val layout = buildTwoColumnLayout(segments, figures, rules, split)
         val blocks = ArrayList<DocxBlock>()
-        for (band in 0 until bandCount) {
+        for (band in layout.bands.indices) {
             for (col in 0..1) {
-                val bandItems = bands[band][col]
+                val bandItems = layout.bands[band][col]
                 if (bandItems.isEmpty()) continue
-                val sorted = bandItems.sortedWith(
-                    compareBy<FlowItem> { it.top }.thenBy { it.left }
-                )
                 val leftBound = if (col == 0) contentLeft else split
                 val rightBound = if (col == 0) split else contentRight
-                val pending = ArrayList<Segment>()
-                for (item in sorted) {
-                    when (item) {
-                        is FlowItem.Text -> pending.add(item.segment)
-                        is FlowItem.FigureItem -> {
-                            appendTextBlocks(
-                                blocks,
-                                pending,
-                                leftBound,
-                                rightBound,
-                                pageWidthPt,
-                                pageHeightPt
-                            )
-                            blocks.add(DocxBlock.Image(item.figure.image))
-                        }
-                        is FlowItem.RuleItem -> {
-                            appendTextBlocks(
-                                blocks,
-                                pending,
-                                leftBound,
-                                rightBound,
-                                pageWidthPt,
-                                pageHeightPt
-                            )
-                            blocks.add(toRuleBlock(item.rule))
-                        }
-                    }
+                blocks.addAll(
+                    buildFlowBlocks(
+                        bandItems,
+                        leftBound,
+                        rightBound,
+                        pageWidthPt,
+                        pageHeightPt
+                    )
+                )
+            }
+            if (band < layout.spanItems.size) {
+                blocks.addAll(
+                    buildSpanBlocks(
+                        layout.spanItems[band],
+                        contentLeft,
+                        contentRight,
+                        pageWidthPt,
+                        pageHeightPt
+                    )
+                )
+            }
+        }
+        return blocks
+    }
+
+    private fun buildPreservedColumnBlocks(
+        layout: TwoColumnLayout,
+        split: Float,
+        contentLeft: Float,
+        contentRight: Float,
+        spaceTwips: Int,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxBlock> {
+        val blocks = ArrayList<DocxBlock>()
+        var currentColumns: Int? = null
+
+        fun ensureColumns(count: Int) {
+            if (currentColumns == count) return
+            val twips = if (count == 2) spaceTwips else 720
+            blocks.add(
+                DocxBlock.ColumnsStart(
+                    columns = DocxColumns(count = count, spaceTwips = twips),
+                    continuous = true
+                )
+            )
+            currentColumns = count
+        }
+
+        for (band in layout.bands.indices) {
+            val col0Blocks = buildFlowBlocks(
+                layout.bands[band][0],
+                contentLeft,
+                split,
+                pageWidthPt,
+                pageHeightPt
+            )
+            val col1Blocks = buildFlowBlocks(
+                layout.bands[band][1],
+                split,
+                contentRight,
+                pageWidthPt,
+                pageHeightPt
+            )
+            if (col0Blocks.isNotEmpty() || col1Blocks.isNotEmpty()) {
+                ensureColumns(2)
+                blocks.addAll(col0Blocks)
+                if (col1Blocks.isNotEmpty()) {
+                    blocks.add(DocxBlock.ColumnBreak)
+                    blocks.addAll(col1Blocks)
                 }
-                appendTextBlocks(
-                    blocks,
-                    pending,
-                    leftBound,
-                    rightBound,
+            }
+            if (band < layout.spanItems.size) {
+                val spanBlocks = buildSpanBlocks(
+                    layout.spanItems[band],
+                    contentLeft,
+                    contentRight,
                     pageWidthPt,
                     pageHeightPt
                 )
-            }
-            if (band < spanItems.size) {
-                when (val span = spanItems[band]) {
-                    is SpanItem.Text -> {
-                        val pending = ArrayList(
-                            span.segments.sortedWith(
-                                compareBy<Segment> { it.top }.thenBy { it.left }
-                            )
-                        )
-                        appendTextBlocks(
-                            blocks,
-                            pending,
-                            contentLeft,
-                            contentRight,
-                            pageWidthPt,
-                            pageHeightPt
-                        )
-                    }
-                    is SpanItem.FigureItem -> {
-                        blocks.add(DocxBlock.Image(span.figure.image))
-                    }
-                    is SpanItem.RuleItem -> {
-                        blocks.add(toRuleBlock(span.rule))
-                    }
+                if (spanBlocks.isNotEmpty()) {
+                    ensureColumns(1)
+                    blocks.addAll(spanBlocks)
                 }
             }
         }
         return blocks
+    }
+
+    private fun buildFlowBlocks(
+        items: List<FlowItem>,
+        contentLeft: Float,
+        contentRight: Float,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxBlock> {
+        if (items.isEmpty()) return emptyList()
+        val sorted = items.sortedWith(
+            compareBy<FlowItem> { it.top }.thenBy { it.left }
+        )
+        val blocks = ArrayList<DocxBlock>()
+        val pending = ArrayList<Segment>()
+        for (item in sorted) {
+            when (item) {
+                is FlowItem.Text -> pending.add(item.segment)
+                is FlowItem.FigureItem -> {
+                    appendTextBlocks(
+                        blocks,
+                        pending,
+                        contentLeft,
+                        contentRight,
+                        pageWidthPt,
+                        pageHeightPt
+                    )
+                    blocks.add(DocxBlock.Image(item.figure.image))
+                }
+                is FlowItem.RuleItem -> {
+                    appendTextBlocks(
+                        blocks,
+                        pending,
+                        contentLeft,
+                        contentRight,
+                        pageWidthPt,
+                        pageHeightPt
+                    )
+                    blocks.add(toRuleBlock(item.rule))
+                }
+            }
+        }
+        appendTextBlocks(
+            blocks,
+            pending,
+            contentLeft,
+            contentRight,
+            pageWidthPt,
+            pageHeightPt
+        )
+        return blocks
+    }
+
+    private fun buildSpanBlocks(
+        span: SpanItem,
+        contentLeft: Float,
+        contentRight: Float,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxBlock> {
+        return when (span) {
+            is SpanItem.Text -> {
+                val items = ArrayList<FlowItem>(span.segments.size)
+                for (segment in span.segments) items.add(FlowItem.Text(segment))
+                buildFlowBlocks(items, contentLeft, contentRight, pageWidthPt, pageHeightPt)
+            }
+            is SpanItem.FigureItem -> listOf(DocxBlock.Image(span.figure.image))
+            is SpanItem.RuleItem -> listOf(toRuleBlock(span.rule))
+        }
+    }
+
+    private fun computeColumnSpaceTwips(segments: List<Segment>, split: Float): Int {
+        var leftRight = Float.NEGATIVE_INFINITY
+        var rightLeft = Float.POSITIVE_INFINITY
+        var hasLeft = false
+        var hasRight = false
+        for (segment in segments) {
+            if (segment.left < split - 1f && segment.right > split + 1f) continue
+            if (segment.centerX < split) {
+                if (!hasLeft || segment.right > leftRight) leftRight = segment.right
+                hasLeft = true
+            } else {
+                if (!hasRight || segment.left < rightLeft) rightLeft = segment.left
+                hasRight = true
+            }
+        }
+        val rawGutter = if (hasLeft && hasRight) rightLeft - leftRight else Float.NaN
+        val gutter = if (rawGutter.isFinite()) {
+            rawGutter.coerceIn(12f, 48f)
+        } else {
+            24f
+        }
+        return (gutter * 20f).roundToInt().coerceIn(120, 960)
     }
 
     private fun toRuleBlock(rule: Rule): DocxBlock.Rule {

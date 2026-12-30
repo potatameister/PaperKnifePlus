@@ -429,4 +429,167 @@ class PdfPageLayoutTest {
         assertTrue("right above text should precede rule", rightAboveIndex < ruleIndex)
         assertTrue("rule should precede right below text", ruleIndex < rightBelowIndex)
     }
+
+    @Test
+    fun preserveColumnsTwoColumnPage() {
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        val words = mutableListOf<PdfWord>()
+        for (index in 0 until 4) {
+            val baseline = 100f + index * 12f
+            words.add(word(leftLabels[index], 50f, 290f, baseline))
+            words.add(word(rightLabels[index], 322f, 560f, baseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val first = blocks.firstOrNull()
+        assertTrue("first block should start columns", first is DocxBlock.ColumnsStart)
+        val start = first as DocxBlock.ColumnsStart
+        assertEquals(2, start.columns.count)
+        assertTrue("column spacing should be positive", start.columns.spaceTwips > 0)
+        assertTrue("columns start should be continuous", start.continuous)
+
+        val breakIndices = blocks.indices.filter { blocks[it] is DocxBlock.ColumnBreak }
+        assertEquals("expected exactly one column break", 1, breakIndices.size)
+        val breakIndex = breakIndices[0]
+
+        val beforePanel = blocks.subList(1, breakIndex)
+        assertTrue(
+            "blocks before break should be paragraphs",
+            beforePanel.all { it is DocxBlock.Paragraph }
+        )
+        val beforeBlocks = beforePanel.filterIsInstance<DocxBlock.Paragraph>()
+        val afterPanel = blocks.subList(breakIndex + 1, blocks.size)
+        assertTrue(
+            "blocks after break should be paragraphs",
+            afterPanel.all { it is DocxBlock.Paragraph }
+        )
+        val afterBlocks = afterPanel.filterIsInstance<DocxBlock.Paragraph>()
+        assertTrue("expected left-column paragraph before break", beforeBlocks.isNotEmpty())
+        assertTrue("expected right-column paragraph after break", afterBlocks.isNotEmpty())
+
+        val beforeText = beforeBlocks.joinToString("\n") { paragraphText(it.paragraph) }
+        val afterText = afterBlocks.joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue("left column text missing before break", beforeText.contains("Left one"))
+        assertFalse("right column text leaked before break", beforeText.contains("Right"))
+        assertTrue("right column text missing after break", afterText.contains("Right one"))
+        assertFalse("left column text leaked after break", afterText.contains("Left"))
+
+        val paragraphs = blocks.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        assertFalse(
+            "no paragraph should mix left and right columns",
+            paragraphs.any { paragraph ->
+                val text = paragraphText(paragraph)
+                text.contains("Left") && text.contains("Right")
+            }
+        )
+    }
+
+    @Test
+    fun preserveColumnsSpanningTitle() {
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        val words = mutableListOf<PdfWord>()
+        words.add(word("Document Title", 150f, 460f, 60f, fontSize = 18f))
+        for (index in 0 until 4) {
+            val baseline = 120f + index * 12f
+            words.add(word(leftLabels[index], 50f, 290f, baseline))
+            words.add(word(rightLabels[index], 322f, 560f, baseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        assertTrue("expected enough blocks", blocks.size >= 6)
+        val first = blocks[0]
+        assertTrue("first block should start single column", first is DocxBlock.ColumnsStart)
+        assertEquals(1, (first as DocxBlock.ColumnsStart).columns.count)
+        val title = blocks[1]
+        assertTrue("title should be a paragraph", title is DocxBlock.Paragraph)
+        assertTrue(
+            "title paragraph should contain title text",
+            paragraphText((title as DocxBlock.Paragraph).paragraph).contains("Document Title")
+        )
+        val second = blocks[2]
+        assertTrue("second ColumnsStart should open two columns", second is DocxBlock.ColumnsStart)
+        assertEquals(2, (second as DocxBlock.ColumnsStart).columns.count)
+        val left = blocks[3]
+        assertTrue("left column body should follow", left is DocxBlock.Paragraph)
+        assertTrue(
+            "left column body should contain left text",
+            paragraphText((left as DocxBlock.Paragraph).paragraph).contains("Left one")
+        )
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("expected column break after left column", breakIndex > 3)
+        assertTrue(
+            "blocks between left column and break should be paragraphs",
+            blocks.subList(3, breakIndex).all { it is DocxBlock.Paragraph }
+        )
+        val leftText = blocks.subList(3, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue("left column text missing", leftText.contains("Left one"))
+        assertFalse("right column should not precede break", leftText.contains("Right"))
+        val rightBlocks = blocks.subList(breakIndex + 1, blocks.size)
+        assertTrue("expected right column paragraph after break", rightBlocks.isNotEmpty())
+        assertTrue(
+            "blocks after break should be paragraphs",
+            rightBlocks.all { it is DocxBlock.Paragraph }
+        )
+        val rightText = rightBlocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue("right column text missing after break", rightText.contains("Right one"))
+        assertFalse("left column text should not follow break", rightText.contains("Left"))
+        assertEquals(1, blocks.count { it is DocxBlock.ColumnBreak })
+    }
+
+    @Test
+    fun preserveColumnsSingleColumnPrependsColumnsStart() {
+        val words = listOf(
+            word("Body one", 100f, 400f, 100f),
+            word("Body two", 100f, 400f, 130f)
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val first = blocks.firstOrNull()
+        assertTrue(
+            "single-column page should start with ColumnsStart",
+            first is DocxBlock.ColumnsStart
+        )
+        assertEquals(1, (first as DocxBlock.ColumnsStart).columns.count)
+        assertTrue(first.continuous)
+        assertFalse(
+            "single-column page should not have a column break",
+            blocks.any { it is DocxBlock.ColumnBreak }
+        )
+        assertFalse(
+            "single-column page should not request two columns",
+            blocks.any { it is DocxBlock.ColumnsStart && it.columns.count == 2 }
+        )
+        val text = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue("body text missing", text.contains("Body one"))
+        assertTrue("second body line missing", text.contains("Body two"))
+    }
 }

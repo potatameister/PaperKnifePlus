@@ -5,11 +5,13 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Document
+import org.w3c.dom.Element
 
 class DocxWriterTest {
 
@@ -550,6 +552,183 @@ class DocxWriterTest {
             assertFalse("w:t must not contain newline", content.contains('\n'))
             assertFalse("w:t must not contain carriage return", content.contains('\r'))
         }
+    }
+
+    @Test
+    fun writesColumnSectionsAndColumnBreak() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Title")))
+                        ),
+                        DocxBlock.ColumnsStart(
+                            DocxColumns(count = 2, spaceTwips = 480)
+                        ),
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Left column")))
+                        ),
+                        DocxBlock.ColumnBreak,
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Right column")))
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        val parsed = parseXml(documentBytes!!)
+
+        val sectPrNodes = parsed.getElementsByTagNameNS(NS_W, "sectPr")
+        assertEquals("Expected two sectPr elements", 2, sectPrNodes.length)
+
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val paragraphs = directChildren(body, "p")
+        assertEquals("Expected exactly three paragraphs", 3, paragraphs.size)
+        assertEquals("Title", paragraphs[0].textContent)
+        assertEquals("Left column", paragraphs[1].textContent)
+        assertEquals("Right column", paragraphs[2].textContent)
+
+        val title = paragraphs[0]
+        val titleSectPrs = title.getElementsByTagNameNS(NS_W, "sectPr")
+        assertEquals("Title paragraph should carry the first sectPr", 1, titleSectPrs.length)
+        val titleSectPr = titleSectPrs.item(0) as Element
+        assertEquals(0, titleSectPr.getElementsByTagNameNS(NS_W, "type").length)
+        assertEquals(0, titleSectPr.getElementsByTagNameNS(NS_W, "cols").length)
+
+        val finalSectPr = directChildren(body, "sectPr").single()
+        val type = finalSectPr.getElementsByTagNameNS(NS_W, "type").item(0) as Element
+        assertEquals("continuous", type.getAttributeNS(NS_W, "val"))
+        val cols = finalSectPr.getElementsByTagNameNS(NS_W, "cols").item(0) as Element
+        assertEquals("2", cols.getAttributeNS(NS_W, "num"))
+        assertEquals("480", cols.getAttributeNS(NS_W, "space"))
+
+        assertEquals(0, columnBreakCount(paragraphs[1]))
+        assertEquals(1, columnBreakCount(paragraphs[2]))
+    }
+
+    @Test
+    fun writesExplicitColumnWidths() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "A")))
+                        ),
+                        DocxBlock.ColumnsStart(
+                            DocxColumns(
+                                count = 2,
+                                spaceTwips = 480,
+                                columnWidthsTwips = listOf(4200, 4200)
+                            )
+                        ),
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "B")))
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        val parsed = parseXml(documentBytes!!)
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val finalSectPr = directChildren(body, "sectPr").single()
+        val cols = finalSectPr.getElementsByTagNameNS(NS_W, "cols").item(0) as Element
+        assertEquals("0", cols.getAttributeNS(NS_W, "equalWidth"))
+        assertEquals("2", cols.getAttributeNS(NS_W, "num"))
+        val colElements = cols.getElementsByTagNameNS(NS_W, "col")
+        assertEquals(2, colElements.length)
+        for (i in 0 until colElements.length) {
+            val col = colElements.item(i) as Element
+            assertEquals("4200", col.getAttributeNS(NS_W, "w"))
+            assertEquals("480", col.getAttributeNS(NS_W, "space"))
+        }
+        assertEquals(2, Regex("<w:col w:w=\"4200\" w:space=\"480\"/>").findAll(documentXml).count())
+    }
+
+    @Test
+    fun writesColumnBreakBeforeImage() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val image = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 914400L,
+            heightEmu = 457200L
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.ColumnBreak,
+                        DocxBlock.Image(image)
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        assertNotNull(entries["word/media/image1.jpg"])
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        val parsed = parseXml(documentBytes!!)
+
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val paragraphs = directChildren(body, "p")
+        assertEquals(1, paragraphs.size)
+        val imageParagraph = paragraphs[0]
+        assertEquals(1, columnBreakCount(imageParagraph))
+        assertEquals(1, imageParagraph.getElementsByTagNameNS(NS_W, "drawing").length)
+    }
+
+    private val NS_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    private fun directChildren(parent: Element, localName: String): List<Element> {
+        val result = ArrayList<Element>()
+        val nodes = parent.childNodes
+        for (i in 0 until nodes.length) {
+            val node = nodes.item(i)
+            if (node is Element && node.localName == localName) {
+                result.add(node)
+            }
+        }
+        return result
+    }
+
+    private fun columnBreakCount(element: Element): Int {
+        val brs = element.getElementsByTagNameNS(NS_W, "br")
+        var count = 0
+        for (i in 0 until brs.length) {
+            val br = brs.item(i) as Element
+            if (br.getAttributeNS(NS_W, "type") == "column") count++
+        }
+        return count
     }
 
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {

@@ -180,12 +180,50 @@ object PdfToDocx {
         }
 
         return DocxDocument(
-            pages = pages,
+            pages = normalizePageColumns(pages),
             pageWidthTwips = pageWidthTwips,
             pageHeightTwips = pageHeightTwips,
             landscape = landscape,
             margins = margins
         )
+    }
+
+    private fun normalizePageColumns(pages: List<DocxPage>): List<DocxPage> {
+        var activeColumns: Int? = null
+        val normalized = ArrayList<DocxPage>(pages.size)
+        for (page in pages) {
+            val blocks = page.blocks
+            if (blocks.isEmpty()) {
+                normalized.add(page)
+                continue
+            }
+            val first = blocks.first()
+            val keptBlocks: List<DocxBlock>
+            if (first is DocxBlock.ColumnsStart) {
+                val previous = activeColumns
+                if (previous != null && previous == first.columns.count) {
+                    keptBlocks = blocks.drop(1)
+                } else {
+                    activeColumns = first.columns.count
+                    keptBlocks = blocks
+                }
+                for (index in 1 until blocks.size) {
+                    val block = blocks[index]
+                    if (block is DocxBlock.ColumnsStart) {
+                        activeColumns = block.columns.count
+                    }
+                }
+            } else {
+                for (block in blocks) {
+                    if (block is DocxBlock.ColumnsStart) {
+                        activeColumns = block.columns.count
+                    }
+                }
+                keptBlocks = blocks
+            }
+            normalized.add(DocxPage(blocks = keptBlocks))
+        }
+        return normalized
     }
 
     private data class ContentBounds(
@@ -456,7 +494,8 @@ object PdfToDocx {
             figures,
             pageWidthPt,
             pageHeightPt,
-            rules
+            rules,
+            preserveColumns = true
         )
     }
 
