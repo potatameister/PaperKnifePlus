@@ -1,6 +1,7 @@
 package com.paperknifeplus.app.data.docx
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -316,5 +317,202 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.RIGHT, paragraph.alignment)
         assertEquals("Right aligned one Right aligned two", paragraphText(paragraph))
+    }
+
+    @Test
+    fun overhangingLineDoesNotBreakJustifiedParagraph() {
+        val lines = ArrayList<PdfTextLine>()
+        lines.add(
+            PdfTextLine(
+                runs = listOf(
+                    DocxRun(
+                        text = "\u2022 overhanging bullet text",
+                        sizePt = 9f,
+                        fontFamily = "Times New Roman"
+                    )
+                ),
+                leftPt = 59f,
+                rightPt = 303.8f,
+                baselineY = 570f,
+                topY = 561f,
+                bottomY = 570f,
+                fontSizePt = 9f,
+                text = "\u2022 overhanging bullet text"
+            )
+        )
+        lines.add(
+            PdfTextLine(
+                runs = listOf(
+                    DocxRun(
+                        text = "The remainder of this paragraph is justified",
+                        sizePt = 9f,
+                        fontFamily = "Times New Roman"
+                    )
+                ),
+                leftPt = 65.95f,
+                rightPt = 293.1f,
+                baselineY = 633.9f,
+                topY = 624.9f,
+                bottomY = 633.9f,
+                fontSizePt = 9f,
+                text = "The remainder of this paragraph is justified"
+            )
+        )
+        val continuationWords = listOf(
+            "body", "text", "continues", "across", "several",
+            "justified", "lines", "here", "now"
+        )
+        for ((index, wordText) in continuationWords.withIndex()) {
+            val baseline = 643f + index * 10f
+            lines.add(
+                PdfTextLine(
+                    runs = listOf(
+                        DocxRun(
+                            text = wordText,
+                            sizePt = 9f,
+                            fontFamily = "Times New Roman"
+                        )
+                    ),
+                    leftPt = 54f,
+                    rightPt = 293.1f,
+                    baselineY = baseline,
+                    topY = baseline - 9f,
+                    bottomY = baseline,
+                    fontSizePt = 9f,
+                    text = wordText
+                )
+            )
+        }
+
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            lines,
+            pageWidth,
+            pageHeight,
+            54f,
+            306f
+        )
+        assertTrue("bullet should split from body paragraph", paragraphs.size >= 2)
+        val paragraph = paragraphs.firstOrNull {
+            paragraphText(it).startsWith("The remainder")
+        }
+        assertNotNull("body paragraph missing", paragraph)
+        val target = paragraph!!
+        assertEquals(DocxAlignment.JUSTIFY, target.alignment)
+        assertEquals(0, target.indentLeftTwips)
+        assertTrue(
+            "first line indent expected around 239, was ${target.firstLineIndentTwips}",
+            target.firstLineIndentTwips in 235..245
+        )
+        assertTrue(
+            "line spacing expected 199/200, was ${target.lineSpacingTwips}",
+            target.lineSpacingTwips in 199..200
+        )
+    }
+
+    @Test
+    fun captionBoldLabelStaysWithContinuation() {
+        val line1Text = "Figure 1. Sample program: sieve of Eratosthenes. primes is"
+        val line2Text = "initialized to an array of 100 false values on entry to this code"
+        val line3Text = "snippet."
+        val lines = listOf(
+            PdfTextLine(
+                runs = listOf(
+                    DocxRun(
+                        text = "Figure 1.",
+                        bold = true,
+                        sizePt = 9f,
+                        fontFamily = "Times New Roman"
+                    ),
+                    DocxRun(
+                        text = " Sample program: sieve of Eratosthenes. primes is",
+                        sizePt = 9f,
+                        fontFamily = "Times New Roman"
+                    )
+                ),
+                leftPt = 317f,
+                rightPt = 556f,
+                baselineY = 144f,
+                topY = 135f,
+                bottomY = 144f,
+                fontSizePt = 9f,
+                text = line1Text
+            ),
+            PdfTextLine(
+                runs = listOf(
+                    DocxRun(
+                        text = line2Text,
+                        sizePt = 9f,
+                        fontFamily = "Times New Roman"
+                    )
+                ),
+                leftPt = 317f,
+                rightPt = 556f,
+                baselineY = 154f,
+                topY = 145f,
+                bottomY = 154f,
+                fontSizePt = 9f,
+                text = line2Text
+            ),
+            PdfTextLine(
+                runs = listOf(
+                    DocxRun(
+                        text = line3Text,
+                        sizePt = 9f,
+                        fontFamily = "Times New Roman"
+                    )
+                ),
+                leftPt = 317f,
+                rightPt = 400f,
+                baselineY = 164f,
+                topY = 155f,
+                bottomY = 164f,
+                fontSizePt = 9f,
+                text = line3Text
+            )
+        )
+
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            lines,
+            pageWidth,
+            pageHeight,
+            317f,
+            556f
+        )
+        assertEquals("caption lines should stay one paragraph", 1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertTrue("first run should stay bold", paragraph.runs.first().bold)
+        val text = paragraphText(paragraph)
+        assertTrue(text.contains("Figure 1. Sample program"))
+        assertTrue(text.contains("initialized to an array of 100 false values"))
+        assertTrue(text.contains("snippet."))
+        assertTrue("caption should keep lines together", paragraph.keepLines)
+        assertFalse("caption should not keep with next", paragraph.keepNext)
+    }
+
+    @Test
+    fun keepFlagsForCaptionHeadingAndBody() {
+        val caption = PdfTextLayout.buildParagraphs(
+            listOf(line("Figure 2. Filter response curve", 72f, 400f, 100f)),
+            pageWidth,
+            pageHeight
+        ).single()
+        assertTrue("caption should set keepLines", caption.keepLines)
+        assertFalse("caption should not set keepNext", caption.keepNext)
+
+        val heading = PdfTextLayout.buildParagraphs(
+            listOf(line("Methods", 72f, 150f, 100f, fontSize = 12f, bold = true)),
+            pageWidth,
+            pageHeight
+        ).single()
+        assertTrue("bold heading should set keepNext", heading.keepNext)
+        assertTrue("bold heading should set keepLines", heading.keepLines)
+
+        val body = PdfTextLayout.buildParagraphs(
+            listOf(line("Normal body text without emphasis", 72f, 300f, 100f)),
+            pageWidth,
+            pageHeight
+        ).single()
+        assertFalse("body should not set keepNext", body.keepNext)
+        assertFalse("body should not set keepLines", body.keepLines)
     }
 }

@@ -610,7 +610,8 @@ object PdfToDocx {
                 bold = style.bold,
                 italic = style.italic,
                 sizePt = style.sizePt,
-                fontFamily = style.fontFamily
+                fontFamily = style.fontFamily,
+                charSpacingTwips = PdfFontStyle.characterSpacingTwips(style.fontFamily)
             )
             words.add(
                 PdfWord(

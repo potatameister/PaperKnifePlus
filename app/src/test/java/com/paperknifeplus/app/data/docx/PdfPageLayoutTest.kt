@@ -592,4 +592,248 @@ class PdfPageLayoutTest {
         assertTrue("body text missing", text.contains("Body one"))
         assertTrue("second body line missing", text.contains("Body two"))
     }
+
+    @Test
+    fun detectsColumnsWithFullWidthSpans() {
+        val words = mutableListOf<PdfWord>()
+        val fullWidth = listOf(
+            "Full width line one",
+            "Full width line two",
+            "Full width line three"
+        )
+        for ((index, text) in fullWidth.withIndex()) {
+            words.add(word(text, 50f, 550f, 70f + index * 10f))
+        }
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 200f + index * 10f
+            words.add(word(leftLabels[index], 50f, 290f, baseline))
+            words.add(word(rightLabels[index], 322f, 562f, baseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val first = blocks.firstOrNull()
+        assertTrue("first block should start single column", first is DocxBlock.ColumnsStart)
+        assertEquals(1, (first as DocxBlock.ColumnsStart).columns.count)
+
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        assertTrue("two-column start missing", twoColumnStart > 0)
+
+        val spanText = blocks.subList(1, twoColumnStart)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        for (text in fullWidth) {
+            assertTrue("span paragraph missing: $text", spanText.contains(text))
+        }
+
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("column break missing", breakIndex > twoColumnStart)
+        val leftText = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        val rightText = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue("left column text missing", leftText.contains("Left one"))
+        assertTrue("left column text missing", leftText.contains("Left four"))
+        assertTrue("right column text missing", rightText.contains("Right one"))
+        assertTrue("right column text missing", rightText.contains("Right four"))
+        assertFalse("left column should not contain right text", leftText.contains("Right"))
+        assertFalse("right column should not contain left text", rightText.contains("Left"))
+
+        val allJoined = allText(
+            blocks.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        )
+        for (text in fullWidth + leftLabels + rightLabels) {
+            assertTrue("missing text: $text", allJoined.contains(text))
+        }
+    }
+
+    @Test
+    fun mixedBaselineColumnsKeepCodeLineNumbersIntact() {
+        val words = mutableListOf<PdfWord>()
+        val leftLabels = listOf(
+            "Left body one",
+            "Left body two",
+            "Left body three",
+            "Left body four"
+        )
+        val leftBaselines = listOf(79.97f, 89.93f, 99.89f, 109.85f)
+        for (index in leftLabels.indices) {
+            words.add(
+                word(
+                    leftLabels[index],
+                    54f,
+                    293f,
+                    leftBaselines[index],
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+        }
+
+        fun codeWord(text: String, left: Float, right: Float, baseline: Float): PdfWord {
+            return word(
+                text,
+                left,
+                right,
+                baseline,
+                fontSize = 9f,
+                fontFamily = "Courier New"
+            )
+        }
+
+        val codeBaselines = listOf(78.23f, 88.19f, 98.15f, 108.11f)
+        words.add(codeWord("1", 317f, 322.4f, codeBaselines[0]))
+        words.add(codeWord("for", 326f, 342.2f, codeBaselines[0]))
+        words.add(codeWord("2", 317f, 322.4f, codeBaselines[1]))
+        words.add(codeWord("if", 335f, 345.8f, codeBaselines[1]))
+        words.add(codeWord("3", 317f, 322.4f, codeBaselines[2]))
+        words.add(codeWord("continue;", 345f, 562f, codeBaselines[2]))
+        words.add(codeWord("4", 317f, 322.4f, codeBaselines[3]))
+        words.add(codeWord("for", 336f, 352.2f, codeBaselines[3]))
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+
+        val leftParagraph = paragraphs.firstOrNull {
+            paragraphText(it).contains("Left body one")
+        }
+        val codeParagraph = paragraphs.firstOrNull {
+            paragraphText(it).contains("continue;")
+        }
+        assertTrue("left column paragraph missing", leftParagraph != null)
+        assertTrue("code paragraph missing", codeParagraph != null)
+
+        val leftText = paragraphText(leftParagraph!!)
+        for (label in leftLabels) {
+            assertTrue("left line missing: $label", leftText.contains(label))
+        }
+        assertFalse("left paragraph should not contain code", leftText.contains("for"))
+        assertFalse("left paragraph should not contain code", leftText.contains("continue;"))
+
+        val codeText = paragraphText(codeParagraph!!)
+        assertTrue("code lines should be newline separated", codeText.contains("\n"))
+        val codeLines = codeText.split("\n")
+        assertEquals("expected four code rows", 4, codeLines.size)
+        assertTrue(
+            "line 1 wrong: ${codeLines[0]}",
+            Regex("""^1\s+for$""").matches(codeLines[0])
+        )
+        assertTrue(
+            "line 2 wrong: ${codeLines[1]}",
+            Regex("""^2\s+if$""").matches(codeLines[1])
+        )
+        assertTrue(
+            "line 3 wrong: ${codeLines[2]}",
+            Regex("""^3\s+continue;$""").matches(codeLines[2])
+        )
+        assertTrue(
+            "line 4 wrong: ${codeLines[3]}",
+            Regex("""^4\s+for$""").matches(codeLines[3])
+        )
+        assertFalse(
+            "line numbers should not become standalone paragraphs",
+            paragraphs.any { paragraphText(it).trim() == "2" || paragraphText(it).trim() == "3" }
+        )
+        assertFalse("code should not mix left column text", codeText.contains("Left body"))
+    }
+
+    @Test
+    fun figureCaptionInPreservedColumnSetsKeepNextAndScalesImage() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (247.2f * 12700f).toLong(),
+            heightEmu = (100f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 330f, top = 140f, right = 540f, bottom = 210f),
+            image = image
+        )
+        val words = mutableListOf<PdfWord>()
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        for (index in leftLabels.indices) {
+            words.add(word(leftLabels[index], 54f, 293.1f, 100f + index * 12f))
+        }
+        val rightAbove = listOf("Right above one", "Right above two")
+        for (index in rightAbove.indices) {
+            words.add(word(rightAbove[index], 317f, 556f, 100f + index * 12f))
+        }
+        words.add(word("Figure 1. demo caption", 317f, 556f, 230f))
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            listOf(figure),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val images = blocks.filterIsInstance<DocxBlock.Image>()
+        assertEquals("expected one image block", 1, images.size)
+        val imageBlock = images.single()
+        assertTrue("figure image should keep with caption", imageBlock.image.keepNext)
+        assertTrue(
+            "image width should be capped to column width: ${imageBlock.image.widthEmu}",
+            imageBlock.image.widthEmu <= (239.1f * 12700f).toLong() + 2
+        )
+        assertTrue(
+            "image height should scale with width",
+            imageBlock.image.heightEmu < image.heightEmu
+        )
+        val caption = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Figure 1.") }
+        assertTrue("caption paragraph missing", caption != null)
+        assertTrue("caption should keep lines", caption!!.keepLines)
+    }
+
+    @Test
+    fun narrowFigureImageIsNotScaled() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (100f * 12700f).toLong(),
+            heightEmu = (50f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 100f, top = 120f, right = 250f, bottom = 200f),
+            image = image
+        )
+        val words = listOf(
+            word("Above one", 50f, 290f, 100f),
+            word("Above two", 50f, 290f, 112f),
+            word("Below one", 50f, 290f, 250f)
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            listOf(figure),
+            pageWidth,
+            pageHeight
+        )
+        val imageBlock = blocks.filterIsInstance<DocxBlock.Image>().single()
+        assertEquals(image.widthEmu, imageBlock.image.widthEmu)
+        assertEquals(image.heightEmu, imageBlock.image.heightEmu)
+        assertFalse("non-caption figure should not set keepNext", imageBlock.image.keepNext)
+    }
 }

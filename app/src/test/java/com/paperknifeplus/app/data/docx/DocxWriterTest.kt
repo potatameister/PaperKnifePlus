@@ -707,6 +707,171 @@ class DocxWriterTest {
         assertEquals(1, imageParagraph.getElementsByTagNameNS(NS_W, "drawing").length)
     }
 
+    @Test
+    fun writesRunCharacterSpacingInOrder() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(
+                                DocxRun(
+                                    text = "tight",
+                                    sizePt = 9f,
+                                    fontFamily = "Times New Roman",
+                                    charSpacingTwips = -2
+                                )
+                            )
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val rPrStart = documentXml.indexOf("<w:rPr>")
+        val rPrEnd = documentXml.indexOf("</w:rPr>")
+        assertTrue("rPr missing", rPrStart >= 0 && rPrEnd > rPrStart)
+        val rPr = documentXml.substring(rPrStart, rPrEnd)
+        val spacingIndex = rPr.indexOf("<w:spacing w:val=\"-2\"/>")
+        val sizeIndex = rPr.indexOf("<w:sz ")
+        assertTrue("spacing missing: $rPr", spacingIndex >= 0)
+        assertTrue("sz missing: $rPr", sizeIndex >= 0)
+        assertTrue("spacing must precede sz", spacingIndex < sizeIndex)
+        assertTrue(
+            documentXml.contains(
+                "<w:rPr><w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\"/>" +
+                    "<w:spacing w:val=\"-2\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr>"
+            )
+        )
+    }
+
+    @Test
+    fun writesKeepNextAndKeepLinesBeforeOtherPPrProperties() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val image = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 914400L,
+            heightEmu = 457200L,
+            keepNext = true
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(
+                                runs = listOf(DocxRun(text = "Caption")),
+                                alignment = DocxAlignment.CENTER,
+                                keepLines = true
+                            )
+                        ),
+                        DocxBlock.Paragraph(
+                            DocxParagraph(
+                                runs = listOf(DocxRun(text = "Heading")),
+                                alignment = DocxAlignment.CENTER,
+                                spaceBeforeTwips = 120,
+                                indentLeftTwips = 720,
+                                keepNext = true,
+                                keepLines = true
+                            )
+                        ),
+                        DocxBlock.Paragraph(
+                            DocxParagraph(
+                                runs = emptyList(),
+                                keepNext = true
+                            )
+                        ),
+                        DocxBlock.Image(image)
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+
+        val captionPPr = pPrXml(documentXml, "Caption")
+        assertTrue("keepLines missing: $captionPPr", captionPPr.contains("<w:keepLines/>"))
+        assertFalse("keepNext unexpected: $captionPPr", captionPPr.contains("<w:keepNext/>"))
+        val captionKeep = captionPPr.indexOf("<w:keepLines/>")
+        val captionJc = captionPPr.indexOf("<w:jc")
+        assertTrue("keepLines must precede jc", captionKeep >= 0 && captionJc > captionKeep)
+
+        val headingPPr = pPrXml(documentXml, "Heading")
+        assertTrue(
+            "keep flags missing: $headingPPr",
+            headingPPr.contains("<w:keepNext/><w:keepLines/>")
+        )
+        val keepNextIndex = headingPPr.indexOf("<w:keepNext/>")
+        val keepLinesIndex = headingPPr.indexOf("<w:keepLines/>")
+        val spacingIndex = headingPPr.indexOf("<w:spacing")
+        val indIndex = headingPPr.indexOf("<w:ind")
+        val jcIndex = headingPPr.indexOf("<w:jc")
+        assertTrue("spacing missing: $headingPPr", spacingIndex >= 0)
+        assertTrue("ind missing: $headingPPr", indIndex >= 0)
+        assertTrue("jc missing: $headingPPr", jcIndex >= 0)
+        assertTrue("keepNext must precede spacing", keepNextIndex < spacingIndex)
+        assertTrue("keepLines must precede spacing", keepLinesIndex < spacingIndex)
+        assertTrue("keepNext must precede ind", keepNextIndex < indIndex)
+        assertTrue("keepLines must precede ind", keepLinesIndex < indIndex)
+        assertTrue("keepNext must precede jc", keepNextIndex < jcIndex)
+        assertTrue("keepLines must precede jc", keepLinesIndex < jcIndex)
+
+        assertTrue(
+            documentXml.contains("<w:p><w:pPr><w:keepNext/></w:pPr></w:p>")
+        )
+
+        val drawingIndex = documentXml.indexOf("<w:drawing>")
+        assertTrue("drawing missing", drawingIndex >= 0)
+        val imageParagraphStart = documentXml.lastIndexOf("<w:p>", drawingIndex)
+        val imagePPrStart = documentXml.indexOf("<w:pPr>", imageParagraphStart)
+        val imagePPrEnd = documentXml.indexOf("</w:pPr>", imagePPrStart)
+        assertTrue("image pPr missing", imagePPrStart >= 0 && imagePPrEnd > imagePPrStart)
+        val imagePPr = documentXml.substring(imagePPrStart, imagePPrEnd)
+        val imageKeep = imagePPr.indexOf("<w:keepNext/>")
+        val imageJc = imagePPr.indexOf("<w:jc w:val=\"center\"/>")
+        assertTrue("image keepNext missing: $imagePPr", imageKeep >= 0)
+        assertTrue("image jc missing: $imagePPr", imageJc >= 0)
+        assertTrue("image keepNext must precede jc", imageKeep < imageJc)
+    }
+
+    private fun pPrXml(documentXml: String, marker: String): String {
+        val markerIndex = documentXml.indexOf(marker)
+        assertTrue("marker missing: $marker", markerIndex >= 0)
+        val paragraphStart = documentXml.lastIndexOf("<w:p>", markerIndex)
+        assertTrue("paragraph start missing: $marker", paragraphStart >= 0)
+        val pPrStart = documentXml.indexOf("<w:pPr>", paragraphStart)
+        val pPrEnd = documentXml.indexOf("</w:pPr>", pPrStart)
+        assertTrue(
+            "pPr missing: $marker",
+            pPrStart in paragraphStart until markerIndex && pPrEnd > pPrStart
+        )
+        return documentXml.substring(pPrStart, pPrEnd + "</w:pPr>".length)
+    }
+
     private val NS_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
     private fun directChildren(parent: Element, localName: String): List<Element> {

@@ -10,7 +10,8 @@ data class DocxRun(
     val bold: Boolean = false,
     val italic: Boolean = false,
     val sizePt: Float? = null,
-    val fontFamily: String? = null
+    val fontFamily: String? = null,
+    val charSpacingTwips: Int = 0
 )
 
 enum class DocxAlignment { LEFT, CENTER, RIGHT, JUSTIFY }
@@ -25,14 +26,17 @@ data class DocxParagraph(
     val indentLeftTwips: Int = 0,
     val firstLineIndentTwips: Int = 0,
     val lineSpacingTwips: Int = 0,
-    val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT
+    val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT,
+    val keepNext: Boolean = false,
+    val keepLines: Boolean = false
 )
 
 data class DocxImage(
     val bytes: ByteArray,
     val extension: String,
     val widthEmu: Long,
-    val heightEmu: Long
+    val heightEmu: Long,
+    val keepNext: Boolean = false
 )
 
 data class DocxColumns(
@@ -467,7 +471,9 @@ object DocxWriter {
             paragraph.spaceAfterTwips > 0 ||
             paragraph.indentLeftTwips > 0 ||
             paragraph.firstLineIndentTwips != 0 ||
-            paragraph.lineSpacingTwips > 0
+            paragraph.lineSpacingTwips > 0 ||
+            paragraph.keepNext ||
+            paragraph.keepLines
         if (paragraph.runs.isEmpty() && !hasProps) {
             return "<w:p/>"
         }
@@ -475,6 +481,8 @@ object DocxWriter {
             append("<w:p>")
             if (hasProps) {
                 append("<w:pPr>")
+                if (paragraph.keepNext) append("<w:keepNext/>")
+                if (paragraph.keepLines) append("<w:keepLines/>")
                 val before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
                 val after = paragraph.spaceAfterTwips.coerceAtLeast(0)
                 val line = paragraph.lineSpacingTwips.coerceAtLeast(0)
@@ -558,7 +566,8 @@ object DocxWriter {
 
     private fun buildRun(run: DocxRun): String {
         val family = run.fontFamily?.trim()
-        val hasProps = run.bold || run.italic || run.sizePt != null || !family.isNullOrEmpty()
+        val hasProps = run.bold || run.italic || run.sizePt != null ||
+            !family.isNullOrEmpty() || run.charSpacingTwips != 0
         return buildString {
             append("<w:r>")
             if (hasProps) {
@@ -570,6 +579,9 @@ object DocxWriter {
                 }
                 if (run.bold) append("<w:b/>")
                 if (run.italic) append("<w:i/>")
+                if (run.charSpacingTwips != 0) {
+                    append("<w:spacing w:val=\"").append(run.charSpacingTwips).append("\"/>")
+                }
                 val size = run.sizePt
                 if (size != null && size > 0f) {
                     val halfPoints = (size * 2f).roundToInt().coerceAtLeast(1)
@@ -620,7 +632,9 @@ object DocxWriter {
         val cy = entry.image.heightEmu.coerceAtLeast(1L)
         val id = entry.documentPrId
         return buildString {
-            append("<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:drawing>")
+            append("<w:p><w:pPr>")
+            if (entry.image.keepNext) append("<w:keepNext/>")
+            append("<w:jc w:val=\"center\"/></w:pPr><w:r><w:drawing>")
             append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">")
             append("<wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")
             append("<wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>")

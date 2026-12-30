@@ -38,7 +38,12 @@ object PdfTextLayout {
     private const val MONO_MIN_FONT_SIZE = 4f
     private const val MONO_MAX_PITCH_FACTOR = 2.2f
     private const val MONO_MIN_MAX_GAP_PT = 18f
+    private const val HEADING_MAX_CHARS = 120
     private val NUMBERED_START = Regex("""^(\d+|[a-zA-Z])[.)]\s""")
+    private val CAPTION_REGEX = Regex(
+        """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
+        RegexOption.IGNORE_CASE
+    )
     private val BULLET_CHARS = setOf('\u2022', '\u25CF', '\u25AA', '\u25E6', '\u2023', '\u2013', '-', '*')
 
     private data class Line(
@@ -104,6 +109,12 @@ object PdfTextLayout {
         }
 
         return drafts.map { draft ->
+            val paragraphText = draft.runs.joinToString("") { it.text }.trim()
+            val caption = isCaptionText(paragraphText)
+            val heading = !caption &&
+                paragraphText.isNotEmpty() &&
+                paragraphText.length <= HEADING_MAX_CHARS &&
+                dominantBold(draft.runs)
             DocxParagraph(
                 runs = draft.runs,
                 alignment = draft.alignment,
@@ -112,7 +123,9 @@ object PdfTextLayout {
                 indentLeftTwips = draft.indentLeftTwips,
                 firstLineIndentTwips = draft.firstLineIndentTwips,
                 lineSpacingTwips = draft.lineSpacingTwips,
-                lineSpacingRule = draft.lineSpacingRule
+                lineSpacingRule = draft.lineSpacingRule,
+                keepNext = heading,
+                keepLines = heading || caption
             )
         }
     }
@@ -199,13 +212,23 @@ object PdfTextLayout {
         val bodyLeft = mostCommon?.key?.toFloat() ?: minLeft
 
         val maxRight = lines.maxOf { it.right }
+        val rightCounts = LinkedHashMap<Int, Int>()
+        for (line in lines) {
+            val key = line.right.roundToInt()
+            rightCounts[key] = (rightCounts[key] ?: 0) + 1
+        }
+        val requiredRightRepeats = max(2, ceil(lines.size * 0.25f).toInt())
+        val mostCommonRight = rightCounts.entries
+            .filter { it.value >= requiredRightRepeats }
+            .maxByOrNull { it.value }
+        val robustRight = mostCommonRight?.key?.toFloat() ?: maxRight
         val explicitLeft = contentLeftPt
         val explicitRight = contentRightPt
         if (explicitLeft != null && explicitRight != null &&
             explicitLeft.isFinite() && explicitRight.isFinite() &&
             explicitRight > explicitLeft
         ) {
-            val bodyRight = if (maxRight > bodyLeft) maxRight else explicitRight
+            val bodyRight = if (robustRight > bodyLeft) robustRight else explicitRight
             return BodyBounds(
                 left = bodyLeft,
                 right = bodyRight,
@@ -221,16 +244,18 @@ object PdfTextLayout {
             val marginGuess = pageWidthPt * 0.12f
             // If every line sits inside the usual margin and the text block is
             // narrow, anchor the body to the typical page margin.
-            if (anchoredBodyLeft > marginGuess && (maxRight - anchoredBodyLeft) < pageWidthPt * 0.5f) {
+            if (anchoredBodyLeft > marginGuess &&
+                (maxRight - anchoredBodyLeft) < pageWidthPt * 0.5f
+            ) {
                 anchoredBodyLeft = marginGuess
             }
         }
 
         val bodyRight = when {
-            maxRight <= anchoredBodyLeft && pageValid -> pageWidthPt
-            maxRight <= anchoredBodyLeft -> anchoredBodyLeft + 1f
-            pageValid -> max(maxRight, pageWidthPt * 0.88f)
-            else -> maxRight
+            robustRight <= anchoredBodyLeft && pageValid -> pageWidthPt
+            robustRight <= anchoredBodyLeft -> anchoredBodyLeft + 1f
+            pageValid -> max(robustRight, pageWidthPt * 0.88f)
+            else -> robustRight
         }
         val pageCenter = if (pageValid) pageWidthPt / 2f else (anchoredBodyLeft + bodyRight) / 2f
         return BodyBounds(
@@ -286,7 +311,7 @@ object PdfTextLayout {
         val previousStyle = primaryRun(previous.runs)
         val currentStyle = primaryRun(current.runs)
         if (previousStyle?.fontFamily != currentStyle?.fontFamily) return true
-        if ((previousStyle?.bold ?: false) != (currentStyle?.bold ?: false)) return true
+        if (dominantBold(previous.runs) != dominantBold(current.runs)) return true
 
         val hangingContinuation = previous.isMarkerStart && current.left > previous.left + 2f
 
@@ -331,6 +356,23 @@ object PdfTextLayout {
     private fun primaryRun(runs: List<DocxRun>): DocxRun? {
         if (runs.isEmpty()) return null
         return runs.firstOrNull { it.text.isNotBlank() } ?: runs.first()
+    }
+
+    private fun dominantBold(runs: List<DocxRun>): Boolean {
+        var boldChars = 0
+        var totalChars = 0
+        for (run in runs) {
+            if (run.text.isBlank()) continue
+            val length = run.text.length
+            totalChars += length
+            if (run.bold) boldChars += length
+        }
+        return totalChars > 0 && boldChars * 2 > totalChars
+    }
+
+    private fun isCaptionText(text: String): Boolean {
+        val trimmed = text.trim()
+        return trimmed.isNotEmpty() && CAPTION_REGEX.containsMatchIn(trimmed)
     }
 
     private fun buildParagraphDraft(group: List<Line>, body: BodyBounds): ParagraphDraft {
@@ -462,7 +504,8 @@ object PdfTextLayout {
         return a.bold == b.bold &&
             a.italic == b.italic &&
             a.sizePt == b.sizePt &&
-            a.fontFamily == b.fontFamily
+            a.fontFamily == b.fontFamily &&
+            a.charSpacingTwips == b.charSpacingTwips
     }
 
     private fun computeAlignment(group: List<Line>, body: BodyBounds): DocxAlignment {

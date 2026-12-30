@@ -134,6 +134,15 @@ object PdfFontStyle {
     }
 
     /**
+     * Character spacing compensation in twips for the substituted DOCX font.
+     * Times New Roman is ~1.8% narrower than the PDF Nimbus Roman metrics it
+     * replaces, so tighten slightly; other families keep default spacing.
+     */
+    fun characterSpacingTwips(fontFamily: String?): Int {
+        return if (fontFamily == "Times New Roman") -2 else 0
+    }
+
+    /**
      * Computes the effective rendered font size in points from PDFBox-Android
      * 2.0.27 TextPosition raw values.
      *

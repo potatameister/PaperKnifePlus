@@ -62,6 +62,13 @@ object PdfPageLayout {
     private const val MONO_FONT_FAMILY = "Courier New"
     private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
     private const val MONO_MIN_FONT_SIZE = 4f
+    private const val ROW_COLUMN_PARTITION_GAP_PT = 6f
+    private const val MIN_COLUMN_IMAGE_WIDTH_PT = 72f
+    private const val EMU_PER_POINT = 12700.0
+    private val CAPTION_REGEX = Regex(
+        """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
+        RegexOption.IGNORE_CASE
+    )
 
     private data class Word(
         val run: DocxRun,
@@ -245,14 +252,16 @@ object PdfPageLayout {
             for (item in items) {
                 when (item) {
                     is FlowItem.Text -> Unit
-                    is FlowItem.FigureItem -> flowBlocks.add(DocxBlock.Image(item.figure.image))
+                    is FlowItem.FigureItem ->
+                        flowBlocks.add(scaleImageBlock(item.figure.image, pageWidthPt))
                     is FlowItem.RuleItem -> flowBlocks.add(toRuleBlock(item.rule))
                 }
             }
-            return if (preserveColumns && flowBlocks.isNotEmpty()) {
-                listOf(singleColumnStartBlock()) + flowBlocks
+            val finalizedBlocks = applyCaptionKeepNext(flowBlocks)
+            return if (preserveColumns && finalizedBlocks.isNotEmpty()) {
+                listOf(singleColumnStartBlock()) + finalizedBlocks
             } else {
-                flowBlocks
+                finalizedBlocks
             }
         }
 
@@ -275,6 +284,7 @@ object PdfPageLayout {
                 blocks
             }
         }
+        val spaceTwips = computeColumnSpaceTwips(segments, split)
         if (!preserveColumns) {
             return buildTwoColumnBlocks(
                 segments,
@@ -283,12 +293,12 @@ object PdfPageLayout {
                 split,
                 contentLeft,
                 contentRight,
+                spaceTwips,
                 pageWidthPt,
                 pageHeightPt
             )
         }
         val layout = buildTwoColumnLayout(segments, sanitizedFigures, sanitizedRules, split)
-        val spaceTwips = computeColumnSpaceTwips(segments, split)
         return buildPreservedColumnBlocks(
             layout,
             split,
@@ -324,6 +334,7 @@ object PdfPageLayout {
 
         val blocks = ArrayList<DocxBlock>()
         val pending = ArrayList<Segment>()
+        val maxImageWidthPt = (contentRight - contentLeft).coerceAtLeast(1f)
         for (item in items) {
             when (item) {
                 is FlowItem.Text -> pending.add(item.segment)
@@ -336,7 +347,7 @@ object PdfPageLayout {
                         pageWidthPt,
                         pageHeightPt
                     )
-                    blocks.add(DocxBlock.Image(item.figure.image))
+                    blocks.add(scaleImageBlock(item.figure.image, maxImageWidthPt))
                 }
                 is FlowItem.RuleItem -> {
                     appendTextBlocks(
@@ -359,7 +370,7 @@ object PdfPageLayout {
             pageWidthPt,
             pageHeightPt
         )
-        return blocks
+        return applyCaptionKeepNext(blocks)
     }
 
     private data class TwoColumnLayout(
@@ -455,10 +466,12 @@ object PdfPageLayout {
         split: Float,
         contentLeft: Float,
         contentRight: Float,
+        spaceTwips: Int,
         pageWidthPt: Float,
         pageHeightPt: Float
     ): List<DocxBlock> {
         val layout = buildTwoColumnLayout(segments, figures, rules, split)
+        val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
         val blocks = ArrayList<DocxBlock>()
         for (band in layout.bands.indices) {
             for (col in 0..1) {
@@ -472,7 +485,8 @@ object PdfPageLayout {
                         leftBound,
                         rightBound,
                         pageWidthPt,
-                        pageHeightPt
+                        pageHeightPt,
+                        colWidthPt
                     )
                 )
             }
@@ -502,6 +516,7 @@ object PdfPageLayout {
     ): List<DocxBlock> {
         val blocks = ArrayList<DocxBlock>()
         var currentColumns: Int? = null
+        val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
 
         fun ensureColumns(count: Int) {
             if (currentColumns == count) return
@@ -521,14 +536,16 @@ object PdfPageLayout {
                 contentLeft,
                 split,
                 pageWidthPt,
-                pageHeightPt
+                pageHeightPt,
+                colWidthPt
             )
             val col1Blocks = buildFlowBlocks(
                 layout.bands[band][1],
                 split,
                 contentRight,
                 pageWidthPt,
-                pageHeightPt
+                pageHeightPt,
+                colWidthPt
             )
             if (col0Blocks.isNotEmpty() || col1Blocks.isNotEmpty()) {
                 ensureColumns(2)
@@ -560,7 +577,8 @@ object PdfPageLayout {
         contentLeft: Float,
         contentRight: Float,
         pageWidthPt: Float,
-        pageHeightPt: Float
+        pageHeightPt: Float,
+        maxImageWidthPt: Float
     ): List<DocxBlock> {
         if (items.isEmpty()) return emptyList()
         val sorted = items.sortedWith(
@@ -580,7 +598,7 @@ object PdfPageLayout {
                         pageWidthPt,
                         pageHeightPt
                     )
-                    blocks.add(DocxBlock.Image(item.figure.image))
+                    blocks.add(scaleImageBlock(item.figure.image, maxImageWidthPt))
                 }
                 is FlowItem.RuleItem -> {
                     appendTextBlocks(
@@ -603,7 +621,7 @@ object PdfPageLayout {
             pageWidthPt,
             pageHeightPt
         )
-        return blocks
+        return applyCaptionKeepNext(blocks)
     }
 
     private fun buildSpanBlocks(
@@ -613,15 +631,73 @@ object PdfPageLayout {
         pageWidthPt: Float,
         pageHeightPt: Float
     ): List<DocxBlock> {
+        val contentWidth = (contentRight - contentLeft).coerceAtLeast(1f)
         return when (span) {
             is SpanItem.Text -> {
                 val items = ArrayList<FlowItem>(span.segments.size)
                 for (segment in span.segments) items.add(FlowItem.Text(segment))
-                buildFlowBlocks(items, contentLeft, contentRight, pageWidthPt, pageHeightPt)
+                buildFlowBlocks(
+                    items,
+                    contentLeft,
+                    contentRight,
+                    pageWidthPt,
+                    pageHeightPt,
+                    contentWidth
+                )
             }
-            is SpanItem.FigureItem -> listOf(DocxBlock.Image(span.figure.image))
+            is SpanItem.FigureItem ->
+                listOf(scaleImageBlock(span.figure.image, contentWidth))
             is SpanItem.RuleItem -> listOf(toRuleBlock(span.rule))
         }
+    }
+
+    private fun columnImageWidthPt(
+        contentLeft: Float,
+        contentRight: Float,
+        spaceTwips: Int
+    ): Float {
+        val contentWidth = contentRight - contentLeft
+        val columnWidth = (contentWidth - spaceTwips / 20f) / 2f
+        return columnWidth.coerceAtLeast(MIN_COLUMN_IMAGE_WIDTH_PT)
+    }
+
+    private fun scaleImageBlock(image: DocxImage, maxWidthPt: Float): DocxBlock.Image {
+        if (!maxWidthPt.isFinite() || maxWidthPt <= 0f) return DocxBlock.Image(image)
+        val maxWidthEmu = (maxWidthPt.toDouble() * EMU_PER_POINT).toLong()
+        if (maxWidthEmu <= 0L || image.widthEmu <= maxWidthEmu) return DocxBlock.Image(image)
+        val scale = maxWidthEmu.toDouble() / image.widthEmu.toDouble()
+        val scaledHeight = max(1L, (image.heightEmu.toDouble() * scale).toLong())
+        return DocxBlock.Image(
+            image.copy(
+                widthEmu = maxWidthEmu,
+                heightEmu = scaledHeight
+            )
+        )
+    }
+
+    private fun applyCaptionKeepNext(blocks: MutableList<DocxBlock>): List<DocxBlock> {
+        for (index in blocks.indices) {
+            val block = blocks[index]
+            if (block !is DocxBlock.Image || block.image.keepNext) continue
+            var nextIndex = index + 1
+            while (nextIndex < blocks.size && blocks[nextIndex] is DocxBlock.Rule) {
+                nextIndex++
+            }
+            val next = blocks.getOrNull(nextIndex)
+            if (next is DocxBlock.Paragraph && isCaptionText(paragraphBlockText(next.paragraph))) {
+                blocks[index] = DocxBlock.Image(block.image.copy(keepNext = true))
+            }
+        }
+        return blocks
+    }
+
+    private fun paragraphBlockText(paragraph: DocxParagraph): String {
+        return paragraph.runs.joinToString("") { it.text }
+    }
+
+    private fun isCaptionText(text: String): Boolean {
+        val trimmed = text.trim()
+        return trimmed.isNotEmpty() && CAPTION_REGEX.containsMatchIn(trimmed)
     }
 
     private fun computeColumnSpaceTwips(segments: List<Segment>, split: Float): Int {
@@ -923,22 +999,39 @@ object PdfPageLayout {
     ) {
         if (row.isEmpty()) return
         val rowWords = row.sortedWith(compareBy<Word> { it.left }.thenBy { it.baseline })
-        if (mergeMonoRows) {
-            val monoCount = rowWords.count { isMonospaceRun(it.run) }
-            if (monoCount > 0 && (monoCount == rowWords.size || monoCount * 2 > rowWords.size)) {
-                if (split != null) {
-                    val leftWords = rowWords.filter { it.centerX < split }
-                    val rightWords = rowWords.filter { it.centerX >= split }
-                    if (leftWords.isNotEmpty() && rightWords.isNotEmpty()) {
-                        segments.add(buildMonospaceSegment(leftWords))
-                        segments.add(buildMonospaceSegment(rightWords))
-                        return
-                    }
-                }
-                segments.add(buildMonospaceSegment(rowWords))
-                return
+        for (part in partitionRowParts(rowWords, split)) {
+            if (part.isEmpty()) continue
+            if (mergeMonoRows && isMonospaceMajority(part)) {
+                segments.add(buildMonospaceSegment(part))
+            } else {
+                appendGapSegments(part, segments)
             }
         }
+    }
+
+    private fun partitionRowParts(rowWords: List<Word>, split: Float?): List<List<Word>> {
+        if (split == null) return listOf(rowWords)
+        if (rowWords.any { it.left < split - 1f && it.right > split + 1f }) {
+            return listOf(rowWords)
+        }
+        val leftWords = rowWords.filter { it.centerX < split }
+        val rightWords = rowWords.filter { it.centerX >= split }
+        if (leftWords.isEmpty() || rightWords.isEmpty()) return listOf(rowWords)
+        val gap = rightWords.minOf { it.left } - leftWords.maxOf { it.right }
+        return if (gap >= ROW_COLUMN_PARTITION_GAP_PT) {
+            listOf(leftWords, rightWords)
+        } else {
+            listOf(rowWords)
+        }
+    }
+
+    private fun isMonospaceMajority(words: List<Word>): Boolean {
+        if (words.isEmpty()) return false
+        val monoCount = words.count { isMonospaceRun(it.run) }
+        return monoCount > 0 && (monoCount == words.size || monoCount * 2 > words.size)
+    }
+
+    private fun appendGapSegments(words: List<Word>, segments: MutableList<Segment>) {
         val segWords = ArrayList<Word>()
         var segMaxFont = 0f
         var segRight = Float.NEGATIVE_INFINITY
@@ -951,7 +1044,7 @@ object PdfPageLayout {
             segRight = Float.NEGATIVE_INFINITY
         }
 
-        for (word in rowWords) {
+        for (word in words) {
             if (segWords.isNotEmpty()) {
                 val gap = word.left - segRight
                 val threshold = max(10f, 1.5f * max(segMaxFont, word.fontSize))
@@ -1108,7 +1201,8 @@ object PdfPageLayout {
         return a.bold == b.bold &&
             a.italic == b.italic &&
             a.sizePt == b.sizePt &&
-            a.fontFamily == b.fontFamily
+            a.fontFamily == b.fontFamily &&
+            a.charSpacingTwips == b.charSpacingTwips
     }
 
     private fun detectColumnSplit(
@@ -1118,11 +1212,14 @@ object PdfPageLayout {
     ): Float? {
         if (!contentLeft.isFinite() || !contentRight.isFinite()) return null
         val contentWidth = contentRight - contentLeft
-        if (contentWidth < 180f || segments.size < 4) return null
+        if (contentWidth < 180f) return null
+        val columnWidthLimit = contentWidth * 0.6f
+        val columnSegments = segments.filter { (it.right - it.left) <= columnWidthLimit }
+        if (columnSegments.size < 4) return null
 
         val binCount = ceil(contentWidth).toInt().coerceAtLeast(1)
         val diff = IntArray(binCount + 1)
-        for (segment in segments) {
+        for (segment in columnSegments) {
             val start = floor(segment.left - contentLeft).toInt().coerceIn(0, binCount - 1)
             val end = ceil(segment.right - contentLeft).toInt().coerceIn(0, binCount)
             if (end <= start) continue
