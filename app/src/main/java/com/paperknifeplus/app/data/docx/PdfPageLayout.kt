@@ -5,6 +5,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * One extracted PDF word (the unit emitted by PDFTextStripper's writeString)
@@ -58,6 +59,9 @@ object PdfPageLayout {
     private const val RULE_FIGURE_PADDING_PT = 1.5f
     private const val RULE_FIGURE_OVERLAP_FRACTION = 0.5f
     private const val CLOSING_PUNCTUATION = ".,;:!?%)]}"
+    private const val MONO_FONT_FAMILY = "Courier New"
+    private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
+    private const val MONO_MIN_FONT_SIZE = 4f
 
     private data class Word(
         val run: DocxRun,
@@ -700,10 +704,31 @@ object PdfPageLayout {
     }
 
     private fun buildSegments(words: List<Word>): List<Segment> {
+        val rows = collectRows(words)
+        if (rows.isEmpty()) return emptyList()
+        val preliminary = ArrayList<Segment>()
+        for (row in rows) {
+            appendRowSegments(row, preliminary, split = null, mergeMonoRows = false)
+        }
+        val prelimLeft = preliminary.minOfOrNull { it.left }
+        val prelimRight = preliminary.maxOfOrNull { it.right }
+        val split = if (prelimLeft != null && prelimRight != null) {
+            detectColumnSplit(preliminary, prelimLeft, prelimRight)
+        } else {
+            null
+        }
+        val segments = ArrayList<Segment>(preliminary.size)
+        for (row in rows) {
+            appendRowSegments(row, segments, split = split, mergeMonoRows = true)
+        }
+        return segments
+    }
+
+    private fun collectRows(words: List<Word>): List<List<Word>> {
         val sorted = words.sortedWith(
             compareBy<Word> { it.baseline }.thenBy { it.left }
         )
-        val segments = ArrayList<Segment>()
+        val rows = ArrayList<List<Word>>()
         val rowWords = ArrayList<Word>()
         var rowRefBaseline = 0f
         var rowMaxFont = 0f
@@ -711,29 +736,7 @@ object PdfPageLayout {
         fun flushRow() {
             if (rowWords.isEmpty()) return
             rowWords.sortWith(compareBy<Word> { it.left }.thenBy { it.baseline })
-            val segWords = ArrayList<Word>()
-            var segMaxFont = 0f
-            var segRight = Float.NEGATIVE_INFINITY
-
-            fun flushSegment() {
-                if (segWords.isEmpty()) return
-                segments.add(buildSegment(segWords))
-                segWords.clear()
-                segMaxFont = 0f
-                segRight = Float.NEGATIVE_INFINITY
-            }
-
-            for (word in rowWords) {
-                if (segWords.isNotEmpty()) {
-                    val gap = word.left - segRight
-                    val threshold = max(10f, 1.5f * max(segMaxFont, word.fontSize))
-                    if (gap > threshold) flushSegment()
-                }
-                segWords.add(word)
-                if (word.fontSize > segMaxFont) segMaxFont = word.fontSize
-                if (word.right > segRight) segRight = word.right
-            }
-            flushSegment()
+            rows.add(ArrayList(rowWords))
             rowWords.clear()
         }
 
@@ -753,7 +756,56 @@ object PdfPageLayout {
             rowWords.add(word)
         }
         flushRow()
-        return segments
+        return rows
+    }
+
+    private fun appendRowSegments(
+        row: List<Word>,
+        segments: MutableList<Segment>,
+        split: Float?,
+        mergeMonoRows: Boolean
+    ) {
+        if (row.isEmpty()) return
+        val rowWords = row.sortedWith(compareBy<Word> { it.left }.thenBy { it.baseline })
+        if (mergeMonoRows) {
+            val monoCount = rowWords.count { isMonospaceRun(it.run) }
+            if (monoCount > 0 && (monoCount == rowWords.size || monoCount * 2 > rowWords.size)) {
+                if (split != null) {
+                    val leftWords = rowWords.filter { it.centerX < split }
+                    val rightWords = rowWords.filter { it.centerX >= split }
+                    if (leftWords.isNotEmpty() && rightWords.isNotEmpty()) {
+                        segments.add(buildMonospaceSegment(leftWords))
+                        segments.add(buildMonospaceSegment(rightWords))
+                        return
+                    }
+                }
+                segments.add(buildMonospaceSegment(rowWords))
+                return
+            }
+        }
+        val segWords = ArrayList<Word>()
+        var segMaxFont = 0f
+        var segRight = Float.NEGATIVE_INFINITY
+
+        fun flushSegment() {
+            if (segWords.isEmpty()) return
+            segments.add(buildSegment(segWords))
+            segWords.clear()
+            segMaxFont = 0f
+            segRight = Float.NEGATIVE_INFINITY
+        }
+
+        for (word in rowWords) {
+            if (segWords.isNotEmpty()) {
+                val gap = word.left - segRight
+                val threshold = max(10f, 1.5f * max(segMaxFont, word.fontSize))
+                if (gap > threshold) flushSegment()
+            }
+            segWords.add(word)
+            if (word.fontSize > segMaxFont) segMaxFont = word.fontSize
+            if (word.right > segRight) segRight = word.right
+        }
+        flushSegment()
     }
 
     private fun buildSegment(words: List<Word>): Segment {
@@ -808,6 +860,82 @@ object PdfPageLayout {
             fontSize = if (fontSize > 0f && fontSize.isFinite()) fontSize else DEFAULT_FONT_SIZE,
             text = text
         )
+    }
+
+    private fun buildMonospaceSegment(words: List<Word>): Segment {
+        val sorted = words
+            .filter { it.run.text.isNotBlank() }
+            .sortedWith(compareBy<Word> { it.left }.thenBy { it.baseline })
+        val runs = ArrayList<DocxRun>()
+        val textBuilder = StringBuilder()
+        var left = Float.POSITIVE_INFINITY
+        var right = Float.NEGATIVE_INFINITY
+        var top = Float.POSITIVE_INFINITY
+        var bottom = Float.NEGATIVE_INFINITY
+        var fontSize = 0f
+        var baselineSum = 0f
+        var baselineCount = 0
+        var previousRight = Float.NEGATIVE_INFINITY
+        var previousStyle: DocxRun? = null
+
+        for (word in sorted) {
+            val run = word.run
+            val runText = run.text
+            if (runText.isEmpty()) continue
+            val prevStyle = previousStyle
+            if (prevStyle != null) {
+                val gap = word.left - previousRight
+                val runSize = run.sizePt?.takeIf { it.isFinite() && it > 0f } ?: 0f
+                val effectiveFont = max(word.fontSize.coerceAtLeast(MONO_MIN_FONT_SIZE), runSize)
+                val charWidth = effectiveFont * MONO_CHAR_WIDTH_FACTOR
+                val spaces = if (gap > 0.2f) {
+                    (gap / charWidth).roundToInt().coerceAtLeast(1)
+                } else {
+                    0
+                }
+                if (spaces > 0) {
+                    val spaceText = " ".repeat(spaces)
+                    appendStyledText(runs, spaceText, prevStyle)
+                    textBuilder.append(spaceText)
+                }
+            }
+            appendStyledText(runs, runText, run)
+            textBuilder.append(runText)
+            if (word.left < left) left = word.left
+            if (word.right > right) right = word.right
+            if (word.top < top) top = word.top
+            if (word.bottom > bottom) bottom = word.bottom
+            if (word.fontSize > fontSize) fontSize = word.fontSize
+            baselineSum += word.baseline
+            baselineCount++
+            previousRight = if (previousRight == Float.NEGATIVE_INFINITY) {
+                word.right
+            } else {
+                max(previousRight, word.right)
+            }
+            previousStyle = run
+        }
+
+        val text = textBuilder.toString()
+        val baseline = if (baselineCount > 0) baselineSum / baselineCount else 0f
+        val safeLeft = if (left.isFinite()) left else 0f
+        val safeRight = if (right.isFinite() && right >= safeLeft) right else safeLeft
+        val safeTop = if (top.isFinite()) min(top, baseline) else baseline - fontSize
+        val safeBottom = if (bottom.isFinite()) max(bottom, baseline) else baseline
+        return Segment(
+            runs = runs,
+            left = safeLeft,
+            right = safeRight,
+            baseline = baseline,
+            top = safeTop,
+            bottom = safeBottom,
+            fontSize = if (fontSize > 0f && fontSize.isFinite()) fontSize else DEFAULT_FONT_SIZE,
+            text = text
+        )
+    }
+
+    private fun isMonospaceRun(run: DocxRun): Boolean {
+        return run.fontFamily?.trim() == MONO_FONT_FAMILY
     }
 
     private fun appendStyledText(target: MutableList<DocxRun>, text: String, style: DocxRun) {

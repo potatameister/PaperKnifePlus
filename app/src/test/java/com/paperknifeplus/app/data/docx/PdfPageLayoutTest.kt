@@ -15,12 +15,13 @@ class PdfPageLayoutTest {
         left: Float,
         right: Float,
         baseline: Float,
-        fontSize: Float = 11f
+        fontSize: Float = 11f,
+        fontFamily: String = "Calibri"
     ): PdfWord {
         val run = DocxRun(
             text = text,
             sizePt = fontSize,
-            fontFamily = "Calibri"
+            fontFamily = fontFamily
         )
         return PdfWord(
             run = run,
@@ -254,6 +255,91 @@ class PdfPageLayoutTest {
         )
         val imageBlock = blocks[imageIndex] as DocxBlock.Image
         assertTrue("figure image should be preserved", imageBlock.image === image)
+    }
+
+    @Test
+    fun monospaceCodeRowsStayOneBlockWithLineBreaks() {
+        val words = listOf(
+            word("1", 50f, 55.4f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word("for", 75f, 91f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word("2", 50f, 55.4f, 110f, fontSize = 9f, fontFamily = "Courier New"),
+            word("x++;", 75f, 96f, 110f, fontSize = 9f, fontFamily = "Courier New")
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(words, emptyList(), pageWidth, pageHeight)
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        assertEquals("code rows should stay one paragraph", 1, paragraphs.size)
+
+        val paragraph = paragraphs[0]
+        val text = paragraphText(paragraph)
+        assertTrue("row separator newline missing", text.contains("\n"))
+        assertTrue("line number 1 missing", text.contains("1"))
+        assertTrue("keyword for missing", text.contains("for"))
+        assertTrue("line number 2 missing", text.contains("2"))
+        assertTrue("statement x++; missing", text.contains("x++;"))
+        val oneIndex = text.indexOf('1')
+        val forIndex = text.indexOf("for")
+        val twoIndex = text.indexOf('2')
+        val stmtIndex = text.indexOf("x++;")
+        assertTrue("first row order wrong", oneIndex in 0 until forIndex)
+        assertTrue("rows should stay in order", forIndex < twoIndex && twoIndex < stmtIndex)
+        assertTrue(
+            "runs should keep monospace font",
+            paragraph.runs.filter { it.text.isNotBlank() }
+                .all { it.fontFamily == "Courier New" }
+        )
+        assertEquals(DocxAlignment.LEFT, paragraph.alignment)
+        assertTrue("line spacing should be set", paragraph.lineSpacingTwips > 0)
+    }
+
+    @Test
+    fun twoColumnMonospaceRowsStaySeparate() {
+        val words = mutableListOf<PdfWord>()
+        for (index in 0 until 4) {
+            val baseline = 100f + index * 10f
+            words.add(
+                word("L$index()", 50f, 290f, baseline, fontSize = 9f, fontFamily = "Courier New")
+            )
+            words.add(
+                word("R$index()", 322f, 562f, baseline, fontSize = 9f, fontFamily = "Courier New")
+            )
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(words, emptyList(), pageWidth, pageHeight)
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        assertEquals("expected left and right column paragraphs", 2, paragraphs.size)
+
+        val leftText = paragraphText(paragraphs[0])
+        val rightText = paragraphText(paragraphs[1])
+        for (index in 0 until 4) {
+            assertTrue("left column line L$index missing", leftText.contains("L$index"))
+            assertTrue("right column line R$index missing", rightText.contains("R$index"))
+        }
+        assertTrue("left column lines should be newline separated", leftText.contains("\n"))
+        assertTrue("right column lines should be newline separated", rightText.contains("\n"))
+        assertFalse(
+            "no paragraph should mix left and right columns",
+            paragraphs.any { paragraph ->
+                val text = paragraphText(paragraph)
+                text.contains("L0") && text.contains("R0")
+            }
+        )
+        assertTrue(
+            "left column lines should stay in order",
+            leftText.indexOf("L0") < leftText.indexOf("L1") &&
+                leftText.indexOf("L1") < leftText.indexOf("L2") &&
+                leftText.indexOf("L2") < leftText.indexOf("L3")
+        )
+        assertTrue(
+            "right column lines should stay in order",
+            rightText.indexOf("R0") < rightText.indexOf("R1") &&
+                rightText.indexOf("R1") < rightText.indexOf("R2") &&
+                rightText.indexOf("R2") < rightText.indexOf("R3")
+        )
     }
 
     @Test

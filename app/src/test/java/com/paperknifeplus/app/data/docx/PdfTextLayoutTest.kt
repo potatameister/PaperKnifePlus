@@ -241,6 +241,67 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun monospaceLinesJoinWithLineBreaks() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("int x = 0;", 50f, 160f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+                line("return x;", 50f, 120f, 110f, fontSize = 9f, fontFamily = "Courier New")
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.LEFT, paragraph.alignment)
+        assertEquals("int x = 0;\nreturn x;", paragraphText(paragraph))
+        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
+        assertTrue(paragraph.runs.all { it.fontFamily == "Courier New" })
+    }
+
+    @Test
+    fun monospaceBlockIndentNotDoubleCounted() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("if (x) {", 50f, 93.2f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+                line("return x;", 71.6f, 120.2f, 110f, fontSize = 9f, fontFamily = "Courier New")
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.LEFT, paragraph.alignment)
+        assertEquals(0, paragraph.indentLeftTwips)
+        assertEquals(0, paragraph.firstLineIndentTwips)
+        val text = paragraphText(paragraph)
+        assertTrue("mono lines should be newline separated", text.contains("\n"))
+        val secondLine = text.substringAfter("\n")
+        assertTrue(
+            "second line should keep leading indentation spaces",
+            secondLine.length - secondLine.trimStart().length >= 2
+        )
+        assertTrue(
+            "second line content missing",
+            secondLine.trimStart().startsWith("return x;")
+        )
+    }
+
+    @Test
+    fun monospaceSingleLineNeverRightAligned() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(line("code();", 400f, 540f, 100f, fontSize = 9f, fontFamily = "Courier New")),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        assertEquals(DocxAlignment.LEFT, paragraphs[0].alignment)
+    }
+
+    @Test
     fun rightAlignedTwoLines() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(

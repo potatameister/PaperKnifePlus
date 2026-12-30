@@ -33,6 +33,11 @@ object PdfTextLayout {
     private const val MAX_SPACE_AFTER_TWIPS = 1440
     private const val MIN_EXTRA_SPACE_PT = 4f
     private const val CLOSING_PUNCTUATION = ".,;:!?)]}"
+    private const val MONO_FONT_FAMILY = "Courier New"
+    private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
+    private const val MONO_MIN_FONT_SIZE = 4f
+    private const val MONO_MAX_PITCH_FACTOR = 2.2f
+    private const val MONO_MIN_MAX_GAP_PT = 18f
     private val NUMBERED_START = Regex("""^(\d+|[a-zA-Z])[.)]\s""")
     private val BULLET_CHARS = setOf('\u2022', '\u25CF', '\u25AA', '\u25E6', '\u2023', '\u2013', '-', '*')
 
@@ -255,6 +260,19 @@ object PdfTextLayout {
     }
 
     private fun startsNewParagraph(previous: Line, current: Line, body: BodyBounds): Boolean {
+        val previousMono = isMonospaceLine(previous)
+        val currentMono = isMonospaceLine(current)
+        if (previousMono && currentMono) {
+            val monoGap = current.baseline - previous.baseline
+            if (!monoGap.isFinite() || monoGap <= 0f) return true
+            val maxGap = max(
+                max(previous.fontSize, current.fontSize) * MONO_MAX_PITCH_FACTOR,
+                MONO_MIN_MAX_GAP_PT
+            )
+            return monoGap > maxGap
+        }
+        if (previousMono != currentMono) return true
+
         if (current.isMarkerStart) return true
 
         val gap = current.baseline - previous.baseline
@@ -299,6 +317,17 @@ object PdfTextLayout {
             body.right - max(previous.right, current.right) <= nearMarginTol
     }
 
+    private fun isMonospaceRun(run: DocxRun): Boolean {
+        return run.fontFamily?.trim() == MONO_FONT_FAMILY
+    }
+
+    private fun isMonospaceLine(line: Line): Boolean {
+        val nonBlankRuns = line.runs.filter { it.text.isNotBlank() }
+        if (nonBlankRuns.isEmpty()) return false
+        val monoCount = nonBlankRuns.count { isMonospaceRun(it) }
+        return monoCount > 0 && monoCount * 2 >= nonBlankRuns.size
+    }
+
     private fun primaryRun(runs: List<DocxRun>): DocxRun? {
         if (runs.isEmpty()) return null
         return runs.firstOrNull { it.text.isNotBlank() } ?: runs.first()
@@ -306,15 +335,26 @@ object PdfTextLayout {
 
     private fun buildParagraphDraft(group: List<Line>, body: BodyBounds): ParagraphDraft {
         val runs = mutableListOf<DocxRun>()
-        for ((index, line) in group.withIndex()) {
-            if (index > 0) appendJoinerSpace(runs, line)
-            appendRuns(runs, line.runs)
+        val isMonoGroup = group.all { isMonospaceLine(it) }
+        if (isMonoGroup) {
+            buildMonospaceGroupRuns(runs, group)
+        } else {
+            for ((index, line) in group.withIndex()) {
+                if (index > 0) appendJoinerSpace(runs, line)
+                appendRuns(runs, line.runs)
+            }
         }
 
         val alignment = computeAlignment(group, body)
         var indentLeftTwips = 0
         var firstLineIndentTwips = 0
-        if (alignment == DocxAlignment.LEFT || alignment == DocxAlignment.JUSTIFY) {
+        if (isMonoGroup) {
+            val monoLeft = group.minOf { it.left }
+            indentLeftTwips = ((monoLeft - body.left) * 20f)
+                .roundToInt()
+                .coerceIn(0, MAX_INDENT_TWIPS)
+            firstLineIndentTwips = 0
+        } else if (alignment == DocxAlignment.LEFT || alignment == DocxAlignment.JUSTIFY) {
             val first = group.first()
             val continuationLeft = if (group.size > 1) {
                 group.drop(1).minOf { it.left }
@@ -364,6 +404,37 @@ object PdfTextLayout {
         return (pitch * 20f).roundToInt().coerceIn(120, 960)
     }
 
+    private fun buildMonospaceGroupRuns(target: MutableList<DocxRun>, group: List<Line>) {
+        val blockLeft = group.minOf { it.left }
+        val maxFontSize = group.maxOf { it.fontSize }.coerceAtLeast(MONO_MIN_FONT_SIZE)
+        val charWidth = maxFontSize * MONO_CHAR_WIDTH_FACTOR
+        for ((index, line) in group.withIndex()) {
+            val spaces = if (line.left > blockLeft) {
+                ((line.left - blockLeft) / charWidth).roundToInt().coerceAtLeast(0)
+            } else {
+                0
+            }
+            val prefixStyle = line.runs.firstOrNull { it.text.isNotBlank() } ?: line.runs.first()
+            val prefix = StringBuilder()
+            if (index > 0) prefix.append('\n')
+            if (spaces > 0) prefix.append(" ".repeat(spaces))
+            if (prefix.isNotEmpty()) {
+                appendTextWithStyle(target, prefix.toString(), prefixStyle)
+            }
+            appendRuns(target, line.runs)
+        }
+    }
+
+    private fun appendTextWithStyle(target: MutableList<DocxRun>, text: String, style: DocxRun) {
+        if (text.isEmpty()) return
+        val last = target.lastOrNull()
+        if (last != null && sameStyle(last, style)) {
+            target[target.lastIndex] = last.copy(text = last.text + text)
+        } else {
+            target.add(style.copy(text = text))
+        }
+    }
+
     private fun appendJoinerSpace(runs: MutableList<DocxRun>, nextLine: Line) {
         val lastRun = runs.lastOrNull() ?: return
         val lastChar = lastRun.text.lastOrNull() ?: return
@@ -395,6 +466,7 @@ object PdfTextLayout {
     }
 
     private fun computeAlignment(group: List<Line>, body: BodyBounds): DocxAlignment {
+        if (group.any { isMonospaceLine(it) }) return DocxAlignment.LEFT
         val paragraphFontSize = group.first().fontSize
         val tol = max(2.5f, paragraphFontSize * 0.25f)
 
