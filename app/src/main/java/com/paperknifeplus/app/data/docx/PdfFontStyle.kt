@@ -133,6 +133,41 @@ object PdfFontStyle {
         return "Times New Roman"
     }
 
+    /**
+     * Computes the effective rendered font size in points from PDFBox-Android
+     * 2.0.27 TextPosition raw values.
+     *
+     * [fontSize] is the raw `Tf` operand (text space; excludes `Tm`, CTM and `Tz`).
+     * [xScale] and [yScale] come from the text rendering matrix
+     * (`fontSize * horizontalScaling * textMatrix * ctm` via TextPosition.getXScale()
+     * / getYScale()), so they already include the font size and are effective point
+     * sizes, not multipliers. [yScale] is preferred because it excludes horizontal
+     * scaling (`Tz`); [xScale] is the fallback. [fontSizeInPt] is an int-truncated
+     * fallback in PDFBox, used only before the raw [fontSize].
+     *
+     * @return a positive effective point size, or `0f` when no value is usable.
+     */
+    fun effectiveFontSizePt(
+        fontSize: Float,
+        fontSizeInPt: Float,
+        xScale: Float,
+        yScale: Float
+    ): Float {
+        val vertical = positiveMagnitude(yScale)
+        if (vertical > 0f) return vertical
+        val horizontal = positiveMagnitude(xScale)
+        if (horizontal > 0f) return horizontal
+        val truncated = positiveMagnitude(fontSizeInPt)
+        if (truncated > 0f) return truncated
+        return positiveMagnitude(fontSize)
+    }
+
+    private fun positiveMagnitude(value: Float): Float {
+        if (!value.isFinite()) return 0f
+        val magnitude = abs(value)
+        return if (magnitude > 0f) magnitude else 0f
+    }
+
     private fun containsAny(haystack: String, needles: List<String>): Boolean {
         return needles.any { haystack.contains(it) }
     }

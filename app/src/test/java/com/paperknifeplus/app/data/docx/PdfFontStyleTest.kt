@@ -96,4 +96,141 @@ class PdfFontStyleTest {
         assertEquals("Courier New", PdfFontStyle.mapFamily("CourierNewPSMT"))
         assertEquals("Times New Roman", PdfFontStyle.mapFamily(null))
     }
+
+    @Test
+    fun effectiveFontSizeUsesRenderedScaleInsteadOfSquaringTf() {
+        // PDFBox TextPosition: xScale/yScale already include Tf (not multipliers).
+        // Tracemonkey body Tf 8.9664 rendered at ~8.9664pt, not 8.9664 * 8.9664 = 80.4pt.
+        assertEquals(
+            8.9664f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 8.9664f,
+                fontSizeInPt = 8f,
+                xScale = 8.9664f,
+                yScale = 8.9664f
+            ),
+            0.0001f
+        )
+        assertEquals(
+            17.93f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 17.93f,
+                fontSizeInPt = 17f,
+                xScale = 17.93f,
+                yScale = 17.93f
+            ),
+            0.0001f
+        )
+    }
+
+    @Test
+    fun effectiveFontSizeHandlesTemplateScaleAndRotation() {
+        // Tf=1 with Tm/CTM scaling making rendered vertical size 12pt.
+        assertEquals(
+            12f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 1f,
+                fontSizeInPt = 0f,
+                xScale = 0f,
+                yScale = 12f
+            ),
+            0.0001f
+        )
+        // Fall back to xScale when yScale is unavailable (xScale already includes rotation).
+        assertEquals(
+            12f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 1f,
+                fontSizeInPt = 0f,
+                xScale = 12f,
+                yScale = 0f
+            ),
+            0.0001f
+        )
+        // Rotated text: getScalingFactorX/Y recover the magnitude (12pt stays 12pt).
+        assertEquals(
+            12f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 12f,
+                fontSizeInPt = 12f,
+                xScale = 12f,
+                yScale = 12f
+            ),
+            0.0001f
+        )
+        // 180-degree exact rotation can surface negative matrix scale entries.
+        assertEquals(
+            12f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 12f,
+                fontSizeInPt = -12f,
+                xScale = -12f,
+                yScale = -12f
+            ),
+            0.0001f
+        )
+    }
+
+    @Test
+    fun effectiveFontSizePrefersVerticalOverHorizontalScaling() {
+        // Tz 50%: xScale = 5, yScale = 10; w:sz should be 10, not 5.
+        assertEquals(
+            10f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 10f,
+                fontSizeInPt = 10f,
+                xScale = 5f,
+                yScale = 10f
+            ),
+            0.0001f
+        )
+    }
+
+    @Test
+    fun effectiveFontSizeFallsBackToTruncatedAndRawTf() {
+        assertEquals(
+            10f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 10.9f,
+                fontSizeInPt = 10f,
+                xScale = 0f,
+                yScale = 0f
+            ),
+            0.0001f
+        )
+        assertEquals(
+            10.9f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 10.9f,
+                fontSizeInPt = 0f,
+                xScale = 0f,
+                yScale = 0f
+            ),
+            0.0001f
+        )
+    }
+
+    @Test
+    fun effectiveFontSizeRejectsNonFiniteValues() {
+        assertEquals(
+            0f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = Float.NaN,
+                fontSizeInPt = Float.POSITIVE_INFINITY,
+                xScale = Float.NaN,
+                yScale = Float.NEGATIVE_INFINITY
+            ),
+            0.0001f
+        )
+        assertEquals(
+            0f,
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = 0f,
+                fontSizeInPt = 0f,
+                xScale = 0f,
+                yScale = 0f
+            ),
+            0.0001f
+        )
+    }
 }

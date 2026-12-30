@@ -667,26 +667,20 @@ object PdfToDocx {
         val bold = PdfFontStyle.isBold(fontName, fontWeight)
         val italic = PdfFontStyle.isItalic(fontName, italicAngle)
 
-        // PDFBox-Android 2.0.27 stores TextPosition.fontSizePt as an int:
-        // (int) (fontSize * textMatrix.getScalingFactorX()), truncating 8.9664 pt to
-        // 8 pt and 10.959 pt to 10 pt. Use the same float formula via getFontSize()
-        // and getXScale() so the effective point size is preserved.
+        // PDFBox-Android 2.0.27 TextPosition exposes raw values that are easy to
+        // misread: fontSize is only the Tf operand, while getXScale()/getYScale()
+        // come from the text rendering matrix (parameters * Tm * CTM) and already
+        // include that font size (and tolerate rotation). They are effective point
+        // sizes, not multipliers, so do not multiply them by fontSize again.
+        // Prefer yScale so horizontal scaling (Tz) does not inflate w:sz; fallback
+        // to xScale, then the int-truncated fontSizeInPt, then raw fontSize.
         val rawSize = try {
-            val baseSize = position.fontSize
-            val xScale = position.xScale
-            val effective = if (baseSize.isFinite() && baseSize > 0f &&
-                xScale.isFinite() && xScale > 0f
-            ) {
-                baseSize * xScale
-            } else {
-                0f
-            }
-            if (effective.isFinite() && effective > 0f) {
-                effective
-            } else {
-                val sizeInPt = position.fontSizeInPt
-                if (sizeInPt.isFinite() && sizeInPt > 0f) sizeInPt else baseSize
-            }
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = position.fontSize,
+                fontSizeInPt = position.fontSizeInPt,
+                xScale = position.xScale,
+                yScale = position.yScale
+            )
         } catch (e: Exception) {
             0f
         }
