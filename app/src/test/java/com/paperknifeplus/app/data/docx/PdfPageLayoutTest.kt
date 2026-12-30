@@ -132,4 +132,126 @@ class PdfPageLayoutTest {
         assertTrue("both words should be preserved", alphaIndex >= 0 && betaIndex >= 0)
         assertTrue("reading order should be left to right", alphaIndex < betaIndex)
     }
+
+    @Test
+    fun placesFigureBetweenTextBlocksSingleColumn() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = 100000L,
+            heightEmu = 80000L
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 100f, top = 190f, right = 400f, bottom = 250f),
+            image = image
+        )
+        val words = listOf(
+            word("Above one", 50f, 290f, 100f),
+            word("Above two", 50f, 290f, 150f),
+            word("Below", 50f, 290f, 300f)
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            listOf(figure),
+            pageWidth,
+            pageHeight
+        )
+
+        val imageIndex = blocks.indexOfFirst { it is DocxBlock.Image }
+        assertTrue("expected exactly one image block", imageIndex >= 0)
+        assertTrue(
+            "expected exactly one image block",
+            blocks.count { it is DocxBlock.Image } == 1
+        )
+        assertTrue(
+            "expected leading paragraph above figure",
+            blocks.first() is DocxBlock.Paragraph
+        )
+        assertTrue(
+            "expected trailing paragraph below figure",
+            blocks.last() is DocxBlock.Paragraph
+        )
+
+        val aboveText = blocks.subList(0, imageIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        val belowText = blocks.subList(imageIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue("above text should precede figure", aboveText.contains("Above one"))
+        assertTrue("above text should contain second line", aboveText.contains("Above two"))
+        assertFalse("above text should not contain below text", aboveText.contains("Below"))
+        assertTrue("below text should follow figure", belowText.contains("Below"))
+        assertFalse("below text should not contain above text", belowText.contains("Above"))
+
+        val imageBlock = blocks[imageIndex] as DocxBlock.Image
+        assertTrue("figure image should be preserved", imageBlock.image === image)
+    }
+
+    @Test
+    fun placesFigureInRightColumnOrder() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = 100000L,
+            heightEmu = 80000L
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 330f, top = 140f, right = 550f, bottom = 220f),
+            image = image
+        )
+        val words = mutableListOf<PdfWord>()
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        for (index in leftLabels.indices) {
+            words.add(word(leftLabels[index], 50f, 290f, 100f + index * 12f))
+        }
+        val rightAbove = listOf("Right above one", "Right above two")
+        for (index in rightAbove.indices) {
+            words.add(word(rightAbove[index], 322f, 562f, 100f + index * 12f))
+        }
+        val rightBelow = listOf("Right below one", "Right below two")
+        for (index in rightBelow.indices) {
+            words.add(word(rightBelow[index], 322f, 562f, 240f + index * 12f))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            listOf(figure),
+            pageWidth,
+            pageHeight
+        )
+
+        val imageIndex = blocks.indexOfFirst { it is DocxBlock.Image }
+        assertTrue("expected image block", imageIndex >= 0)
+        assertTrue(
+            "expected exactly one image block",
+            blocks.count { it is DocxBlock.Image } == 1
+        )
+
+        fun firstParagraphIndexContaining(text: String): Int {
+            return blocks.indexOfFirst { block ->
+                block is DocxBlock.Paragraph && paragraphText(block.paragraph).contains(text)
+            }
+        }
+
+        val leftIndex = firstParagraphIndexContaining("Left")
+        val rightAboveIndex = firstParagraphIndexContaining("Right above")
+        val rightBelowIndex = firstParagraphIndexContaining("Right below")
+        assertTrue("left column text missing", leftIndex >= 0)
+        assertTrue("right column text above figure missing", rightAboveIndex >= 0)
+        assertTrue("right column text below figure missing", rightBelowIndex >= 0)
+        assertTrue("left column should precede right column", leftIndex < rightAboveIndex)
+        assertTrue(
+            "right column text above figure should precede image",
+            rightAboveIndex < imageIndex
+        )
+        assertTrue("image should follow left column", leftIndex < imageIndex)
+        assertTrue(
+            "right column text below figure should follow image",
+            imageIndex < rightBelowIndex
+        )
+        val imageBlock = blocks[imageIndex] as DocxBlock.Image
+        assertTrue("figure image should be preserved", imageBlock.image === image)
+    }
 }

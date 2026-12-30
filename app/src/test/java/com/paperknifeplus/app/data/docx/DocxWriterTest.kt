@@ -319,6 +319,64 @@ class DocxWriterTest {
         assertFalse(plainParagraphXml.contains("w:jc"))
     }
 
+    @Test
+    fun writesMixedParagraphAndImageBlocksInReadingOrder() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val image = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 914400L,
+            heightEmu = 457200L
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Before image")))
+                        ),
+                        DocxBlock.Image(image),
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "After image")))
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val mediaJpg = entries["word/media/image1.jpg"]
+        assertNotNull(mediaJpg)
+        assertArrayEquals(jpgBytes, mediaJpg!!)
+
+        val relsXml = String(entries["word/_rels/document.xml.rels"]!!, Charsets.UTF_8)
+        assertTrue(relsXml.contains("Target=\"media/image1.jpg\""))
+        val contentTypesXml = String(entries["[Content_Types].xml"]!!, Charsets.UTF_8)
+        assertTrue(contentTypesXml.contains("Extension=\"jpg\" ContentType=\"image/jpeg\""))
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val beforeIndex = documentXml.indexOf("Before image")
+        val drawingIndex = documentXml.indexOf("<w:drawing>")
+        val afterIndex = documentXml.indexOf("After image")
+        assertTrue("before paragraph missing", beforeIndex >= 0)
+        assertTrue("drawing missing", drawingIndex >= 0)
+        assertTrue("after paragraph missing", afterIndex >= 0)
+        assertTrue("before paragraph should precede image", beforeIndex < drawingIndex)
+        assertTrue("image should precede after paragraph", drawingIndex < afterIndex)
+    }
+
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
         val entries = LinkedHashMap<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { stream ->

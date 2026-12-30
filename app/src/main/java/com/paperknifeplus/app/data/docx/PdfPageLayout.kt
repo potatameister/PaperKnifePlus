@@ -28,6 +28,12 @@ data class PdfRectBox(
     val bottom: Float
 )
 
+/** A figure region paired with the image that should be inserted for it. */
+data class PdfFigureBox(
+    val rect: PdfRectBox,
+    val image: DocxImage
+)
+
 /**
  * Pure-Kotlin layout pass that turns positioned PDF words into
  * [DocxParagraph]s: it drops words inside figure regions before grouping,
@@ -94,6 +100,44 @@ object PdfPageLayout {
         val bottom: Float
     )
 
+    private data class Figure(
+        val rect: Rect,
+        val image: DocxImage
+    )
+
+    private sealed class FlowItem {
+        abstract val top: Float
+        abstract val left: Float
+
+        data class Text(val segment: Segment) : FlowItem() {
+            override val top: Float get() = segment.top
+            override val left: Float get() = segment.left
+        }
+
+        data class FigureItem(val figure: Figure) : FlowItem() {
+            override val top: Float get() = figure.rect.top
+            override val left: Float get() = figure.rect.left
+        }
+    }
+
+    private sealed class SpanItem {
+        abstract val top: Float
+        abstract val bottom: Float
+        abstract val left: Float
+
+        data class Text(val segments: List<Segment>) : SpanItem() {
+            override val top: Float get() = segments.minOf { it.top }
+            override val bottom: Float get() = segments.maxOf { it.bottom }
+            override val left: Float get() = segments.minOf { it.left }
+        }
+
+        data class FigureItem(val figure: Figure) : SpanItem() {
+            override val top: Float get() = figure.rect.top
+            override val bottom: Float get() = figure.rect.bottom
+            override val left: Float get() = figure.rect.left
+        }
+    }
+
     fun buildParagraphs(
         words: List<PdfWord>,
         figures: List<PdfRectBox>,
@@ -140,6 +184,246 @@ object PdfPageLayout {
             )
         }
         return paragraphs
+    }
+
+    fun buildBlocks(
+        words: List<PdfWord>,
+        figures: List<PdfFigureBox>,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxBlock> {
+        val sanitizedWords = sanitizeWords(words)
+        val sanitizedFigures = sanitizeFigureBoxes(figures)
+        val figureRects = sanitizedFigures.map { it.rect }
+        val kept = if (figureRects.isEmpty()) {
+            sanitizedWords
+        } else {
+            sanitizedWords.filter { word -> !isInsideAnyFigure(word, figureRects) }
+        }
+        val segments = if (kept.isEmpty()) emptyList() else buildSegments(kept)
+        if (segments.isEmpty()) {
+            if (sanitizedFigures.isEmpty()) return emptyList()
+            return sanitizedFigures
+                .sortedWith(compareBy<Figure> { it.rect.top }.thenBy { it.rect.left })
+                .map { DocxBlock.Image(it.image) }
+        }
+
+        val contentLeft = segments.minOf { it.left }
+        val contentRight = segments.maxOf { it.right }
+        val split = detectColumnSplit(segments, contentLeft, contentRight)
+        return if (split == null) {
+            buildSingleColumnBlocks(
+                segments,
+                sanitizedFigures,
+                contentLeft,
+                contentRight,
+                pageWidthPt,
+                pageHeightPt
+            )
+        } else {
+            buildTwoColumnBlocks(
+                segments,
+                sanitizedFigures,
+                split,
+                contentLeft,
+                contentRight,
+                pageWidthPt,
+                pageHeightPt
+            )
+        }
+    }
+
+    private fun buildSingleColumnBlocks(
+        segments: List<Segment>,
+        figures: List<Figure>,
+        contentLeft: Float,
+        contentRight: Float,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxBlock> {
+        val items = ArrayList<FlowItem>(segments.size + figures.size)
+        for (segment in segments) items.add(FlowItem.Text(segment))
+        for (figure in figures) items.add(FlowItem.FigureItem(figure))
+        items.sortWith(compareBy<FlowItem> { it.top }.thenBy { it.left })
+
+        val blocks = ArrayList<DocxBlock>()
+        val pending = ArrayList<Segment>()
+        for (item in items) {
+            when (item) {
+                is FlowItem.Text -> pending.add(item.segment)
+                is FlowItem.FigureItem -> {
+                    appendTextBlocks(
+                        blocks,
+                        pending,
+                        contentLeft,
+                        contentRight,
+                        pageWidthPt,
+                        pageHeightPt
+                    )
+                    blocks.add(DocxBlock.Image(item.figure.image))
+                }
+            }
+        }
+        appendTextBlocks(
+            blocks,
+            pending,
+            contentLeft,
+            contentRight,
+            pageWidthPt,
+            pageHeightPt
+        )
+        return blocks
+    }
+
+    private fun buildTwoColumnBlocks(
+        segments: List<Segment>,
+        figures: List<Figure>,
+        split: Float,
+        contentLeft: Float,
+        contentRight: Float,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxBlock> {
+        val spanningSegments = ArrayList<Segment>()
+        val nonSpanningSegments = ArrayList<Segment>()
+        for (segment in segments) {
+            if (segment.left < split - 1f && segment.right > split + 1f) {
+                spanningSegments.add(segment)
+            } else {
+                nonSpanningSegments.add(segment)
+            }
+        }
+
+        val spanItems = ArrayList<SpanItem>()
+        for (group in buildSpanGroups(spanningSegments)) {
+            spanItems.add(SpanItem.Text(group))
+        }
+        val spanningFigures = ArrayList<Figure>()
+        val nonSpanningFigures = ArrayList<Figure>()
+        for (figure in figures) {
+            if (figure.rect.left < split - 1f && figure.rect.right > split + 1f) {
+                spanningFigures.add(figure)
+            } else {
+                nonSpanningFigures.add(figure)
+            }
+        }
+        for (figure in spanningFigures) {
+            spanItems.add(SpanItem.FigureItem(figure))
+        }
+        spanItems.sortWith(
+            compareBy<SpanItem> { it.top }
+                .thenBy { if (it is SpanItem.FigureItem) 1 else 0 }
+                .thenBy { it.left }
+        )
+
+        val spanBottoms = spanItems.map { it.bottom }
+        val bandCount = spanItems.size + 1
+        val bands = Array(bandCount) {
+            arrayOf(ArrayList<FlowItem>(), ArrayList<FlowItem>())
+        }
+        for (segment in nonSpanningSegments) {
+            val col = if (segment.centerX < split) 0 else 1
+            val bandId = bandFor(segment.top, spanBottoms, bandCount)
+            bands[bandId][col].add(FlowItem.Text(segment))
+        }
+        for (figure in nonSpanningFigures) {
+            val centerX = (figure.rect.left + figure.rect.right) * 0.5f
+            val col = if (centerX < split) 0 else 1
+            val bandId = bandFor(figure.rect.top, spanBottoms, bandCount)
+            bands[bandId][col].add(FlowItem.FigureItem(figure))
+        }
+
+        val blocks = ArrayList<DocxBlock>()
+        for (band in 0 until bandCount) {
+            for (col in 0..1) {
+                val bandItems = bands[band][col]
+                if (bandItems.isEmpty()) continue
+                val sorted = bandItems.sortedWith(
+                    compareBy<FlowItem> { it.top }.thenBy { it.left }
+                )
+                val leftBound = if (col == 0) contentLeft else split
+                val rightBound = if (col == 0) split else contentRight
+                val pending = ArrayList<Segment>()
+                for (item in sorted) {
+                    when (item) {
+                        is FlowItem.Text -> pending.add(item.segment)
+                        is FlowItem.FigureItem -> {
+                            appendTextBlocks(
+                                blocks,
+                                pending,
+                                leftBound,
+                                rightBound,
+                                pageWidthPt,
+                                pageHeightPt
+                            )
+                            blocks.add(DocxBlock.Image(item.figure.image))
+                        }
+                    }
+                }
+                appendTextBlocks(
+                    blocks,
+                    pending,
+                    leftBound,
+                    rightBound,
+                    pageWidthPt,
+                    pageHeightPt
+                )
+            }
+            if (band < spanItems.size) {
+                when (val span = spanItems[band]) {
+                    is SpanItem.Text -> {
+                        val pending = ArrayList(
+                            span.segments.sortedWith(
+                                compareBy<Segment> { it.top }.thenBy { it.left }
+                            )
+                        )
+                        appendTextBlocks(
+                            blocks,
+                            pending,
+                            contentLeft,
+                            contentRight,
+                            pageWidthPt,
+                            pageHeightPt
+                        )
+                    }
+                    is SpanItem.FigureItem -> {
+                        blocks.add(DocxBlock.Image(span.figure.image))
+                    }
+                }
+            }
+        }
+        return blocks
+    }
+
+    private fun bandFor(top: Float, spanBottoms: List<Float>, bandCount: Int): Int {
+        var bandId = 0
+        for (bottom in spanBottoms) {
+            if (bottom <= top + 1.5f) bandId++
+        }
+        return bandId.coerceIn(0, bandCount - 1)
+    }
+
+    private fun appendTextBlocks(
+        target: MutableList<DocxBlock>,
+        pending: MutableList<Segment>,
+        leftBound: Float,
+        rightBound: Float,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ) {
+        if (pending.isEmpty()) return
+        val lines = pending.map { it.toLine() }
+        pending.clear()
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            lines,
+            pageWidthPt,
+            pageHeightPt,
+            leftBound,
+            rightBound
+        )
+        for (paragraph in paragraphs) {
+            target.add(DocxBlock.Paragraph(paragraph))
+        }
     }
 
     private fun sanitizeWords(words: List<PdfWord>): List<Word> {
@@ -214,6 +498,25 @@ object PdfPageLayout {
             val bottom = max(figure.top, figure.bottom)
             if (right <= left || bottom <= top) continue
             result.add(Rect(left, top, right, bottom))
+        }
+        return result
+    }
+
+    private fun sanitizeFigureBoxes(figures: List<PdfFigureBox>): List<Figure> {
+        val result = ArrayList<Figure>(figures.size)
+        for (box in figures) {
+            val figure = box.rect
+            if (!figure.left.isFinite() || !figure.top.isFinite() ||
+                !figure.right.isFinite() || !figure.bottom.isFinite()
+            ) {
+                continue
+            }
+            val left = min(figure.left, figure.right)
+            val right = max(figure.left, figure.right)
+            val top = min(figure.top, figure.bottom)
+            val bottom = max(figure.top, figure.bottom)
+            if (right <= left || bottom <= top) continue
+            result.add(Figure(Rect(left, top, right, bottom), box.image))
         }
         return result
     }

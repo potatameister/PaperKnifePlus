@@ -31,10 +31,19 @@ data class DocxImage(
     val heightEmu: Long
 )
 
-data class DocxPage(
-    val paragraphs: List<DocxParagraph>,
-    val images: List<DocxImage> = emptyList()
-)
+sealed class DocxBlock {
+    data class Paragraph(val paragraph: DocxParagraph) : DocxBlock()
+    data class Image(val image: DocxImage) : DocxBlock()
+}
+
+data class DocxPage(val blocks: List<DocxBlock>) {
+    constructor(
+        paragraphs: List<DocxParagraph>,
+        images: List<DocxImage> = emptyList()
+    ) : this(
+        paragraphs.map { DocxBlock.Paragraph(it) } + images.map { DocxBlock.Image(it) }
+    )
+}
 
 data class DocxDocument(
     val pages: List<DocxPage>,
@@ -90,17 +99,20 @@ object DocxWriter {
         var nextImageNumber = 1
 
         for (page in document.pages) {
-            for (image in page.images) {
-                val extension = normalizeExtension(image.extension)
-                images.add(
-                    ImageEntry(
-                        relId = "rId${nextRelId++}",
-                        documentPrId = nextDocPrId++,
-                        fileName = "image${nextImageNumber++}.$extension",
-                        extension = extension,
-                        image = image
+            for (block in page.blocks) {
+                if (block is DocxBlock.Image) {
+                    val image = block.image
+                    val extension = normalizeExtension(image.extension)
+                    images.add(
+                        ImageEntry(
+                            relId = "rId${nextRelId++}",
+                            documentPrId = nextDocPrId++,
+                            fileName = "image${nextImageNumber++}.$extension",
+                            extension = extension,
+                            image = image
+                        )
                     )
-                )
+                }
             }
         }
         val stylesRelId = "rId${nextRelId++}"
@@ -222,11 +234,15 @@ object DocxWriter {
                 if (pageIndex > 0) {
                     append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>")
                 }
-                for (paragraph in page.paragraphs) {
-                    append(buildParagraph(paragraph))
-                }
-                repeat(page.images.size) {
-                    append(buildImageParagraph(images[imageIndex++]))
+                for (block in page.blocks) {
+                    when (block) {
+                        is DocxBlock.Paragraph -> append(buildParagraph(block.paragraph))
+                        is DocxBlock.Image -> {
+                            if (imageIndex < images.size) {
+                                append(buildImageParagraph(images[imageIndex++]))
+                            }
+                        }
+                    }
                 }
             }
 

@@ -85,7 +85,7 @@ object PdfToDocx {
                 null
             }
             if (page == null) {
-                pages.add(DocxPage(paragraphs = emptyList()))
+                pages.add(DocxPage(blocks = emptyList()))
                 onProgress?.invoke(pageIndex + 1, pageCount)
                 continue
             }
@@ -109,28 +109,35 @@ object PdfToDocx {
             val rotation = ((page.rotation % 360) + 360) % 360
             val displayW = widthPt
             val displayH = heightPt
-            val figureBoxes = figureRegions.mapNotNull { region ->
-                mapDisplayRectToTextSpace(region.rect, displayW, displayH, rotation)
+            val figureBlocks = figureRegions.mapNotNull { region ->
+                mapDisplayRectToTextSpace(region.rect, displayW, displayH, rotation)?.let { rect ->
+                    PdfFigureBox(rect, region.image)
+                }
             }
-            val paragraphs = extractParagraphs(
+            val textBlocks = extractBlocks(
                 document,
                 pageIndex + 1,
                 widthPt,
                 heightPt,
-                figureBoxes
+                figureBlocks
             )
-            val images = if (figureRegions.isNotEmpty()) {
-                figureRegions.map { it.image }
-            } else {
-                try {
+            val blocks = if (figureRegions.isEmpty()) {
+                val legacyImages = try {
                     extractImages(page, maxImageWidthEmu, maxImageHeightEmu)
                 } catch (o: OutOfMemoryError) {
                     emptyList<DocxImage>()
                 } catch (e: Exception) {
                     emptyList<DocxImage>()
                 }
+                if (legacyImages.isEmpty()) {
+                    textBlocks
+                } else {
+                    textBlocks + legacyImages.map { DocxBlock.Image(it) }
+                }
+            } else {
+                textBlocks
             }
-            pages.add(DocxPage(paragraphs = paragraphs, images = images))
+            pages.add(DocxPage(blocks = blocks))
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
 
@@ -229,13 +236,13 @@ object PdfToDocx {
         )
     }
 
-    private fun extractParagraphs(
+    private fun extractBlocks(
         document: PDDocument,
         pageNumber: Int,
         pageWidthPt: Float,
         pageHeightPt: Float,
-        figureBoxes: List<PdfRectBox>
-    ): List<DocxParagraph> {
+        figures: List<PdfFigureBox>
+    ): List<DocxBlock> {
         val collector = WordCollector()
         collector.sortByPosition = true
         collector.startPage = pageNumber
@@ -245,9 +252,9 @@ object PdfToDocx {
         } catch (e: Exception) {
             // Keep whatever words were collected before the failure.
         }
-        return PdfPageLayout.buildParagraphs(
+        return PdfPageLayout.buildBlocks(
             collector.words,
-            figureBoxes,
+            figures,
             pageWidthPt,
             pageHeightPt
         )
