@@ -28,6 +28,10 @@ object PdfTextLayout {
 
     private const val DEFAULT_FONT_SIZE = 11f
     private const val LINE_HEIGHT_FACTOR = 1.2f
+    // Slight global line-height tightening compensates for Word reflow adding
+    // 1-3 wrapped lines that otherwise overflow two-column pages (~15-23pt).
+    // Source pitch 9.9626pt (199 twips) maps to 194 twips.
+    private const val LINE_SPACING_TIGHTEN_FACTOR = 0.975f
     private const val PARAGRAPH_GAP_FACTOR = 1.6f
     private const val MAX_INDENT_TWIPS = 2880
     private const val MAX_SPACE_AFTER_TWIPS = 1440
@@ -551,7 +555,9 @@ object PdfTextLayout {
             (diffs[mid - 1] + diffs[mid]) / 2f
         }
         if (!pitch.isFinite() || pitch <= 0f) return 0
-        return (pitch * 20f).roundToInt().coerceIn(120, 960)
+        return (pitch * 20f * LINE_SPACING_TIGHTEN_FACTOR)
+            .roundToInt()
+            .coerceIn(120, 960)
     }
 
     private fun buildMonospaceGroupRuns(target: MutableList<DocxRun>, group: List<Line>) {

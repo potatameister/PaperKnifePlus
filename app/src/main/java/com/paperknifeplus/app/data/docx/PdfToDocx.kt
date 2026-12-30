@@ -335,7 +335,8 @@ object PdfToDocx {
             // of the page back to roughly 75% usable, while keeping content-side
             // margins (left/top) and at least the minimum margin on the other side.
             val usableWidthPt = pageWidthPt - leftPt - rightPt
-            if (usableWidthPt < 0.6f * pageWidthPt) {
+            val sparseWidth = usableWidthPt < 0.6f * pageWidthPt
+            if (sparseWidth) {
                 val targetWidthPt = 0.75f * pageWidthPt
                 if (leftPt + minMarginPt <= pageWidthPt - targetWidthPt) {
                     val newRightPt = maxOf(
@@ -346,7 +347,8 @@ object PdfToDocx {
                 }
             }
             val usableHeightPt = pageHeightPt - topPt - bottomPt
-            if (usableHeightPt < 0.6f * pageHeightPt) {
+            val sparseHeight = usableHeightPt < 0.6f * pageHeightPt
+            if (sparseHeight) {
                 val targetHeightPt = 0.75f * pageHeightPt
                 if (topPt + minMarginPt <= pageHeightPt - targetHeightPt) {
                     val newBottomPt = maxOf(
@@ -354,6 +356,16 @@ object PdfToDocx {
                         pageHeightPt - topPt - targetHeightPt
                     )
                     if (newBottomPt < bottomPt) bottomPt = newBottomPt
+                }
+            }
+
+            // Dense groups gain ~7pt of usable height to align the first
+            // baseline with the source; sparse groups stay unchanged.
+            if (!sparseWidth && !sparseHeight) {
+                topPt = maxOf(18f, topPt - 5f)
+                bottomPt = maxOf(18f, bottomPt - 2f)
+                if (topPt + bottomPt > pageHeightPt - 18f) {
+                    bottomPt = maxOf(18f, pageHeightPt - 18f - topPt)
                 }
             }
 

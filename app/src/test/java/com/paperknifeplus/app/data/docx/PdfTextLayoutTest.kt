@@ -201,7 +201,7 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.JUSTIFY, paragraph.alignment)
         assertEquals(0, paragraph.indentLeftTwips)
         assertEquals(240, paragraph.firstLineIndentTwips)
-        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(195, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -237,7 +237,27 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        assertEquals(220, paragraph.lineSpacingTwips)
+        // 11pt pitch = 220 twips; tightening gives 214.5, rounded to 215.
+        assertEquals(215, paragraph.lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
+    }
+
+    @Test
+    fun lineSpacingTighteningMapsSourcePitchTo194Twips() {
+        // Two-column source pitch 9.9626pt = 199.252 twips; 0.975x -> 194.27.
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Full width line one", 72f, 540f, 100f, fontSize = 9f),
+                line("Full width line two", 72f, 540f, 109.9626f, fontSize = 9f),
+                line("short last line", 72f, 300f, 119.9252f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(194, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -256,7 +276,7 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.LEFT, paragraph.alignment)
         assertEquals("int x = 0;\nreturn x;", paragraphText(paragraph))
-        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(195, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
         assertTrue(paragraph.runs.all { it.fontFamily == "Courier New" })
     }
@@ -448,8 +468,8 @@ class PdfTextLayoutTest {
             target.firstLineIndentTwips in 235..245
         )
         assertTrue(
-            "line spacing expected 199/200, was ${target.lineSpacingTwips}",
-            target.lineSpacingTwips in 199..200
+            "line spacing expected 194/195, was ${target.lineSpacingTwips}",
+            target.lineSpacingTwips in 194..195
         )
     }
 
