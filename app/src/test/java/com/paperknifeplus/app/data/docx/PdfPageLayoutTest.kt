@@ -1364,4 +1364,129 @@ class PdfPageLayoutTest {
             rightFirstParagraph.spaceBeforeTwips in 800..1300
         )
     }
+
+    @Test
+    fun monospaceCodeAboveTwoColumnBodyStillDetectsSplit() {
+        val words = mutableListOf<PdfWord>()
+        val codeWords = (0 until 12).map { "codeRow$it" }
+        val commentWords = (0 until 12).map { "commentRow$it" }
+        for (index in 0 until 12) {
+            val baseline = 50f + index * 10f
+            words.add(
+                word(
+                    codeWords[index],
+                    54f,
+                    130f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Courier New"
+                )
+            )
+            words.add(
+                word(
+                    commentWords[index],
+                    170f,
+                    460f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Courier New"
+                )
+            )
+        }
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 200f + index * 10f
+            words.add(
+                word(
+                    leftLabels[index],
+                    54f,
+                    293f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+            words.add(
+                word(
+                    rightLabels[index],
+                    317f,
+                    556f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val columnStarts = blocks.filterIsInstance<DocxBlock.ColumnsStart>()
+        assertEquals(
+            "expected one single-column start and one two-column start",
+            2,
+            columnStarts.size
+        )
+        assertEquals(1, columnStarts[0].columns.count)
+        assertEquals(2, columnStarts[1].columns.count)
+        assertTrue(
+            "gutter should come from in-band body segments: ${columnStarts[1].columns.spaceTwips}",
+            columnStarts[1].columns.spaceTwips >= 420
+        )
+
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        assertTrue("two-column start missing", twoColumnStart > 1)
+
+        val spanText = blocks.subList(1, twoColumnStart)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        for (text in codeWords + commentWords) {
+            assertTrue("top code/comment text missing from span: $text", spanText.contains(text))
+        }
+        assertFalse("body text should not be in span", spanText.contains("Left one"))
+        assertFalse("body text should not be in span", spanText.contains("Right one"))
+
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("column break missing", breakIndex > twoColumnStart)
+        val leftText = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        val rightText = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        var previousLeftIndex = -1
+        for (text in leftLabels) {
+            val index = leftText.indexOf(text)
+            assertTrue("left column text missing: $text", index >= 0)
+            assertTrue("left column text out of order: $text", index > previousLeftIndex)
+            previousLeftIndex = index
+        }
+        var previousRightIndex = -1
+        for (text in rightLabels) {
+            val index = rightText.indexOf(text)
+            assertTrue("right column text missing: $text", index >= 0)
+            assertTrue("right column text out of order: $text", index > previousRightIndex)
+            previousRightIndex = index
+        }
+        assertFalse("left column should not contain right text", leftText.contains("Right"))
+        assertFalse("right column should not contain left text", rightText.contains("Left"))
+        assertEquals(
+            "expected no third ColumnsStart",
+            1,
+            columnStarts.count { it.columns.count == 1 }
+        )
+        assertEquals(
+            "expected no third ColumnsStart",
+            1,
+            columnStarts.count { it.columns.count == 2 }
+        )
+    }
 }

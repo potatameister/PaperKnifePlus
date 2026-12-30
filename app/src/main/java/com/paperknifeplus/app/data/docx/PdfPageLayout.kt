@@ -1655,6 +1655,28 @@ object PdfPageLayout {
         contentLeft: Float,
         contentRight: Float
     ): Float? {
+        val nonMonospaceSegments = segments.filter { !isMonospaceSegment(it) }
+        val nonMonospaceSplit = detectColumnSplitForSegments(
+            nonMonospaceSegments,
+            contentLeft,
+            contentRight
+        )
+        if (nonMonospaceSplit != null) return nonMonospaceSplit
+        return detectColumnSplitForSegments(segments, contentLeft, contentRight)
+    }
+
+    private fun isMonospaceSegment(segment: Segment): Boolean {
+        val runs = segment.runs.filter { it.text.isNotBlank() }
+        if (runs.isEmpty()) return false
+        val monoCount = runs.count { isMonospaceRun(it) }
+        return monoCount > 0 && (monoCount == runs.size || monoCount * 2 > runs.size)
+    }
+
+    private fun detectColumnSplitForSegments(
+        segments: List<Segment>,
+        contentLeft: Float,
+        contentRight: Float
+    ): Float? {
         if (!contentLeft.isFinite() || !contentRight.isFinite()) return null
         val contentWidth = contentRight - contentLeft
         if (contentWidth < 180f) return null
