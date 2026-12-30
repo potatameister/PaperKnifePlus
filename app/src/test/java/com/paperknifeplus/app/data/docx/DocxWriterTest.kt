@@ -725,8 +725,16 @@ class DocxWriterTest {
         assertEquals("2", cols.getAttributeNS(NS_W, "num"))
         assertEquals("480", cols.getAttributeNS(NS_W, "space"))
 
-        assertEquals(0, columnBreakCount(paragraphs[1]))
-        assertEquals(1, columnBreakCount(paragraphs[2]))
+        assertEquals(1, columnBreakCount(paragraphs[1]))
+        assertEquals(0, columnBreakCount(paragraphs[2]))
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(
+            documentXml.contains(
+                "<w:p><w:r><w:t xml:space=\"preserve\">Left column</w:t></w:r>" +
+                    "<w:r><w:br w:type=\"column\"/></w:r></w:p>"
+            )
+        )
     }
 
     @Test
@@ -794,6 +802,9 @@ class DocxWriterTest {
             pages = listOf(
                 DocxPage(
                     blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Left of image")))
+                        ),
                         DocxBlock.ColumnBreak,
                         DocxBlock.Image(image)
                     )
@@ -814,10 +825,77 @@ class DocxWriterTest {
 
         val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
         val paragraphs = directChildren(body, "p")
-        assertEquals(1, paragraphs.size)
-        val imageParagraph = paragraphs[0]
-        assertEquals(1, columnBreakCount(imageParagraph))
+        assertEquals(2, paragraphs.size)
+        val leftParagraph = paragraphs[0]
+        val imageParagraph = paragraphs[1]
+        assertEquals("Left of image", leftParagraph.textContent)
+        assertEquals(1, columnBreakCount(leftParagraph))
+        assertEquals(0, columnBreakCount(imageParagraph))
         assertEquals(1, imageParagraph.getElementsByTagNameNS(NS_W, "drawing").length)
+    }
+
+    @Test
+    fun columnBreakStaysOutOfNextParagraphWithSpaceBefore() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Left")))
+                        ),
+                        DocxBlock.ColumnBreak,
+                        DocxBlock.Paragraph(
+                            DocxParagraph(
+                                runs = listOf(DocxRun(text = "Right")),
+                                spaceBeforeTwips = 1200
+                            )
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        val parsed = parseXml(documentBytes!!)
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val paragraphs = directChildren(body, "p")
+        assertEquals(2, paragraphs.size)
+        assertEquals("Left", paragraphs[0].textContent)
+        assertEquals("Right", paragraphs[1].textContent)
+        assertEquals(1, columnBreakCount(paragraphs[0]))
+        assertEquals(0, columnBreakCount(paragraphs[1]))
+        assertEquals(1, columnBreakCount(body))
+
+        val leftIndex = documentXml.indexOf("Left")
+        val leftStart = documentXml.lastIndexOf("<w:p>", leftIndex)
+        val leftEnd = documentXml.indexOf("</w:p>", leftIndex) + "</w:p>".length
+        val leftXml = documentXml.substring(leftStart, leftEnd)
+        assertTrue(
+            "Left paragraph should end with column break run: $leftXml",
+            leftXml.endsWith("<w:r><w:br w:type=\"column\"/></w:r></w:p>")
+        )
+
+        val rightIndex = documentXml.indexOf("Right")
+        val rightStart = documentXml.lastIndexOf("<w:p>", rightIndex)
+        val rightEnd = documentXml.indexOf("</w:p>", rightIndex) + "</w:p>".length
+        val rightXml = documentXml.substring(rightStart, rightEnd)
+        assertTrue(
+            "Right paragraph should keep spaceBefore: $rightXml",
+            rightXml.contains("<w:spacing w:before=\"1200\"")
+        )
+        assertFalse(
+            "Right paragraph must not contain column break: $rightXml",
+            rightXml.contains("w:type=\"column\"")
+        )
     }
 
     @Test
@@ -1111,6 +1189,128 @@ class DocxWriterTest {
         assertEquals("1300", finalPgMar.getAttributeNS(NS_W, "right"))
         assertEquals("1400", finalPgMar.getAttributeNS(NS_W, "bottom"))
         assertEquals("1500", finalPgMar.getAttributeNS(NS_W, "left"))
+    }
+
+    @Test
+    fun keepsEmptyPageWithDistinctSetup() {
+        val portraitSetup = DocxPageSetup(
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false,
+            margins = DocxMargins(1440, 1080, 1440, 1440)
+        )
+        val landscapeSetup = DocxPageSetup(
+            pageWidthTwips = 15840,
+            pageHeightTwips = 12240,
+            landscape = true,
+            margins = DocxMargins(1200, 1300, 1400, 1500)
+        )
+
+        val middleBlankDocument = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Portrait before")))
+                        )
+                    ),
+                    pageSetup = portraitSetup
+                ),
+                DocxPage(
+                    blocks = emptyList(),
+                    pageSetup = landscapeSetup
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Portrait after")))
+                        )
+                    ),
+                    pageSetup = portraitSetup
+                )
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+
+        val middleOut = ByteArrayOutputStream()
+        DocxWriter.write(middleBlankDocument, middleOut)
+        val middleEntries = unzip(middleOut.toByteArray())
+        val middleBytes = middleEntries["word/document.xml"]
+        assertNotNull(middleBytes)
+        val middleParsed = parseXml(middleBytes!!)
+        val middleSectPrs = middleParsed.getElementsByTagNameNS(NS_W, "sectPr")
+        assertEquals("Expected three sectPr elements", 3, middleSectPrs.length)
+
+        val middleBody = middleParsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val middleParagraphs = directChildren(middleBody, "p")
+        assertEquals(3, middleParagraphs.size)
+        assertEquals("Portrait before", middleParagraphs[0].textContent)
+        assertEquals("", middleParagraphs[1].textContent)
+        assertEquals("Portrait after", middleParagraphs[2].textContent)
+
+        val firstSectPr = middleSectPrs.item(0) as Element
+        assertEquals(0, firstSectPr.getElementsByTagNameNS(NS_W, "type").length)
+        val firstPgSz = firstSectPr.getElementsByTagNameNS(NS_W, "pgSz").item(0) as Element
+        assertEquals("12240", firstPgSz.getAttributeNS(NS_W, "w"))
+        assertEquals("15840", firstPgSz.getAttributeNS(NS_W, "h"))
+        assertEquals("", firstPgSz.getAttributeNS(NS_W, "orient"))
+
+        val landscapeSectPr = middleSectPrs.item(1) as Element
+        val landscapeType = landscapeSectPr.getElementsByTagNameNS(NS_W, "type").item(0) as Element
+        assertEquals("nextPage", landscapeType.getAttributeNS(NS_W, "val"))
+        val landscapePgSz = landscapeSectPr.getElementsByTagNameNS(NS_W, "pgSz").item(0) as Element
+        assertEquals("15840", landscapePgSz.getAttributeNS(NS_W, "w"))
+        assertEquals("12240", landscapePgSz.getAttributeNS(NS_W, "h"))
+        assertEquals("landscape", landscapePgSz.getAttributeNS(NS_W, "orient"))
+
+        val lastSectPr = middleSectPrs.item(2) as Element
+        val lastType = lastSectPr.getElementsByTagNameNS(NS_W, "type").item(0) as Element
+        assertEquals("nextPage", lastType.getAttributeNS(NS_W, "val"))
+        val lastPgSz = lastSectPr.getElementsByTagNameNS(NS_W, "pgSz").item(0) as Element
+        assertEquals("12240", lastPgSz.getAttributeNS(NS_W, "w"))
+        assertEquals("15840", lastPgSz.getAttributeNS(NS_W, "h"))
+
+        val trailingBlankDocument = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Portrait only")))
+                        )
+                    ),
+                    pageSetup = portraitSetup
+                ),
+                DocxPage(
+                    blocks = emptyList(),
+                    pageSetup = landscapeSetup
+                )
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+
+        val trailingOut = ByteArrayOutputStream()
+        DocxWriter.write(trailingBlankDocument, trailingOut)
+        val trailingEntries = unzip(trailingOut.toByteArray())
+        val trailingBytes = trailingEntries["word/document.xml"]
+        assertNotNull(trailingBytes)
+        val trailingParsed = parseXml(trailingBytes!!)
+        val trailingSectPrs = trailingParsed.getElementsByTagNameNS(NS_W, "sectPr")
+        assertEquals("Expected two sectPr elements", 2, trailingSectPrs.length)
+        val trailingBody = trailingParsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val trailingParagraphs = directChildren(trailingBody, "p")
+        assertEquals(1, trailingParagraphs.size)
+        assertEquals("Portrait only", trailingParagraphs[0].textContent)
+        val trailingLandscape = trailingSectPrs.item(1) as Element
+        val trailingType = trailingLandscape.getElementsByTagNameNS(NS_W, "type").item(0) as Element
+        assertEquals("nextPage", trailingType.getAttributeNS(NS_W, "val"))
+        val trailingPgSz = trailingLandscape.getElementsByTagNameNS(NS_W, "pgSz").item(0) as Element
+        assertEquals("15840", trailingPgSz.getAttributeNS(NS_W, "w"))
+        assertEquals("12240", trailingPgSz.getAttributeNS(NS_W, "h"))
+        assertEquals("landscape", trailingPgSz.getAttributeNS(NS_W, "orient"))
     }
 
     private fun pPrXml(documentXml: String, marker: String): String {

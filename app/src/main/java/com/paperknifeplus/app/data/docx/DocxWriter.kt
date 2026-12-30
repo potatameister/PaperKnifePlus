@@ -306,7 +306,21 @@ object DocxWriter {
             for ((sectionIndex, section) in sections.withIndex()) {
                 val emitted = ArrayList<String>()
                 var pendingColumnBreak = false
+                var previousAtomWasColumnBreak = false
                 for (atom in section.atoms) {
+                    if (atom is SectionAtom.ColumnBreak) {
+                        if (!previousAtomWasColumnBreak && !pendingColumnBreak) {
+                            val lastIndex = emitted.lastIndex
+                            if (lastIndex >= 0 && isColumnBreakAttachable(emitted[lastIndex])) {
+                                emitted[lastIndex] = appendColumnBreakAtEnd(emitted[lastIndex])
+                            } else {
+                                pendingColumnBreak = true
+                            }
+                        }
+                        previousAtomWasColumnBreak = true
+                        continue
+                    }
+                    previousAtomWasColumnBreak = false
                     when (atom) {
                         is SectionAtom.Paragraph -> {
                             var xml = buildParagraph(atom.paragraph)
@@ -341,7 +355,7 @@ object DocxWriter {
                             }
                             emitted.add(PAGE_BREAK_PARAGRAPH)
                         }
-                        SectionAtom.ColumnBreak -> pendingColumnBreak = true
+                        SectionAtom.ColumnBreak -> Unit
                     }
                 }
                 if (pendingColumnBreak) {
@@ -386,18 +400,20 @@ object DocxWriter {
         val sections = ArrayList<DocumentSection>()
         val firstSetup = document.pages.firstOrNull()?.pageSetup ?: defaultSetup
         var current = DocumentSection(DocxColumns(), continuous = false, pageSetup = firstSetup)
+        var currentFromDistinctPageSetup = false
         var previousSetup = firstSetup
         document.pages.forEachIndexed { pageIndex, page ->
             val effectiveSetup = page.pageSetup ?: defaultSetup
             var pageStartsWithNewSetup = false
             if (pageIndex > 0) {
                 if (effectiveSetup != previousSetup) {
-                    if (current.atoms.isNotEmpty()) sections.add(current)
+                    sections.add(current)
                     current = DocumentSection(
                         DocxColumns(),
                         continuous = false,
                         pageSetup = effectiveSetup
                     )
+                    currentFromDistinctPageSetup = true
                     pageStartsWithNewSetup = true
                 } else {
                     current.atoms.add(SectionAtom.PageBreak)
@@ -429,6 +445,7 @@ object DocxWriter {
                                 block.continuous,
                                 pageSetup = current.pageSetup
                             )
+                            currentFromDistinctPageSetup = false
                         }
                     }
                     is DocxBlock.ColumnBreak -> current.atoms.add(SectionAtom.ColumnBreak)
@@ -440,7 +457,7 @@ object DocxWriter {
             }
             previousSetup = effectiveSetup
         }
-        if (current.atoms.isNotEmpty() || sections.isEmpty()) {
+        if (current.atoms.isNotEmpty() || sections.isEmpty() || currentFromDistinctPageSetup) {
             sections.add(current)
         }
         return sections
@@ -495,6 +512,26 @@ object DocxWriter {
             }
             append("</w:sectPr>")
         }
+    }
+
+    private fun isColumnBreakAttachable(paragraphXml: String): Boolean {
+        if (paragraphXml == PAGE_BREAK_PARAGRAPH || paragraphXml == COLUMN_BREAK_PARAGRAPH) {
+            return false
+        }
+        return paragraphXml.startsWith("<w:p")
+    }
+
+    private fun appendColumnBreakAtEnd(paragraphXml: String): String {
+        if (paragraphXml == "<w:p/>") {
+            return "<w:p>" + COLUMN_BREAK_RUN + "</w:p>"
+        }
+        val closingIndex = paragraphXml.lastIndexOf("</w:p>")
+        if (closingIndex >= 0) {
+            return paragraphXml.substring(0, closingIndex) +
+                COLUMN_BREAK_RUN +
+                paragraphXml.substring(closingIndex)
+        }
+        return paragraphXml + COLUMN_BREAK_PARAGRAPH
     }
 
     private fun insertColumnBreak(paragraphXml: String): String {
