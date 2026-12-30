@@ -182,4 +182,78 @@ class PdfTextLayoutTest {
         assertEquals(0, paragraphs[0].spaceBeforeTwips)
         assertEquals(0, paragraphs[1].spaceBeforeTwips)
     }
+
+    @Test
+    fun justifiedFirstLineIndentNotRightAligned() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("First line starts indented", 84f, 540f, 100f, fontSize = 9f),
+                line("second continuation line", 72f, 540f, 110f, fontSize = 9f),
+                line("last short line", 72f, 300f, 120f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.JUSTIFY, paragraph.alignment)
+        assertEquals(0, paragraph.indentLeftTwips)
+        assertEquals(240, paragraph.firstLineIndentTwips)
+        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
+    }
+
+    @Test
+    fun bulletParagraphWithHangingIndentStaysLeft() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("\u2022 item text", 60f, 540f, 100f, fontSize = 9f),
+                line("continuation", 72f, 540f, 110f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.LEFT, paragraph.alignment)
+        assertEquals(240, paragraph.indentLeftTwips)
+        assertEquals(-240, paragraph.firstLineIndentTwips)
+    }
+
+    @Test
+    fun lineSpacingFromBaselines() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Full width line one", 72f, 540f, 100f, fontSize = 9f),
+                line("Full width line two", 72f, 540f, 111f, fontSize = 9f),
+                line("short last line", 72f, 300f, 122f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(220, paragraph.lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
+    }
+
+    @Test
+    fun rightAlignedTwoLines() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Right aligned one", 400f, 540f, 100f, fontSize = 9f),
+                line("Right aligned two", 420f, 540f, 110f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.RIGHT, paragraph.alignment)
+        assertEquals("Right aligned one Right aligned two", paragraphText(paragraph))
+    }
 }

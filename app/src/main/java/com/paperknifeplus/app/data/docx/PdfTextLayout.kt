@@ -65,7 +65,9 @@ object PdfTextLayout {
         val lastBaseline: Float,
         val firstFontSize: Float,
         val lastFontSize: Float,
-        val spaceAfterTwips: Int = 0
+        val spaceAfterTwips: Int = 0,
+        val lineSpacingTwips: Int = 0,
+        val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT
     )
 
     fun buildParagraphs(
@@ -103,7 +105,9 @@ object PdfTextLayout {
                 spaceBeforeTwips = 0,
                 spaceAfterTwips = draft.spaceAfterTwips,
                 indentLeftTwips = draft.indentLeftTwips,
-                firstLineIndentTwips = draft.firstLineIndentTwips
+                firstLineIndentTwips = draft.firstLineIndentTwips,
+                lineSpacingTwips = draft.lineSpacingTwips,
+                lineSpacingRule = draft.lineSpacingRule
             )
         }
     }
@@ -278,11 +282,21 @@ object PdfTextLayout {
         val deltaThreshold = max(4f, current.fontSize * 0.5f)
         val currentLooksIndented = current.left - body.left > indentThreshold &&
             current.left - previous.left > deltaThreshold
-        if (currentLooksIndented && !(previous.isMarkerStart && current.left > previous.left)) {
+        if (currentLooksIndented &&
+            !(previous.isMarkerStart && current.left > previous.left) &&
+            !sharesRightEdge(previous, current, body)
+        ) {
             return true
         }
 
         return false
+    }
+
+    private fun sharesRightEdge(previous: Line, current: Line, body: BodyBounds): Boolean {
+        val tol = max(2.5f, max(previous.fontSize, current.fontSize) * 0.25f)
+        val nearMarginTol = max(tol, body.width * 0.04f)
+        return abs(previous.right - current.right) <= tol &&
+            body.right - max(previous.right, current.right) <= nearMarginTol
     }
 
     private fun primaryRun(runs: List<DocxRun>): DocxRun? {
@@ -325,8 +339,29 @@ object PdfTextLayout {
             firstBaseline = firstLine.baseline,
             lastBaseline = lastLine.baseline,
             firstFontSize = firstLine.fontSize,
-            lastFontSize = lastLine.fontSize
+            lastFontSize = lastLine.fontSize,
+            lineSpacingTwips = computeLineSpacingTwips(group),
+            lineSpacingRule = DocxLineRule.EXACT
         )
+    }
+
+    private fun computeLineSpacingTwips(group: List<Line>): Int {
+        if (group.size < 2) return 0
+        val diffs = ArrayList<Float>(group.size - 1)
+        for (index in 1 until group.size) {
+            val diff = group[index].baseline - group[index - 1].baseline
+            if (diff.isFinite() && diff > 0f) diffs.add(diff)
+        }
+        if (diffs.isEmpty()) return 0
+        diffs.sort()
+        val mid = diffs.size / 2
+        val pitch = if (diffs.size % 2 == 1) {
+            diffs[mid]
+        } else {
+            (diffs[mid - 1] + diffs[mid]) / 2f
+        }
+        if (!pitch.isFinite() || pitch <= 0f) return 0
+        return (pitch * 20f).roundToInt().coerceIn(120, 960)
     }
 
     private fun appendJoinerSpace(runs: MutableList<DocxRun>, nextLine: Line) {
@@ -382,8 +417,9 @@ object PdfTextLayout {
         val centerSpread = centers.max() - centers.min()
 
         if (centerSpread <= tol && leftSpread > tol * 1.5f) return DocxAlignment.CENTER
+        if (group.first().isMarkerStart) return DocxAlignment.LEFT
+        if (isJustified(group, body, tol)) return DocxAlignment.JUSTIFY
         if (rightSpread <= tol && leftSpread > tol * 1.5f) return DocxAlignment.RIGHT
-        if (leftSpread <= tol && isJustified(group, body, tol)) return DocxAlignment.JUSTIFY
         return DocxAlignment.LEFT
     }
 
@@ -394,6 +430,8 @@ object PdfTextLayout {
         if (rights.max() - rights.min() > tol) return false
         val maxRight = rights.max()
         val nearMarginTol = max(tol, body.width * 0.04f)
-        return body.right - maxRight <= nearMarginTol
+        if (body.right - maxRight > nearMarginTol) return false
+        val continuationLefts = group.drop(1).map { it.left }
+        return continuationLefts.max() - continuationLefts.min() <= tol
     }
 }

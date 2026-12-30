@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Document
 
 class DocxWriterTest {
 
@@ -377,6 +378,180 @@ class DocxWriterTest {
         assertTrue("image should precede after paragraph", drawingIndex < afterIndex)
     }
 
+    @Test
+    fun writesPerSideMargins() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(runs = listOf(DocxRun(text = "Margins")))
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false,
+            margins = DocxMargins(
+                topTwips = 1440,
+                rightTwips = 1120,
+                bottomTwips = 1320,
+                leftTwips = 1080
+            )
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(
+            documentXml.contains(
+                "<w:pgMar w:top=\"1440\" w:right=\"1120\" w:bottom=\"1320\" w:left=\"1080\"" +
+                    " w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>"
+            )
+        )
+    }
+
+    @Test
+    fun writesParagraphLineSpacing() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Exact spacing")),
+                            lineSpacingTwips = 200,
+                            lineSpacingRule = DocxLineRule.EXACT
+                        ),
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "At least spacing")),
+                            lineSpacingTwips = 240,
+                            lineSpacingRule = DocxLineRule.AT_LEAST
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(documentXml.contains("w:line=\"200\" w:lineRule=\"exact\""))
+        assertTrue(documentXml.contains("w:line=\"240\" w:lineRule=\"atLeast\""))
+    }
+
+    @Test
+    fun writesRuleBlockInOrder() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Before")))
+                        ),
+                        DocxBlock.Rule(thicknessPt = 0.7f),
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "After")))
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val beforeIndex = documentXml.indexOf("Before")
+        val pBdrIndex = documentXml.indexOf("<w:pBdr>")
+        val spacingIndex = documentXml.indexOf(
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>"
+        )
+        val afterIndex = documentXml.indexOf("After")
+        assertTrue("Before paragraph missing", beforeIndex >= 0)
+        assertTrue("pBdr missing", pBdrIndex >= 0)
+        assertTrue("rule spacing missing", spacingIndex >= 0)
+        assertTrue("After paragraph missing", afterIndex >= 0)
+        assertTrue("Before should precede rule", beforeIndex < pBdrIndex)
+        assertTrue("pBdr should precede spacing", pBdrIndex < spacingIndex)
+        assertTrue("spacing should precede After", spacingIndex < afterIndex)
+        assertTrue(
+            documentXml.contains(
+                "<w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"0\" " +
+                    "w:color=\"auto\"/></w:pBdr>"
+            )
+        )
+        assertTrue(
+            documentXml.contains(
+                "<w:p><w:pPr><w:pBdr>"
+            )
+        )
+        assertFalse(documentXml.contains("<w:drawing>"))
+    }
+
+    @Test
+    fun writesRunLineBreaksAndTabs() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "line1\nline2\tX"))
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        val parsed = parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(
+            documentXml.contains(
+                "<w:t xml:space=\"preserve\">line1</w:t>" +
+                    "<w:br/>" +
+                    "<w:t xml:space=\"preserve\">line2</w:t>" +
+                    "<w:tab/>" +
+                    "<w:t xml:space=\"preserve\">X</w:t>"
+            )
+        )
+        val textNodes = parsed.getElementsByTagNameNS(
+            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+            "t"
+        )
+        for (i in 0 until textNodes.length) {
+            val content = textNodes.item(i).textContent ?: ""
+            assertFalse("w:t must not contain newline", content.contains('\n'))
+            assertFalse("w:t must not contain carriage return", content.contains('\r'))
+        }
+    }
+
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
         val entries = LinkedHashMap<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { stream ->
@@ -391,10 +566,10 @@ class DocxWriterTest {
         return entries
     }
 
-    private fun parseXml(bytes: ByteArray) {
+    private fun parseXml(bytes: ByteArray): Document {
         val factory = DocumentBuilderFactory.newInstance()
         factory.isNamespaceAware = true
         val builder = factory.newDocumentBuilder()
-        builder.parse(ByteArrayInputStream(bytes))
+        return builder.parse(ByteArrayInputStream(bytes))
     }
 }

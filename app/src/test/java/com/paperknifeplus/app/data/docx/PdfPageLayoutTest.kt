@@ -1,5 +1,6 @@
 package com.paperknifeplus.app.data.docx
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -253,5 +254,93 @@ class PdfPageLayoutTest {
         )
         val imageBlock = blocks[imageIndex] as DocxBlock.Image
         assertTrue("figure image should be preserved", imageBlock.image === image)
+    }
+
+    @Test
+    fun placesHorizontalRuleBetweenParagraphsSingleColumn() {
+        val words = listOf(
+            word("Above text", 100f, 300f, 80f),
+            word("Below text", 100f, 300f, 310f)
+        )
+        val ruleBox = PdfRuleBox(
+            rect = PdfRectBox(left = 100f, top = 190f, right = 500f, bottom = 192f),
+            thicknessPt = 0.7f
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            listOf(ruleBox)
+        )
+
+        assertEquals(3, blocks.size)
+        val above = blocks[0]
+        assertTrue("expected paragraph above rule", above is DocxBlock.Paragraph)
+        assertTrue(
+            "above paragraph should contain above text",
+            paragraphText((above as DocxBlock.Paragraph).paragraph).contains("Above text")
+        )
+        val ruleBlock = blocks[1]
+        assertTrue("expected rule block in the middle", ruleBlock is DocxBlock.Rule)
+        val rule = ruleBlock as DocxBlock.Rule
+        assertTrue("rule thickness should be preserved", kotlin.math.abs(rule.thicknessPt - 0.7f) <= 0.001f)
+        assertEquals(0, rule.indentLeftTwips)
+        assertEquals(0, rule.indentRightTwips)
+        val below = blocks[2]
+        assertTrue("expected paragraph below rule", below is DocxBlock.Paragraph)
+        assertTrue(
+            "below paragraph should contain below text",
+            paragraphText((below as DocxBlock.Paragraph).paragraph).contains("Below text")
+        )
+    }
+
+    @Test
+    fun placesRuleInsideRightColumnOrder() {
+        val words = mutableListOf<PdfWord>()
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        for (index in leftLabels.indices) {
+            words.add(word(leftLabels[index], 50f, 290f, 100f + index * 12f))
+        }
+        val rightAbove = listOf("Right above one", "Right above two")
+        for (index in rightAbove.indices) {
+            words.add(word(rightAbove[index], 322f, 562f, 100f + index * 12f))
+        }
+        val rightBelow = listOf("Right below one", "Right below two")
+        for (index in rightBelow.indices) {
+            words.add(word(rightBelow[index], 322f, 562f, 240f + index * 12f))
+        }
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 322f, top = 200f, right = 560f, bottom = 202f),
+            thicknessPt = 0.8f
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            listOf(rule)
+        )
+
+        fun firstParagraphIndexContaining(text: String): Int {
+            return blocks.indexOfFirst { block ->
+                block is DocxBlock.Paragraph && paragraphText(block.paragraph).contains(text)
+            }
+        }
+
+        val ruleIndex = blocks.indexOfFirst { it is DocxBlock.Rule }
+        assertTrue("expected rule block", ruleIndex >= 0)
+        assertTrue("expected exactly one rule block", blocks.count { it is DocxBlock.Rule } == 1)
+        val leftIndex = firstParagraphIndexContaining("Left")
+        val rightAboveIndex = firstParagraphIndexContaining("Right above")
+        val rightBelowIndex = firstParagraphIndexContaining("Right below")
+        assertTrue("left column text missing", leftIndex >= 0)
+        assertTrue("right column text above rule missing", rightAboveIndex >= 0)
+        assertTrue("right column text below rule missing", rightBelowIndex >= 0)
+        assertTrue("left column should precede rule", leftIndex < ruleIndex)
+        assertTrue("right above text should precede rule", rightAboveIndex < ruleIndex)
+        assertTrue("rule should precede right below text", ruleIndex < rightBelowIndex)
     }
 }

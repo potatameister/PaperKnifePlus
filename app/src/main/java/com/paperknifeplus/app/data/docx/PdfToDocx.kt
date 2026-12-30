@@ -33,6 +33,10 @@ object PdfToDocx {
     private const val JPEG_QUALITY = 85
     private const val DEFAULT_PORTRAIT_WIDTH_TWIPS = 12240
     private const val DEFAULT_PORTRAIT_HEIGHT_TWIPS = 15840
+    private const val DEFAULT_MARGIN_TWIPS = 1440
+    private const val MIN_MARGIN_TWIPS = 360
+    private const val MAX_MARGIN_TWIPS = 2160
+    private const val MARGIN_SAMPLE_PAGES = 3
 
     private data class RunStyle(
         val bold: Boolean,
@@ -60,18 +64,37 @@ object PdfToDocx {
             )
         }
 
-        val firstPage = document.getPage(0)
-        val firstSize = displaySize(firstPage)
-        var displayWidthPt = firstSize.first
-        var displayHeightPt = firstSize.second
+        val firstPage = try {
+            document.getPage(0)
+        } catch (e: Exception) {
+            null
+        }
+        val firstSize = if (firstPage != null) {
+            displaySize(firstPage)
+        } else {
+            PDRectangle.A4.width to PDRectangle.A4.height
+        }
+        val displayWidthPt = if (firstSize.first.isFinite() && firstSize.first > 0f) {
+            firstSize.first
+        } else {
+            PDRectangle.A4.width
+        }
+        val displayHeightPt = if (firstSize.second.isFinite() && firstSize.second > 0f) {
+            firstSize.second
+        } else {
+            PDRectangle.A4.height
+        }
 
         val landscape = displayWidthPt > displayHeightPt
         val pageWidthTwips = (displayWidthPt * 20f).roundToInt().coerceAtLeast(1)
         val pageHeightTwips = (displayHeightPt * 20f).roundToInt().coerceAtLeast(1)
 
-        // Leave 1 inch margins on each side; keep at least a 1 inch usable width/height.
-        val usableWidthPt = (displayWidthPt - 144f).coerceAtLeast(72f)
-        val usableHeightPt = (displayHeightPt - 144f).coerceAtLeast(72f)
+        val margins = computeDocumentMargins(document, pageCount)
+        // Keep at least a 1 inch usable width/height after applying the derived margins.
+        val usableWidthPt = (displayWidthPt - (margins.leftTwips + margins.rightTwips) / 20f)
+            .coerceAtLeast(72f)
+        val usableHeightPt = (displayHeightPt - (margins.topTwips + margins.bottomTwips) / 20f)
+            .coerceAtLeast(72f)
         val maxImageWidthEmu = (usableWidthPt * EMU_PER_POINT.toFloat()).roundToLong()
             .coerceAtLeast(MIN_IMAGE_EMU)
         val maxImageHeightEmu = (usableHeightPt * EMU_PER_POINT.toFloat()).roundToLong()
@@ -92,7 +115,7 @@ object PdfToDocx {
             val pageSize = displaySize(page)
             val widthPt = pageSize.first
             val heightPt = pageSize.second
-            val figureRegions = try {
+            val extraction = try {
                 PdfFigures.extract(
                     document,
                     page,
@@ -102,10 +125,11 @@ object PdfToDocx {
                     pageBitmapProvider
                 )
             } catch (o: OutOfMemoryError) {
-                emptyList<PdfFigureRegion>()
+                PdfGraphicsExtraction(emptyList(), emptyList())
             } catch (e: Exception) {
-                emptyList<PdfFigureRegion>()
+                PdfGraphicsExtraction(emptyList(), emptyList())
             }
+            val figureRegions = extraction.figures
             val rotation = ((page.rotation % 360) + 360) % 360
             val displayW = widthPt
             val displayH = heightPt
@@ -114,12 +138,26 @@ object PdfToDocx {
                     PdfFigureBox(rect, region.image)
                 }
             }
+            val ruleBoxes = extraction.rules.mapNotNull { rule ->
+                if (!rule.horizontal) {
+                    null
+                } else {
+                    mapDisplayRectToTextSpace(rule.rect, displayW, displayH, rotation)?.let { mapped ->
+                        if ((mapped.right - mapped.left) >= (mapped.bottom - mapped.top) * 2f) {
+                            PdfRuleBox(mapped, rule.thicknessPt)
+                        } else {
+                            null
+                        }
+                    }
+                }
+            }
             val textBlocks = extractBlocks(
                 document,
                 pageIndex + 1,
                 widthPt,
                 heightPt,
-                figureBlocks
+                figureBlocks,
+                ruleBoxes
             )
             val blocks = if (figureRegions.isEmpty()) {
                 val legacyImages = try {
@@ -145,8 +183,168 @@ object PdfToDocx {
             pages = pages,
             pageWidthTwips = pageWidthTwips,
             pageHeightTwips = pageHeightTwips,
-            landscape = landscape
+            landscape = landscape,
+            margins = margins
         )
+    }
+
+    private data class ContentBounds(
+        val leftPt: Float,
+        val rightPt: Float,
+        val topPt: Float,
+        val bottomPt: Float
+    )
+
+    private fun computeDocumentMargins(document: PDDocument, pageCount: Int): DocxMargins {
+        val leftMargins = ArrayList<Float>()
+        val rightMargins = ArrayList<Float>()
+        val topMargins = ArrayList<Float>()
+        val bottomMargins = ArrayList<Float>()
+        val sampleCount = minOf(pageCount, MARGIN_SAMPLE_PAGES)
+        for (pageIndex in 0 until sampleCount) {
+            val page = try {
+                document.getPage(pageIndex)
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            val pageSize = displaySize(page)
+            val pageWidthPt = pageSize.first
+            val pageHeightPt = pageSize.second
+            if (!pageWidthPt.isFinite() || !pageHeightPt.isFinite() ||
+                pageWidthPt <= 0f || pageHeightPt <= 0f
+            ) {
+                continue
+            }
+            val collector = WordCollector()
+            collector.sortByPosition = true
+            collector.startPage = pageIndex + 1
+            collector.endPage = pageIndex + 1
+            try {
+                collector.getText(document)
+            } catch (e: Exception) {
+                // Use whatever words were collected before the failure.
+            }
+            val rotation = ((page.rotation % 360) + 360) % 360
+            val textBounds = contentBounds(collector.words)
+            val bounds = textBounds?.let {
+                mapTextRectToDisplaySpace(it, pageWidthPt, pageHeightPt, rotation)
+            } ?: continue
+            leftMargins.add(bounds.leftPt)
+            rightMargins.add(pageWidthPt - bounds.rightPt)
+            topMargins.add(bounds.topPt)
+            bottomMargins.add(pageHeightPt - bounds.bottomPt)
+        }
+        return DocxMargins(
+            topTwips = medianMarginTwips(topMargins),
+            rightTwips = medianMarginTwips(rightMargins),
+            bottomTwips = medianMarginTwips(bottomMargins),
+            leftTwips = medianMarginTwips(leftMargins)
+        )
+    }
+
+    private fun contentBounds(words: List<PdfWord>): ContentBounds? {
+        var left = Float.POSITIVE_INFINITY
+        var right = Float.NEGATIVE_INFINITY
+        var top = Float.POSITIVE_INFINITY
+        var bottom = Float.NEGATIVE_INFINITY
+        var found = false
+        for (word in words) {
+            if (word.run.text.isBlank()) continue
+            val wLeft = word.leftPt
+            val wRight = word.rightPt
+            val wTop = word.topY
+            val wBottom = word.bottomY
+            if (!wLeft.isFinite() || !wRight.isFinite() ||
+                !wTop.isFinite() || !wBottom.isFinite()
+            ) {
+                continue
+            }
+            found = true
+            if (wLeft < left) left = wLeft
+            if (wRight > right) right = wRight
+            if (wTop < top) top = wTop
+            if (wBottom > bottom) bottom = wBottom
+        }
+        if (!found) return null
+        return ContentBounds(left, right, top, bottom)
+    }
+
+    /**
+     * Inverse of [mapDisplayRectToTextSpace]: converts a text-space rect
+     * ([TextPosition.xDirAdj]/[TextPosition.yDirAdj], unrotated) into display
+     * space for the page's normalized rotation, normalizing min/max.
+     */
+    private fun mapTextRectToDisplaySpace(
+        bounds: ContentBounds,
+        displayW: Float,
+        displayH: Float,
+        rotation: Int
+    ): ContentBounds? {
+        val left = bounds.leftPt
+        val top = bounds.topPt
+        val right = bounds.rightPt
+        val bottom = bounds.bottomPt
+        if (!left.isFinite() || !top.isFinite() ||
+            !right.isFinite() || !bottom.isFinite()
+        ) {
+            return null
+        }
+        val unrotatedW = if (rotation == 90 || rotation == 270) displayH else displayW
+        val unrotatedH = if (rotation == 90 || rotation == 270) displayW else displayH
+        val mappedLeft: Float
+        val mappedTop: Float
+        val mappedRight: Float
+        val mappedBottom: Float
+        when (rotation) {
+            90 -> {
+                mappedLeft = unrotatedH - bottom
+                mappedTop = left
+                mappedRight = unrotatedH - top
+                mappedBottom = right
+            }
+            180 -> {
+                mappedLeft = unrotatedW - right
+                mappedTop = unrotatedH - bottom
+                mappedRight = unrotatedW - left
+                mappedBottom = unrotatedH - top
+            }
+            270 -> {
+                mappedLeft = top
+                mappedTop = unrotatedW - right
+                mappedRight = bottom
+                mappedBottom = unrotatedW - left
+            }
+            else -> {
+                mappedLeft = left
+                mappedTop = top
+                mappedRight = right
+                mappedBottom = bottom
+            }
+        }
+        if (!mappedLeft.isFinite() || !mappedTop.isFinite() ||
+            !mappedRight.isFinite() || !mappedBottom.isFinite()
+        ) {
+            return null
+        }
+        return ContentBounds(
+            minOf(mappedLeft, mappedRight),
+            maxOf(mappedLeft, mappedRight),
+            minOf(mappedTop, mappedBottom),
+            maxOf(mappedTop, mappedBottom)
+        )
+    }
+
+    private fun medianMarginTwips(values: List<Float>): Int {
+        if (values.isEmpty()) return DEFAULT_MARGIN_TWIPS
+        val sorted = values.sorted()
+        val mid = sorted.size / 2
+        val median = if (sorted.size % 2 == 1) {
+            sorted[mid]
+        } else {
+            (sorted[mid - 1] + sorted[mid]) / 2f
+        }
+        if (!median.isFinite()) return DEFAULT_MARGIN_TWIPS
+        return (median * 20f).roundToInt().coerceIn(MIN_MARGIN_TWIPS, MAX_MARGIN_TWIPS)
     }
 
     private fun displaySize(page: PDPage): Pair<Float, Float> {
@@ -241,7 +439,8 @@ object PdfToDocx {
         pageNumber: Int,
         pageWidthPt: Float,
         pageHeightPt: Float,
-        figures: List<PdfFigureBox>
+        figures: List<PdfFigureBox>,
+        rules: List<PdfRuleBox> = emptyList()
     ): List<DocxBlock> {
         val collector = WordCollector()
         collector.sortByPosition = true
@@ -256,7 +455,8 @@ object PdfToDocx {
             collector.words,
             figures,
             pageWidthPt,
-            pageHeightPt
+            pageHeightPt,
+            rules
         )
     }
 
@@ -393,30 +593,65 @@ object PdfToDocx {
         val position = textPositions?.firstOrNull { pos -> !pos.unicode.isNullOrBlank() }
             ?: textPositions?.firstOrNull()
         if (position == null) {
-            return RunStyle(bold = false, italic = false, sizePt = null, fontFamily = "Calibri")
+            return RunStyle(
+                bold = false,
+                italic = false,
+                sizePt = null,
+                fontFamily = PdfFontStyle.mapFamily(null)
+            )
         }
 
-        val fontName = try {
-            position.font?.name ?: ""
+        val font = try {
+            position.font
         } catch (e: Exception) {
-            ""
+            null
         }
-        val lowerName = fontName.lowercase()
+        val fontName = try {
+            font?.name
+        } catch (e: Exception) {
+            null
+        }
+        var fontWeight = -1f
+        var italicAngle = 0f
+        try {
+            val descriptor = font?.fontDescriptor
+            if (descriptor != null) {
+                val weight = descriptor.fontWeight
+                if (weight.isFinite()) fontWeight = weight
+                val angle = descriptor.italicAngle
+                if (angle.isFinite()) italicAngle = angle
+            }
+        } catch (e: Exception) {
+            // Descriptor metadata is optional; fall back to name-based detection.
+        }
 
-        val bold = lowerName.contains("bold") ||
-            lowerName.contains("black") ||
-            lowerName.contains("heavy") ||
-            lowerName.contains("semibold") ||
-            lowerName.contains("demi")
-        val italic = lowerName.contains("italic") || lowerName.contains("oblique")
+        val bold = PdfFontStyle.isBold(fontName, fontWeight)
+        val italic = PdfFontStyle.isItalic(fontName, italicAngle)
 
+        // PDFBox-Android 2.0.27 stores TextPosition.fontSizePt as an int:
+        // (int) (fontSize * textMatrix.getScalingFactorX()), truncating 8.9664 pt to
+        // 8 pt and 10.959 pt to 10 pt. Use the same float formula via getFontSize()
+        // and getXScale() so the effective point size is preserved.
         val rawSize = try {
-            val sizeInPt = position.fontSizeInPt
-            if (sizeInPt > 0f) sizeInPt else position.fontSize
+            val baseSize = position.fontSize
+            val xScale = position.xScale
+            val effective = if (baseSize.isFinite() && baseSize > 0f &&
+                xScale.isFinite() && xScale > 0f
+            ) {
+                baseSize * xScale
+            } else {
+                0f
+            }
+            if (effective.isFinite() && effective > 0f) {
+                effective
+            } else {
+                val sizeInPt = position.fontSizeInPt
+                if (sizeInPt.isFinite() && sizeInPt > 0f) sizeInPt else baseSize
+            }
         } catch (e: Exception) {
             0f
         }
-        val sizePt = if (rawSize > 0f) {
+        val sizePt = if (rawSize.isFinite() && rawSize > 0f) {
             val clamped = rawSize.coerceIn(4f, 96f)
             (clamped * 2f).roundToInt() / 2f
         } else {
@@ -427,24 +662,8 @@ object PdfToDocx {
             bold = bold,
             italic = italic,
             sizePt = sizePt,
-            fontFamily = mapFontFamily(lowerName)
+            fontFamily = PdfFontStyle.mapFamily(fontName)
         )
-    }
-
-    private fun mapFontFamily(lowerName: String): String {
-        return when {
-            lowerName.contains("mono") ||
-                lowerName.contains("courier") ||
-                lowerName.contains("consol") -> "Courier New"
-            lowerName.contains("times") ||
-                lowerName.contains("serif") ||
-                lowerName.contains("roman") ||
-                lowerName.contains("georgia") -> "Times New Roman"
-            lowerName.contains("arial") ||
-                lowerName.contains("helvetica") ||
-                lowerName.contains("sans") -> "Arial"
-            else -> "Calibri"
-        }
     }
 
     private fun extractImages(

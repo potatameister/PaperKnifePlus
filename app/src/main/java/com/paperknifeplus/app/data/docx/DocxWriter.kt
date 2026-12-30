@@ -15,13 +15,17 @@ data class DocxRun(
 
 enum class DocxAlignment { LEFT, CENTER, RIGHT, JUSTIFY }
 
+enum class DocxLineRule { EXACT, AT_LEAST, AUTO }
+
 data class DocxParagraph(
     val runs: List<DocxRun>,
     val alignment: DocxAlignment = DocxAlignment.LEFT,
     val spaceBeforeTwips: Int = 0,
     val spaceAfterTwips: Int = 0,
     val indentLeftTwips: Int = 0,
-    val firstLineIndentTwips: Int = 0
+    val firstLineIndentTwips: Int = 0,
+    val lineSpacingTwips: Int = 0,
+    val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT
 )
 
 data class DocxImage(
@@ -34,6 +38,11 @@ data class DocxImage(
 sealed class DocxBlock {
     data class Paragraph(val paragraph: DocxParagraph) : DocxBlock()
     data class Image(val image: DocxImage) : DocxBlock()
+    data class Rule(
+        val thicknessPt: Float = 0.75f,
+        val indentLeftTwips: Int = 0,
+        val indentRightTwips: Int = 0
+    ) : DocxBlock()
 }
 
 data class DocxPage(val blocks: List<DocxBlock>) {
@@ -45,12 +54,19 @@ data class DocxPage(val blocks: List<DocxBlock>) {
     )
 }
 
+data class DocxMargins(
+    val topTwips: Int = 1440,
+    val rightTwips: Int = 1440,
+    val bottomTwips: Int = 1440,
+    val leftTwips: Int = 1440
+)
+
 data class DocxDocument(
     val pages: List<DocxPage>,
     val pageWidthTwips: Int,
     val pageHeightTwips: Int,
     val landscape: Boolean,
-    val marginTwips: Int = 1440
+    val margins: DocxMargins = DocxMargins()
 )
 
 /**
@@ -242,21 +258,26 @@ object DocxWriter {
                                 append(buildImageParagraph(images[imageIndex++]))
                             }
                         }
+                        is DocxBlock.Rule -> append(buildRule(block))
                     }
                 }
             }
 
             val width = document.pageWidthTwips.coerceAtLeast(1)
             val height = document.pageHeightTwips.coerceAtLeast(1)
-            val margin = document.marginTwips.coerceAtLeast(0)
+            val margins = document.margins
+            val marginTop = margins.topTwips.coerceAtLeast(0)
+            val marginRight = margins.rightTwips.coerceAtLeast(0)
+            val marginBottom = margins.bottomTwips.coerceAtLeast(0)
+            val marginLeft = margins.leftTwips.coerceAtLeast(0)
             append("<w:sectPr>")
             append("<w:pgSz w:w=\"").append(width).append("\" w:h=\"").append(height).append("\"")
             if (document.landscape) append(" w:orient=\"landscape\"")
             append("/>")
-            append("<w:pgMar w:top=\"").append(margin)
-                .append("\" w:right=\"").append(margin)
-                .append("\" w:bottom=\"").append(margin)
-                .append("\" w:left=\"").append(margin)
+            append("<w:pgMar w:top=\"").append(marginTop)
+                .append("\" w:right=\"").append(marginRight)
+                .append("\" w:bottom=\"").append(marginBottom)
+                .append("\" w:left=\"").append(marginLeft)
                 .append("\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>")
             append("</w:sectPr>")
 
@@ -269,7 +290,8 @@ object DocxWriter {
             paragraph.spaceBeforeTwips > 0 ||
             paragraph.spaceAfterTwips > 0 ||
             paragraph.indentLeftTwips > 0 ||
-            paragraph.firstLineIndentTwips != 0
+            paragraph.firstLineIndentTwips != 0 ||
+            paragraph.lineSpacingTwips > 0
         if (paragraph.runs.isEmpty() && !hasProps) {
             return "<w:p/>"
         }
@@ -277,11 +299,27 @@ object DocxWriter {
             append("<w:p>")
             if (hasProps) {
                 append("<w:pPr>")
-                if (paragraph.spaceBeforeTwips > 0 || paragraph.spaceAfterTwips > 0) {
-                    val before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
-                    val after = paragraph.spaceAfterTwips.coerceAtLeast(0)
-                    append("<w:spacing w:before=\"").append(before)
-                        .append("\" w:after=\"").append(after).append("\"/>")
+                val before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
+                val after = paragraph.spaceAfterTwips.coerceAtLeast(0)
+                val line = paragraph.lineSpacingTwips.coerceAtLeast(0)
+                if (before > 0 || after > 0 || line > 0) {
+                    append("<w:spacing")
+                    if (before > 0) {
+                        append(" w:before=\"").append(before).append("\"")
+                    }
+                    if (after > 0) {
+                        append(" w:after=\"").append(after).append("\"")
+                    }
+                    if (line > 0) {
+                        val ruleValue = when (paragraph.lineSpacingRule) {
+                            DocxLineRule.EXACT -> "exact"
+                            DocxLineRule.AT_LEAST -> "atLeast"
+                            DocxLineRule.AUTO -> "auto"
+                        }
+                        append(" w:line=\"").append(line)
+                            .append("\" w:lineRule=\"").append(ruleValue).append("\"")
+                    }
+                    append("/>")
                 }
                 if (paragraph.indentLeftTwips > 0 || paragraph.firstLineIndentTwips != 0) {
                     append("<w:ind")
@@ -313,6 +351,35 @@ object DocxWriter {
         }
     }
 
+    private fun buildRule(rule: DocxBlock.Rule): String {
+        val thickness = rule.thicknessPt
+        val lineSize = if (thickness.isFinite()) {
+            (thickness * 8f).roundToInt().coerceIn(2, 96)
+        } else {
+            6
+        }
+        val indentLeft = rule.indentLeftTwips.coerceAtLeast(0)
+        val indentRight = rule.indentRightTwips.coerceAtLeast(0)
+        return buildString {
+            append("<w:p><w:pPr>")
+            append("<w:pBdr><w:bottom w:val=\"single\" w:sz=\"").append(lineSize)
+                .append("\" w:space=\"0\" w:color=\"auto\"/></w:pBdr>")
+            append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>")
+            if (indentLeft > 0 || indentRight > 0) {
+                append("<w:ind")
+                if (indentLeft > 0) {
+                    append(" w:left=\"").append(indentLeft).append("\"")
+                }
+                if (indentRight > 0) {
+                    append(" w:right=\"").append(indentRight).append("\"")
+                }
+                append("/>")
+            }
+            append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
+            append("</w:pPr></w:p>")
+        }
+    }
+
     private fun buildRun(run: DocxRun): String {
         val family = run.fontFamily?.trim()
         val hasProps = run.bold || run.italic || run.sizePt != null || !family.isNullOrEmpty()
@@ -335,9 +402,41 @@ object DocxWriter {
                 }
                 append("</w:rPr>")
             }
-            append("<w:t xml:space=\"preserve\">").append(escapeXml(run.text)).append("</w:t>")
+            appendRunContent(run.text)
             append("</w:r>")
         }
+    }
+
+    private fun StringBuilder.appendRunContent(rawText: String) {
+        val text = rawText.replace("\r\n", "\n").replace('\r', '\n')
+        val hasBreak = text.indexOf('\n') >= 0 || text.indexOf('\t') >= 0
+        if (!hasBreak) {
+            append("<w:t xml:space=\"preserve\">").append(escapeXml(text)).append("</w:t>")
+            return
+        }
+        val segment = StringBuilder()
+        for (c in text) {
+            when (c) {
+                '\n' -> {
+                    appendTextSegment(segment)
+                    append("<w:br/>")
+                }
+                '\t' -> {
+                    appendTextSegment(segment)
+                    append("<w:tab/>")
+                }
+                else -> segment.append(c)
+            }
+        }
+        appendTextSegment(segment)
+    }
+
+    private fun StringBuilder.appendTextSegment(segment: StringBuilder) {
+        if (segment.isEmpty()) return
+        append("<w:t xml:space=\"preserve\">")
+            .append(escapeXml(segment.toString()))
+            .append("</w:t>")
+        segment.setLength(0)
     }
 
     private fun buildImageParagraph(entry: ImageEntry): String {

@@ -34,6 +34,12 @@ data class PdfFigureBox(
     val image: DocxImage
 )
 
+/** A detected horizontal/vertical rule placed in page text space. */
+data class PdfRuleBox(
+    val rect: PdfRectBox,
+    val thicknessPt: Float
+)
+
 /**
  * Pure-Kotlin layout pass that turns positioned PDF words into
  * [DocxParagraph]s: it drops words inside figure regions before grouping,
@@ -46,6 +52,11 @@ object PdfPageLayout {
     private const val LINE_HEIGHT_FACTOR = 1.2f
     private const val FIGURE_PADDING_PT = 2f
     private const val FIGURE_OVERLAP_FRACTION = 0.55f
+    private const val RULE_MIN_THICKNESS_PT = 0.25f
+    private const val RULE_MAX_THICKNESS_PT = 6f
+    private const val RULE_DEFAULT_THICKNESS_PT = 0.5f
+    private const val RULE_FIGURE_PADDING_PT = 1.5f
+    private const val RULE_FIGURE_OVERLAP_FRACTION = 0.5f
     private const val CLOSING_PUNCTUATION = ".,;:!?%)]}"
 
     private data class Word(
@@ -105,6 +116,11 @@ object PdfPageLayout {
         val image: DocxImage
     )
 
+    private data class Rule(
+        val rect: Rect,
+        val thicknessPt: Float
+    )
+
     private sealed class FlowItem {
         abstract val top: Float
         abstract val left: Float
@@ -117,6 +133,11 @@ object PdfPageLayout {
         data class FigureItem(val figure: Figure) : FlowItem() {
             override val top: Float get() = figure.rect.top
             override val left: Float get() = figure.rect.left
+        }
+
+        data class RuleItem(val rule: Rule) : FlowItem() {
+            override val top: Float get() = rule.rect.top
+            override val left: Float get() = rule.rect.left
         }
     }
 
@@ -135,6 +156,12 @@ object PdfPageLayout {
             override val top: Float get() = figure.rect.top
             override val bottom: Float get() = figure.rect.bottom
             override val left: Float get() = figure.rect.left
+        }
+
+        data class RuleItem(val rule: Rule) : SpanItem() {
+            override val top: Float get() = rule.rect.top
+            override val bottom: Float get() = rule.rect.bottom
+            override val left: Float get() = rule.rect.left
         }
     }
 
@@ -190,11 +217,13 @@ object PdfPageLayout {
         words: List<PdfWord>,
         figures: List<PdfFigureBox>,
         pageWidthPt: Float,
-        pageHeightPt: Float
+        pageHeightPt: Float,
+        rules: List<PdfRuleBox> = emptyList()
     ): List<DocxBlock> {
         val sanitizedWords = sanitizeWords(words)
         val sanitizedFigures = sanitizeFigureBoxes(figures)
         val figureRects = sanitizedFigures.map { it.rect }
+        val sanitizedRules = sanitizeRules(rules, figureRects)
         val kept = if (figureRects.isEmpty()) {
             sanitizedWords
         } else {
@@ -202,10 +231,20 @@ object PdfPageLayout {
         }
         val segments = if (kept.isEmpty()) emptyList() else buildSegments(kept)
         if (segments.isEmpty()) {
-            if (sanitizedFigures.isEmpty()) return emptyList()
-            return sanitizedFigures
-                .sortedWith(compareBy<Figure> { it.rect.top }.thenBy { it.rect.left })
-                .map { DocxBlock.Image(it.image) }
+            if (sanitizedFigures.isEmpty() && sanitizedRules.isEmpty()) return emptyList()
+            val items = ArrayList<FlowItem>(sanitizedFigures.size + sanitizedRules.size)
+            for (figure in sanitizedFigures) items.add(FlowItem.FigureItem(figure))
+            for (rule in sanitizedRules) items.add(FlowItem.RuleItem(rule))
+            items.sortWith(compareBy<FlowItem> { it.top }.thenBy { it.left })
+            val blocks = ArrayList<DocxBlock>(items.size)
+            for (item in items) {
+                when (item) {
+                    is FlowItem.Text -> Unit
+                    is FlowItem.FigureItem -> blocks.add(DocxBlock.Image(item.figure.image))
+                    is FlowItem.RuleItem -> blocks.add(toRuleBlock(item.rule))
+                }
+            }
+            return blocks
         }
 
         val contentLeft = segments.minOf { it.left }
@@ -215,6 +254,7 @@ object PdfPageLayout {
             buildSingleColumnBlocks(
                 segments,
                 sanitizedFigures,
+                sanitizedRules,
                 contentLeft,
                 contentRight,
                 pageWidthPt,
@@ -224,6 +264,7 @@ object PdfPageLayout {
             buildTwoColumnBlocks(
                 segments,
                 sanitizedFigures,
+                sanitizedRules,
                 split,
                 contentLeft,
                 contentRight,
@@ -236,14 +277,16 @@ object PdfPageLayout {
     private fun buildSingleColumnBlocks(
         segments: List<Segment>,
         figures: List<Figure>,
+        rules: List<Rule>,
         contentLeft: Float,
         contentRight: Float,
         pageWidthPt: Float,
         pageHeightPt: Float
     ): List<DocxBlock> {
-        val items = ArrayList<FlowItem>(segments.size + figures.size)
+        val items = ArrayList<FlowItem>(segments.size + figures.size + rules.size)
         for (segment in segments) items.add(FlowItem.Text(segment))
         for (figure in figures) items.add(FlowItem.FigureItem(figure))
+        for (rule in rules) items.add(FlowItem.RuleItem(rule))
         items.sortWith(compareBy<FlowItem> { it.top }.thenBy { it.left })
 
         val blocks = ArrayList<DocxBlock>()
@@ -262,6 +305,17 @@ object PdfPageLayout {
                     )
                     blocks.add(DocxBlock.Image(item.figure.image))
                 }
+                is FlowItem.RuleItem -> {
+                    appendTextBlocks(
+                        blocks,
+                        pending,
+                        contentLeft,
+                        contentRight,
+                        pageWidthPt,
+                        pageHeightPt
+                    )
+                    blocks.add(toRuleBlock(item.rule))
+                }
             }
         }
         appendTextBlocks(
@@ -278,6 +332,7 @@ object PdfPageLayout {
     private fun buildTwoColumnBlocks(
         segments: List<Segment>,
         figures: List<Figure>,
+        rules: List<Rule>,
         split: Float,
         contentLeft: Float,
         contentRight: Float,
@@ -310,9 +365,27 @@ object PdfPageLayout {
         for (figure in spanningFigures) {
             spanItems.add(SpanItem.FigureItem(figure))
         }
+        val spanningRules = ArrayList<Rule>()
+        val nonSpanningRules = ArrayList<Rule>()
+        for (rule in rules) {
+            if (rule.rect.left < split - 1f && rule.rect.right > split + 1f) {
+                spanningRules.add(rule)
+            } else {
+                nonSpanningRules.add(rule)
+            }
+        }
+        for (rule in spanningRules) {
+            spanItems.add(SpanItem.RuleItem(rule))
+        }
         spanItems.sortWith(
             compareBy<SpanItem> { it.top }
-                .thenBy { if (it is SpanItem.FigureItem) 1 else 0 }
+                .thenBy {
+                    when (it) {
+                        is SpanItem.Text -> 0
+                        is SpanItem.FigureItem -> 1
+                        is SpanItem.RuleItem -> 2
+                    }
+                }
                 .thenBy { it.left }
         )
 
@@ -331,6 +404,12 @@ object PdfPageLayout {
             val col = if (centerX < split) 0 else 1
             val bandId = bandFor(figure.rect.top, spanBottoms, bandCount)
             bands[bandId][col].add(FlowItem.FigureItem(figure))
+        }
+        for (rule in nonSpanningRules) {
+            val centerX = (rule.rect.left + rule.rect.right) * 0.5f
+            val col = if (centerX < split) 0 else 1
+            val bandId = bandFor(rule.rect.top, spanBottoms, bandCount)
+            bands[bandId][col].add(FlowItem.RuleItem(rule))
         }
 
         val blocks = ArrayList<DocxBlock>()
@@ -357,6 +436,17 @@ object PdfPageLayout {
                                 pageHeightPt
                             )
                             blocks.add(DocxBlock.Image(item.figure.image))
+                        }
+                        is FlowItem.RuleItem -> {
+                            appendTextBlocks(
+                                blocks,
+                                pending,
+                                leftBound,
+                                rightBound,
+                                pageWidthPt,
+                                pageHeightPt
+                            )
+                            blocks.add(toRuleBlock(item.rule))
                         }
                     }
                 }
@@ -389,10 +479,24 @@ object PdfPageLayout {
                     is SpanItem.FigureItem -> {
                         blocks.add(DocxBlock.Image(span.figure.image))
                     }
+                    is SpanItem.RuleItem -> {
+                        blocks.add(toRuleBlock(span.rule))
+                    }
                 }
             }
         }
         return blocks
+    }
+
+    private fun toRuleBlock(rule: Rule): DocxBlock.Rule {
+        return DocxBlock.Rule(
+            thicknessPt = rule.thicknessPt.coerceIn(
+                RULE_MIN_THICKNESS_PT,
+                RULE_MAX_THICKNESS_PT
+            ),
+            indentLeftTwips = 0,
+            indentRightTwips = 0
+        )
     }
 
     private fun bandFor(top: Float, spanBottoms: List<Float>, bandCount: Int): Int {
@@ -519,6 +623,56 @@ object PdfPageLayout {
             result.add(Figure(Rect(left, top, right, bottom), box.image))
         }
         return result
+    }
+
+    private fun sanitizeRules(rules: List<PdfRuleBox>, figures: List<Rect>): List<Rule> {
+        val result = ArrayList<Rule>(rules.size)
+        for (box in rules) {
+            val raw = box.rect
+            if (!raw.left.isFinite() || !raw.top.isFinite() ||
+                !raw.right.isFinite() || !raw.bottom.isFinite()
+            ) {
+                continue
+            }
+            val left = min(raw.left, raw.right)
+            val right = max(raw.left, raw.right)
+            val top = min(raw.top, raw.bottom)
+            val bottom = max(raw.top, raw.bottom)
+            if (right <= left) continue
+            val thickness = if (box.thicknessPt.isFinite()) {
+                box.thicknessPt.coerceIn(RULE_MIN_THICKNESS_PT, RULE_MAX_THICKNESS_PT)
+            } else {
+                RULE_DEFAULT_THICKNESS_PT
+            }
+            val rect = Rect(left, top, right, bottom)
+            if (isRuleCoveredByFigure(rect, figures)) continue
+            result.add(Rule(rect, thickness))
+        }
+        return result
+    }
+
+    private fun isRuleCoveredByFigure(rule: Rect, figures: List<Rect>): Boolean {
+        val centerX = (rule.left + rule.right) * 0.5f
+        val centerY = (rule.top + rule.bottom) * 0.5f
+        val ruleArea = (rule.right - rule.left) * (rule.bottom - rule.top)
+        for (figure in figures) {
+            if (centerX >= figure.left - RULE_FIGURE_PADDING_PT &&
+                centerX <= figure.right + RULE_FIGURE_PADDING_PT &&
+                centerY >= figure.top - RULE_FIGURE_PADDING_PT &&
+                centerY <= figure.bottom + RULE_FIGURE_PADDING_PT
+            ) {
+                return true
+            }
+            if (ruleArea.isFinite() && ruleArea > 0f) {
+                val overlapX = min(rule.right, figure.right) - max(rule.left, figure.left)
+                val overlapY = min(rule.bottom, figure.bottom) - max(rule.top, figure.top)
+                if (overlapX > 0f && overlapY > 0f) {
+                    val overlapArea = overlapX * overlapY
+                    if (overlapArea / ruleArea > RULE_FIGURE_OVERLAP_FRACTION) return true
+                }
+            }
+        }
+        return false
     }
 
     private fun isInsideAnyFigure(word: Word, figures: List<Rect>): Boolean {

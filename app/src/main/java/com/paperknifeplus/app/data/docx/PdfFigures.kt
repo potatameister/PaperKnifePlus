@@ -37,6 +37,24 @@ data class PdfFigureRegion(
 )
 
 /**
+ * A horizontal or vertical rule detected from painted vector boxes.
+ * [rect] is in display points with a top-left origin.
+ */
+data class PdfRule(
+    val rect: RectF,
+    val thicknessPt: Float,
+    val horizontal: Boolean
+)
+
+/**
+ * Result of figure and rule extraction for one page.
+ */
+data class PdfGraphicsExtraction(
+    val figures: List<PdfFigureRegion>,
+    val rules: List<PdfRule>
+)
+
+/**
  * Collects vector shapes and images from a PDF page, clusters them into
  * figure regions and rasterizes each region as one bitmap.
  */
@@ -64,6 +82,13 @@ object PdfFigures {
     private const val CROP_PADDING_PT = 4f
     private const val MIN_CROP_PX = 4
 
+    private const val RULE_MAX_THICKNESS_PT = 3.5f
+    private const val RULE_MIN_LENGTH_PT = 18f
+    private const val RULE_ASPECT_RATIO = 6f
+    private const val RULE_DEFAULT_THICKNESS_PT = 0.5f
+    private const val RULE_FIGURE_EXPANSION_PT = 1f
+    private const val RULE_FIGURE_MAX_OVERLAP_FRACTION = 0.5f
+
     private enum class BoxKind { IMAGE, STROKE, FILL, FILL_STROKE }
 
     private data class RawBox(
@@ -90,7 +115,7 @@ object PdfFigures {
         maxWidthEmu: Long,
         maxHeightEmu: Long,
         pageBitmapProvider: ((pageIndex: Int, dpi: Int) -> Bitmap?)? = null
-    ): List<PdfFigureRegion> {
+    ): PdfGraphicsExtraction {
         return try {
             extractInternal(
                 document,
@@ -101,9 +126,9 @@ object PdfFigures {
                 pageBitmapProvider
             )
         } catch (o: OutOfMemoryError) {
-            emptyList()
+            PdfGraphicsExtraction(emptyList(), emptyList())
         } catch (e: Exception) {
-            emptyList()
+            PdfGraphicsExtraction(emptyList(), emptyList())
         }
     }
 
@@ -114,11 +139,12 @@ object PdfFigures {
         maxWidthEmu: Long,
         maxHeightEmu: Long,
         pageBitmapProvider: ((pageIndex: Int, dpi: Int) -> Bitmap?)?
-    ): List<PdfFigureRegion> {
-        val cropBox = resolveCropBox(page) ?: return emptyList()
+    ): PdfGraphicsExtraction {
+        val empty = PdfGraphicsExtraction(emptyList(), emptyList())
+        val cropBox = resolveCropBox(page) ?: return empty
         val geometry = PageGeometry(cropBox, normalizeRotation(page.rotation))
         val pageArea = geometry.widthPt * geometry.heightPt
-        if (!pageArea.isFinite() || pageArea <= 0f) return emptyList()
+        if (!pageArea.isFinite() || pageArea <= 0f) return empty
 
         val collector = FigureBoxCollector(page)
         try {
@@ -128,14 +154,25 @@ object PdfFigures {
         } catch (e: Exception) {
             // Keep whatever boxes were collected before the failure.
         }
-        if (collector.boxes.isEmpty()) return emptyList()
+        if (collector.boxes.isEmpty()) return empty
 
-        val filtered = filterBoxes(collector.boxes, geometry, pageArea)
-        if (filtered.isEmpty()) return emptyList()
+        val rules = ArrayList<PdfRule>()
+        val nonRuleBoxes = ArrayList<RawBox>(collector.boxes.size)
+        for (box in collector.boxes) {
+            val rule = classifyRule(box, geometry)
+            if (rule != null) {
+                rules.add(rule)
+            } else {
+                nonRuleBoxes.add(box)
+            }
+        }
+
+        val filtered = filterBoxes(nonRuleBoxes, geometry, pageArea)
+        if (filtered.isEmpty()) return PdfGraphicsExtraction(emptyList(), rules)
 
         val clusters = clusterBoxes(filtered)
         val accepted = selectClusters(clusters, pageArea)
-        if (accepted.isEmpty()) return emptyList()
+        if (accepted.isEmpty()) return PdfGraphicsExtraction(emptyList(), rules)
 
         val pageBitmap = try {
             val provided = try {
@@ -160,7 +197,7 @@ object PdfFigures {
         if (pageBitmap == null || pageBitmap.isRecycled ||
             pageBitmap.width <= 0 || pageBitmap.height <= 0
         ) {
-            return emptyList()
+            return PdfGraphicsExtraction(emptyList(), rules)
         }
 
         val displayWidthPt = geometry.displayWidthPt
@@ -168,12 +205,12 @@ object PdfFigures {
         if (!displayWidthPt.isFinite() || displayWidthPt <= 0f ||
             !displayHeightPt.isFinite() || displayHeightPt <= 0f
         ) {
-            return emptyList()
+            return PdfGraphicsExtraction(emptyList(), rules)
         }
         val scaleX = pageBitmap.width / displayWidthPt
         val scaleY = pageBitmap.height / displayHeightPt
         if (!scaleX.isFinite() || scaleX <= 0f || !scaleY.isFinite() || scaleY <= 0f) {
-            return emptyList()
+            return PdfGraphicsExtraction(emptyList(), rules)
         }
 
         val paddingPxX = CROP_PADDING_PT * scaleX
@@ -236,7 +273,68 @@ object PdfFigures {
         regions.sortWith(
             compareBy<PdfFigureRegion> { it.rect.top }.thenBy { it.rect.left }
         )
-        return regions
+        val keptRules = rules
+            .filter { rule ->
+                regions.none { region -> ruleCoveredByFigure(rule, region.rect) }
+            }
+            .sortedWith(compareBy<PdfRule> { it.rect.top }.thenBy { it.rect.left })
+        return PdfGraphicsExtraction(regions, keptRules)
+    }
+
+    private fun classifyRule(box: RawBox, geometry: PageGeometry): PdfRule? {
+        if (box.kind == BoxKind.IMAGE) return null
+        if (!box.minX.isFinite() || !box.minY.isFinite() ||
+            !box.maxX.isFinite() || !box.maxY.isFinite()
+        ) {
+            return null
+        }
+        val rect = try {
+            geometry.mapRect(box.minX, box.minY, box.maxX, box.maxY, 1f)
+        } catch (e: Exception) {
+            return null
+        }
+        if (!rect.left.isFinite() || !rect.top.isFinite() ||
+            !rect.right.isFinite() || !rect.bottom.isFinite()
+        ) {
+            return null
+        }
+        val width = rect.width()
+        val height = rect.height()
+        if (!width.isFinite() || !height.isFinite()) return null
+        if (height <= RULE_MAX_THICKNESS_PT &&
+            width >= RULE_MIN_LENGTH_PT &&
+            width >= height * RULE_ASPECT_RATIO
+        ) {
+            val thickness = if (height > 0f) height else RULE_DEFAULT_THICKNESS_PT
+            return PdfRule(RectF(rect), thickness, horizontal = true)
+        }
+        if (width <= RULE_MAX_THICKNESS_PT &&
+            height >= RULE_MIN_LENGTH_PT &&
+            height >= width * RULE_ASPECT_RATIO
+        ) {
+            val thickness = if (width > 0f) width else RULE_DEFAULT_THICKNESS_PT
+            return PdfRule(RectF(rect), thickness, horizontal = false)
+        }
+        return null
+    }
+
+    private fun ruleCoveredByFigure(rule: PdfRule, figure: RectF): Boolean {
+        val centerX = (rule.rect.left + rule.rect.right) * 0.5f
+        val centerY = (rule.rect.top + rule.rect.bottom) * 0.5f
+        if (centerX >= figure.left - RULE_FIGURE_EXPANSION_PT &&
+            centerX <= figure.right + RULE_FIGURE_EXPANSION_PT &&
+            centerY >= figure.top - RULE_FIGURE_EXPANSION_PT &&
+            centerY <= figure.bottom + RULE_FIGURE_EXPANSION_PT
+        ) {
+            return true
+        }
+        val ruleArea = rule.rect.width() * rule.rect.height()
+        if (!ruleArea.isFinite() || ruleArea <= 0f) return false
+        val overlapX = min(rule.rect.right, figure.right) - max(rule.rect.left, figure.left)
+        val overlapY = min(rule.rect.bottom, figure.bottom) - max(rule.rect.top, figure.top)
+        if (overlapX <= 0f || overlapY <= 0f) return false
+        val overlapArea = overlapX * overlapY
+        return overlapArea / ruleArea > RULE_FIGURE_MAX_OVERLAP_FRACTION
     }
 
     private fun resolveCropBox(page: PDPage): PDRectangle? {
