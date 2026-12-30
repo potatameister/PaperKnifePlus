@@ -518,6 +518,111 @@ class DocxWriterTest {
     }
 
     @Test
+    fun writesRuleSpaceBefore() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Before spaced rule")))
+                        ),
+                        DocxBlock.Rule(
+                            thicknessPt = 0.8f,
+                            indentLeftTwips = 120,
+                            indentRightTwips = 240,
+                            spaceBeforeTwips = 360
+                        ),
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "After spaced rule")))
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val beforeIndex = documentXml.indexOf("Before spaced rule")
+        val ruleXml = "<w:p><w:pPr><w:pBdr>" +
+            "<w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"0\" w:color=\"auto\"/>" +
+            "</w:pBdr>" +
+            "<w:spacing w:before=\"360\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:ind w:left=\"120\" w:right=\"240\"/>" +
+            "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+            "</w:pPr></w:p>"
+        val ruleIndex = documentXml.indexOf(ruleXml)
+        val afterIndex = documentXml.indexOf("After spaced rule")
+        assertTrue("Before paragraph missing", beforeIndex >= 0)
+        assertTrue("spaced rule XML missing", ruleIndex >= 0)
+        assertTrue("After paragraph missing", afterIndex >= 0)
+        assertTrue("Before should precede rule", beforeIndex < ruleIndex)
+        assertTrue("rule should precede After", ruleIndex < afterIndex)
+    }
+
+    @Test
+    fun writesImageSpaceBeforeAfterKeepNextBeforeJc() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val image = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 914400L,
+            heightEmu = 457200L,
+            keepNext = true,
+            spaceBeforeTwips = 480
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Caption above image")))
+                        ),
+                        DocxBlock.Image(image)
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val drawingIndex = documentXml.indexOf("<w:drawing>")
+        assertTrue("drawing missing", drawingIndex >= 0)
+        val imageParagraphStart = documentXml.lastIndexOf("<w:p>", drawingIndex)
+        val imagePPrStart = documentXml.indexOf("<w:pPr>", imageParagraphStart)
+        val imagePPrEnd = documentXml.indexOf("</w:pPr>", imagePPrStart)
+        assertTrue("image pPr missing", imagePPrStart >= 0 && imagePPrEnd > imagePPrStart)
+        val imagePPr = documentXml.substring(imagePPrStart, imagePPrEnd)
+        val keepIndex = imagePPr.indexOf("<w:keepNext/>")
+        val spacingIndex = imagePPr.indexOf("<w:spacing w:before=\"480\" w:after=\"0\"/>")
+        val jcIndex = imagePPr.indexOf("<w:jc w:val=\"center\"/>")
+        assertTrue("image keepNext missing: $imagePPr", keepIndex >= 0)
+        assertTrue("image spacing missing: $imagePPr", spacingIndex >= 0)
+        assertTrue("image jc missing: $imagePPr", jcIndex >= 0)
+        assertTrue("image keepNext must precede spacing", keepIndex < spacingIndex)
+        assertTrue("image spacing must precede jc", spacingIndex < jcIndex)
+    }
+
+    @Test
     fun writesRunLineBreaksAndTabs() {
         val document = DocxDocument(
             pages = listOf(

@@ -77,6 +77,9 @@ object PdfPageLayout {
     private const val NEAR_SPANNING_FONT_FACTOR = 3.0f
     private const val MIN_COLUMN_IMAGE_WIDTH_PT = 72f
     private const val EMU_PER_POINT = 12700.0
+    private const val CHUNK_TEXT_TEXT_MIN_EXTRA_PT = 2f
+    private const val CHUNK_RECT_MIN_GAP_PT = 1f
+    private const val MAX_CHUNK_SPACE_TWIPS = 2880
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -148,6 +151,30 @@ object PdfPageLayout {
     private data class Rule(
         val rect: Rect,
         val thicknessPt: Float
+    )
+
+    private sealed class ChunkSpan {
+        abstract val top: Float
+        abstract val bottom: Float
+
+        data class Text(
+            override val top: Float,
+            override val bottom: Float,
+            val firstBaseline: Float,
+            val lastBaseline: Float,
+            val firstFontSize: Float,
+            val lastFontSize: Float
+        ) : ChunkSpan()
+
+        data class Rect(
+            override val top: Float,
+            override val bottom: Float
+        ) : ChunkSpan()
+    }
+
+    private data class FlowBuildResult(
+        val blocks: List<DocxBlock>,
+        val lastSpan: ChunkSpan?
     )
 
     private sealed class FlowItem {
@@ -271,17 +298,14 @@ object PdfPageLayout {
             val items = ArrayList<FlowItem>(sanitizedFigures.size + sanitizedRules.size)
             for (figure in sanitizedFigures) items.add(FlowItem.FigureItem(figure))
             for (rule in sanitizedRules) items.add(FlowItem.RuleItem(rule))
-            items.sortWith(compareBy<FlowItem> { it.top }.thenBy { it.left })
-            val flowBlocks = ArrayList<DocxBlock>(items.size)
-            for (item in items) {
-                when (item) {
-                    is FlowItem.Text -> Unit
-                    is FlowItem.FigureItem ->
-                        flowBlocks.add(scaleImageBlock(item.figure.image, pageWidthPt))
-                    is FlowItem.RuleItem -> flowBlocks.add(toRuleBlock(item.rule))
-                }
-            }
-            val finalizedBlocks = applyCaptionKeepNext(flowBlocks)
+            val finalizedBlocks = buildFlowBlocksWithResult(
+                items,
+                0f,
+                pageWidthPt,
+                pageWidthPt,
+                pageHeightPt,
+                pageWidthPt
+            ).blocks
             return if (preserveColumns && finalizedBlocks.isNotEmpty()) {
                 listOf(singleColumnStartBlock()) + finalizedBlocks
             } else {
@@ -362,47 +386,15 @@ object PdfPageLayout {
         for (segment in segments) items.add(FlowItem.Text(segment))
         for (figure in figures) items.add(FlowItem.FigureItem(figure))
         for (rule in rules) items.add(FlowItem.RuleItem(rule))
-        items.sortWith(compareBy<FlowItem> { it.top }.thenBy { it.left })
-
-        val blocks = ArrayList<DocxBlock>()
-        val pending = ArrayList<Segment>()
         val maxImageWidthPt = (contentRight - contentLeft).coerceAtLeast(1f)
-        for (item in items) {
-            when (item) {
-                is FlowItem.Text -> pending.add(item.segment)
-                is FlowItem.FigureItem -> {
-                    appendTextBlocks(
-                        blocks,
-                        pending,
-                        contentLeft,
-                        contentRight,
-                        pageWidthPt,
-                        pageHeightPt
-                    )
-                    blocks.add(scaleImageBlock(item.figure.image, maxImageWidthPt))
-                }
-                is FlowItem.RuleItem -> {
-                    appendTextBlocks(
-                        blocks,
-                        pending,
-                        contentLeft,
-                        contentRight,
-                        pageWidthPt,
-                        pageHeightPt
-                    )
-                    blocks.add(toRuleBlock(item.rule))
-                }
-            }
-        }
-        appendTextBlocks(
-            blocks,
-            pending,
+        return buildFlowBlocksWithResult(
+            items,
             contentLeft,
             contentRight,
             pageWidthPt,
-            pageHeightPt
-        )
-        return applyCaptionKeepNext(blocks)
+            pageHeightPt,
+            maxImageWidthPt
+        ).blocks
     }
 
     private data class TwoColumnLayout(
@@ -623,33 +615,45 @@ object PdfPageLayout {
         val layout = buildTwoColumnLayout(segments, figures, rules, split, bands)
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
         val blocks = ArrayList<DocxBlock>()
+        var lastGroupSpan: ChunkSpan? = null
         for (band in layout.bands.indices) {
-            for (col in 0..1) {
-                val bandItems = layout.bands[band][col]
-                if (bandItems.isEmpty()) continue
-                val leftBound = if (col == 0) contentLeft else split
-                val rightBound = if (col == 0) split else contentRight
-                blocks.addAll(
-                    buildFlowBlocks(
-                        bandItems,
-                        leftBound,
-                        rightBound,
-                        pageWidthPt,
-                        pageHeightPt,
-                        colWidthPt
-                    )
-                )
+            val incomingSpan = lastGroupSpan
+            val col0 = buildFlowBlocksWithResult(
+                layout.bands[band][0],
+                contentLeft,
+                split,
+                pageWidthPt,
+                pageHeightPt,
+                colWidthPt,
+                incomingSpan
+            )
+            val col1 = buildFlowBlocksWithResult(
+                layout.bands[band][1],
+                split,
+                contentRight,
+                pageWidthPt,
+                pageHeightPt,
+                colWidthPt,
+                incomingSpan
+            )
+            if (col0.blocks.isNotEmpty() || col1.blocks.isNotEmpty()) {
+                blocks.addAll(col0.blocks)
+                blocks.addAll(col1.blocks)
+                lastGroupSpan = laterChunkSpan(col0.lastSpan, col1.lastSpan)
             }
             if (band < layout.spanItems.size) {
-                blocks.addAll(
-                    buildSpanBlocks(
-                        layout.spanItems[band],
-                        contentLeft,
-                        contentRight,
-                        pageWidthPt,
-                        pageHeightPt
-                    )
+                val spanResult = buildSpanBlocks(
+                    layout.spanItems[band],
+                    contentLeft,
+                    contentRight,
+                    pageWidthPt,
+                    pageHeightPt,
+                    lastGroupSpan
                 )
+                if (spanResult.blocks.isNotEmpty()) {
+                    blocks.addAll(spanResult.blocks)
+                    lastGroupSpan = spanResult.lastSpan ?: lastGroupSpan
+                }
             }
         }
         return blocks
@@ -667,6 +671,7 @@ object PdfPageLayout {
         val blocks = ArrayList<DocxBlock>()
         var currentColumns: Int? = null
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
+        var lastGroupSpan: ChunkSpan? = null
 
         fun ensureColumns(count: Int) {
             if (currentColumns == count) return
@@ -681,97 +686,120 @@ object PdfPageLayout {
         }
 
         for (band in layout.bands.indices) {
-            val col0Blocks = buildFlowBlocks(
+            val incomingSpan = lastGroupSpan
+            val col0 = buildFlowBlocksWithResult(
                 layout.bands[band][0],
                 contentLeft,
                 split,
                 pageWidthPt,
                 pageHeightPt,
-                colWidthPt
+                colWidthPt,
+                incomingSpan
             )
-            val col1Blocks = buildFlowBlocks(
+            val col1 = buildFlowBlocksWithResult(
                 layout.bands[band][1],
                 split,
                 contentRight,
                 pageWidthPt,
                 pageHeightPt,
-                colWidthPt
+                colWidthPt,
+                incomingSpan
             )
-            if (col0Blocks.isNotEmpty() || col1Blocks.isNotEmpty()) {
+            if (col0.blocks.isNotEmpty() || col1.blocks.isNotEmpty()) {
                 ensureColumns(2)
-                blocks.addAll(col0Blocks)
-                if (col1Blocks.isNotEmpty()) {
+                blocks.addAll(col0.blocks)
+                if (col1.blocks.isNotEmpty()) {
                     blocks.add(DocxBlock.ColumnBreak)
-                    blocks.addAll(col1Blocks)
+                    blocks.addAll(col1.blocks)
                 }
+                lastGroupSpan = laterChunkSpan(col0.lastSpan, col1.lastSpan)
             }
             if (band < layout.spanItems.size) {
-                val spanBlocks = buildSpanBlocks(
+                val spanResult = buildSpanBlocks(
                     layout.spanItems[band],
                     contentLeft,
                     contentRight,
                     pageWidthPt,
-                    pageHeightPt
+                    pageHeightPt,
+                    lastGroupSpan
                 )
-                if (spanBlocks.isNotEmpty()) {
+                if (spanResult.blocks.isNotEmpty()) {
                     ensureColumns(1)
-                    blocks.addAll(spanBlocks)
+                    blocks.addAll(spanResult.blocks)
+                    lastGroupSpan = spanResult.lastSpan ?: lastGroupSpan
                 }
             }
         }
         return blocks
     }
 
-    private fun buildFlowBlocks(
+    private fun buildFlowBlocksWithResult(
         items: List<FlowItem>,
         contentLeft: Float,
         contentRight: Float,
         pageWidthPt: Float,
         pageHeightPt: Float,
-        maxImageWidthPt: Float
-    ): List<DocxBlock> {
-        if (items.isEmpty()) return emptyList()
+        maxImageWidthPt: Float,
+        incomingSpan: ChunkSpan? = null
+    ): FlowBuildResult {
+        if (items.isEmpty()) return FlowBuildResult(emptyList(), null)
         val sorted = items.sortedWith(
             compareBy<FlowItem> { it.top }.thenBy { it.left }
         )
         val blocks = ArrayList<DocxBlock>()
         val pending = ArrayList<Segment>()
+        var previousSpan: ChunkSpan? = incomingSpan
+        var lastSpan: ChunkSpan? = null
+
+        fun emitChunk(chunkBlocks: List<DocxBlock>, span: ChunkSpan) {
+            if (chunkBlocks.isEmpty()) return
+            val prev = previousSpan
+            val extra = if (prev != null) boundarySpacingTwips(prev, span) else 0
+            val adjusted = if (extra > 0) applySpaceBefore(chunkBlocks, extra) else chunkBlocks
+            blocks.addAll(adjusted)
+            lastSpan = span
+            previousSpan = span
+        }
+
+        fun flushText() {
+            if (pending.isEmpty()) return
+            val lines = pending.map { it.toLine() }
+            pending.clear()
+            val paragraphs = PdfTextLayout.buildParagraphs(
+                lines,
+                pageWidthPt,
+                pageHeightPt,
+                contentLeft,
+                contentRight
+            )
+            if (paragraphs.isEmpty()) return
+            val chunkBlocks = paragraphs.map { DocxBlock.Paragraph(it) }
+            emitChunk(chunkBlocks, textChunkSpan(lines))
+        }
+
         for (item in sorted) {
             when (item) {
                 is FlowItem.Text -> pending.add(item.segment)
                 is FlowItem.FigureItem -> {
-                    appendTextBlocks(
-                        blocks,
-                        pending,
-                        contentLeft,
-                        contentRight,
-                        pageWidthPt,
-                        pageHeightPt
+                    flushText()
+                    val block = scaleImageBlock(item.figure.image, maxImageWidthPt)
+                    emitChunk(
+                        listOf(block),
+                        ChunkSpan.Rect(item.figure.rect.top, item.figure.rect.bottom)
                     )
-                    blocks.add(scaleImageBlock(item.figure.image, maxImageWidthPt))
                 }
                 is FlowItem.RuleItem -> {
-                    appendTextBlocks(
-                        blocks,
-                        pending,
-                        contentLeft,
-                        contentRight,
-                        pageWidthPt,
-                        pageHeightPt
+                    flushText()
+                    val block = toRuleBlock(item.rule)
+                    emitChunk(
+                        listOf(block),
+                        ChunkSpan.Rect(item.rule.rect.top, item.rule.rect.bottom)
                     )
-                    blocks.add(toRuleBlock(item.rule))
                 }
             }
         }
-        appendTextBlocks(
-            blocks,
-            pending,
-            contentLeft,
-            contentRight,
-            pageWidthPt,
-            pageHeightPt
-        )
-        return applyCaptionKeepNext(blocks)
+        flushText()
+        return FlowBuildResult(applyCaptionKeepNext(blocks), lastSpan)
     }
 
     private fun buildSpanBlocks(
@@ -779,25 +807,40 @@ object PdfPageLayout {
         contentLeft: Float,
         contentRight: Float,
         pageWidthPt: Float,
-        pageHeightPt: Float
-    ): List<DocxBlock> {
+        pageHeightPt: Float,
+        incomingSpan: ChunkSpan? = null
+    ): FlowBuildResult {
         val contentWidth = (contentRight - contentLeft).coerceAtLeast(1f)
         return when (span) {
             is SpanItem.Text -> {
                 val items = ArrayList<FlowItem>(span.segments.size)
                 for (segment in span.segments) items.add(FlowItem.Text(segment))
-                buildFlowBlocks(
+                buildFlowBlocksWithResult(
                     items,
                     contentLeft,
                     contentRight,
                     pageWidthPt,
                     pageHeightPt,
-                    contentWidth
+                    contentWidth,
+                    incomingSpan
                 )
             }
-            is SpanItem.FigureItem ->
-                listOf(scaleImageBlock(span.figure.image, contentWidth))
-            is SpanItem.RuleItem -> listOf(toRuleBlock(span.rule))
+            is SpanItem.FigureItem -> {
+                val spanBox = ChunkSpan.Rect(span.figure.rect.top, span.figure.rect.bottom)
+                val block = scaleImageBlock(span.figure.image, contentWidth)
+                FlowBuildResult(
+                    applyIncomingSpanSpacing(listOf(block), incomingSpan, spanBox),
+                    spanBox
+                )
+            }
+            is SpanItem.RuleItem -> {
+                val spanBox = ChunkSpan.Rect(span.rule.rect.top, span.rule.rect.bottom)
+                val block = toRuleBlock(span.rule)
+                FlowBuildResult(
+                    applyIncomingSpanSpacing(listOf(block), incomingSpan, spanBox),
+                    spanBox
+                )
+            }
         }
     }
 
@@ -909,27 +952,96 @@ object PdfPageLayout {
         return bandId.coerceIn(0, bandCount - 1)
     }
 
-    private fun appendTextBlocks(
-        target: MutableList<DocxBlock>,
-        pending: MutableList<Segment>,
-        leftBound: Float,
-        rightBound: Float,
-        pageWidthPt: Float,
-        pageHeightPt: Float
-    ) {
-        if (pending.isEmpty()) return
-        val lines = pending.map { it.toLine() }
-        pending.clear()
-        val paragraphs = PdfTextLayout.buildParagraphs(
-            lines,
-            pageWidthPt,
-            pageHeightPt,
-            leftBound,
-            rightBound
-        )
-        for (paragraph in paragraphs) {
-            target.add(DocxBlock.Paragraph(paragraph))
+    private fun laterChunkSpan(a: ChunkSpan?, b: ChunkSpan?): ChunkSpan? {
+        if (a == null) return b
+        if (b == null) return a
+        return if (a.bottom >= b.bottom) a else b
+    }
+
+    private fun applyIncomingSpanSpacing(
+        chunkBlocks: List<DocxBlock>,
+        incomingSpan: ChunkSpan?,
+        chunkSpan: ChunkSpan
+    ): List<DocxBlock> {
+        if (chunkBlocks.isEmpty() || incomingSpan == null) return chunkBlocks
+        val extra = boundarySpacingTwips(incomingSpan, chunkSpan)
+        return if (extra > 0) applySpaceBefore(chunkBlocks, extra) else chunkBlocks
+    }
+
+    private fun boundarySpacingTwips(previous: ChunkSpan, next: ChunkSpan): Int {
+        if (previous is ChunkSpan.Text && next is ChunkSpan.Text) {
+            if (!previous.lastBaseline.isFinite() || !next.firstBaseline.isFinite()) return 0
+            val gapBaseline = next.firstBaseline - previous.lastBaseline
+            val expected = max(previous.lastFontSize, next.firstFontSize) * LINE_HEIGHT_FACTOR
+            val extraPt = gapBaseline - expected
+            if (!extraPt.isFinite() || extraPt <= CHUNK_TEXT_TEXT_MIN_EXTRA_PT) return 0
+            return (extraPt * 20f).roundToInt().coerceIn(0, MAX_CHUNK_SPACE_TWIPS)
         }
+        if (!previous.bottom.isFinite() || !next.top.isFinite()) return 0
+        val gap = next.top - previous.bottom
+        if (!gap.isFinite() || gap <= CHUNK_RECT_MIN_GAP_PT) return 0
+        return (gap * 20f).roundToInt().coerceIn(0, MAX_CHUNK_SPACE_TWIPS)
+    }
+
+    private fun applySpaceBefore(blocks: List<DocxBlock>, extraTwips: Int): List<DocxBlock> {
+        if (extraTwips <= 0 || blocks.isEmpty()) return blocks
+        val first = blocks[0]
+        val updated = when (first) {
+            is DocxBlock.Paragraph -> {
+                val paragraph = first.paragraph
+                DocxBlock.Paragraph(
+                    paragraph.copy(spaceBeforeTwips = paragraph.spaceBeforeTwips + extraTwips)
+                )
+            }
+            is DocxBlock.Image -> DocxBlock.Image(first.image.copy(spaceBeforeTwips = extraTwips))
+            is DocxBlock.Rule -> first.copy(spaceBeforeTwips = extraTwips)
+            else -> first
+        }
+        if (updated === first) return blocks
+        val result = ArrayList<DocxBlock>(blocks.size)
+        result.add(updated)
+        for (index in 1 until blocks.size) result.add(blocks[index])
+        return result
+    }
+
+    private fun textChunkSpan(lines: List<PdfTextLine>): ChunkSpan.Text {
+        val first = lines.first()
+        val last = lines.last()
+        val firstFontSize = safeFontSize(first.fontSizePt)
+        val lastFontSize = safeFontSize(last.fontSizePt)
+        val firstBaseline = safeBaseline(first, firstFontSize)
+        val lastBaseline = safeBaseline(last, lastFontSize)
+        var top = Float.POSITIVE_INFINITY
+        var bottom = Float.NEGATIVE_INFINITY
+        for (line in lines) {
+            val fontSize = safeFontSize(line.fontSizePt)
+            val baseline = safeBaseline(line, fontSize)
+            val lineTop = if (line.topY.isFinite()) min(line.topY, baseline) else baseline - fontSize
+            val lineBottom = if (line.bottomY.isFinite()) max(line.bottomY, baseline) else baseline
+            if (lineTop < top) top = lineTop
+            if (lineBottom > bottom) bottom = lineBottom
+        }
+        val safeTop = if (top.isFinite()) top else firstBaseline - firstFontSize
+        val safeBottom = if (bottom.isFinite()) bottom else lastBaseline
+        return ChunkSpan.Text(
+            top = safeTop,
+            bottom = safeBottom,
+            firstBaseline = firstBaseline,
+            lastBaseline = lastBaseline,
+            firstFontSize = firstFontSize,
+            lastFontSize = lastFontSize
+        )
+    }
+
+    private fun safeFontSize(value: Float): Float {
+        return if (value.isFinite() && value > 0f) value else DEFAULT_FONT_SIZE
+    }
+
+    private fun safeBaseline(line: PdfTextLine, fontSize: Float): Float {
+        if (line.baselineY.isFinite()) return line.baselineY
+        if (line.bottomY.isFinite()) return line.bottomY
+        if (line.topY.isFinite()) return line.topY + fontSize
+        return 0f
     }
 
     private fun sanitizeWords(words: List<PdfWord>): List<Word> {

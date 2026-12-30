@@ -36,7 +36,8 @@ data class DocxImage(
     val extension: String,
     val widthEmu: Long,
     val heightEmu: Long,
-    val keepNext: Boolean = false
+    val keepNext: Boolean = false,
+    val spaceBeforeTwips: Int = 0
 )
 
 data class DocxColumns(
@@ -51,7 +52,8 @@ sealed class DocxBlock {
     data class Rule(
         val thicknessPt: Float = 0.75f,
         val indentLeftTwips: Int = 0,
-        val indentRightTwips: Int = 0
+        val indentRightTwips: Int = 0,
+        val spaceBeforeTwips: Int = 0
     ) : DocxBlock()
     data class ColumnsStart(
         val columns: DocxColumns = DocxColumns(),
@@ -547,11 +549,13 @@ object DocxWriter {
         }
         val indentLeft = rule.indentLeftTwips.coerceAtLeast(0)
         val indentRight = rule.indentRightTwips.coerceAtLeast(0)
+        val before = rule.spaceBeforeTwips.coerceAtLeast(0)
         return buildString {
             append("<w:p><w:pPr>")
             append("<w:pBdr><w:bottom w:val=\"single\" w:sz=\"").append(lineSize)
                 .append("\" w:space=\"0\" w:color=\"auto\"/></w:pBdr>")
-            append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>")
+            append("<w:spacing w:before=\"").append(before)
+                .append("\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>")
             if (indentLeft > 0 || indentRight > 0) {
                 append("<w:ind")
                 if (indentLeft > 0) {
@@ -637,6 +641,10 @@ object DocxWriter {
         return buildString {
             append("<w:p><w:pPr>")
             if (entry.image.keepNext) append("<w:keepNext/>")
+            val before = entry.image.spaceBeforeTwips.coerceAtLeast(0)
+            if (before > 0) {
+                append("<w:spacing w:before=\"").append(before).append("\" w:after=\"0\"/>")
+            }
             append("<w:jc w:val=\"center\"/></w:pPr><w:r><w:drawing>")
             append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">")
             append("<wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")

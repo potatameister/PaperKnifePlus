@@ -188,7 +188,13 @@ class PdfPageLayoutTest {
         assertFalse("below text should not contain above text", belowText.contains("Above"))
 
         val imageBlock = blocks[imageIndex] as DocxBlock.Image
-        assertTrue("figure image should be preserved", imageBlock.image === image)
+        assertTrue(
+            "figure image bytes should be preserved",
+            imageBlock.image.bytes === image.bytes
+        )
+        assertEquals(image.widthEmu, imageBlock.image.widthEmu)
+        assertEquals(image.heightEmu, imageBlock.image.heightEmu)
+        assertEquals(image.extension, imageBlock.image.extension)
     }
 
     @Test
@@ -254,7 +260,13 @@ class PdfPageLayoutTest {
             imageIndex < rightBelowIndex
         )
         val imageBlock = blocks[imageIndex] as DocxBlock.Image
-        assertTrue("figure image should be preserved", imageBlock.image === image)
+        assertTrue(
+            "figure image bytes should be preserved",
+            imageBlock.image.bytes === image.bytes
+        )
+        assertEquals(image.widthEmu, imageBlock.image.widthEmu)
+        assertEquals(image.heightEmu, imageBlock.image.heightEmu)
+        assertEquals(image.extension, imageBlock.image.extension)
     }
 
     @Test
@@ -1147,5 +1159,209 @@ class PdfPageLayoutTest {
         assertEquals(image.widthEmu, imageBlock.image.widthEmu)
         assertEquals(image.heightEmu, imageBlock.image.heightEmu)
         assertFalse("non-caption figure should not set keepNext", imageBlock.image.keepNext)
+    }
+
+    @Test
+    fun preservesGapAroundRulesAndImages() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (200f * 12700f).toLong(),
+            heightEmu = (189.6f * 12700f).toLong()
+        )
+        val words = mutableListOf<PdfWord>()
+        val codeBaselines = listOf(84f, 98f, 112f, 128f)
+        for ((index, baseline) in codeBaselines.withIndex()) {
+            words.add(
+                word(
+                    "code line ${index + 1}",
+                    100f,
+                    300f,
+                    baseline,
+                    fontSize = 10f,
+                    fontFamily = "Courier New"
+                )
+            )
+        }
+        val captionOneBaselines = listOf(153.8f, 167.8f)
+        for ((index, baseline) in captionOneBaselines.withIndex()) {
+            words.add(
+                word(
+                    "Caption one row ${index + 1}",
+                    100f,
+                    300f,
+                    baseline,
+                    fontSize = 10f
+                )
+            )
+        }
+        words.add(
+            word(
+                "Caption two after rule",
+                100f,
+                300f,
+                401.5f,
+                fontSize = 10f
+            )
+        )
+        val ruleOne = PdfRuleBox(
+            rect = PdfRectBox(left = 100f, top = 138.8f, right = 300f, bottom = 140f),
+            thicknessPt = 0.8f
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 100f, top = 186.4f, right = 300f, bottom = 376f),
+            image = image
+        )
+        val ruleTwo = PdfRuleBox(
+            rect = PdfRectBox(left = 100f, top = 386.8f, right = 300f, bottom = 388f),
+            thicknessPt = 0.8f
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            listOf(figure),
+            pageWidth,
+            pageHeight,
+            rules = listOf(ruleOne, ruleTwo)
+        )
+
+        val rules = blocks.filterIsInstance<DocxBlock.Rule>()
+        val images = blocks.filterIsInstance<DocxBlock.Image>()
+        assertEquals("expected two rule blocks", 2, rules.size)
+        assertEquals("expected one image block", 1, images.size)
+        assertTrue(
+            "first rule spacing out of range: ${rules[0].spaceBeforeTwips}",
+            rules[0].spaceBeforeTwips in 186..246
+        )
+        assertTrue(
+            "second rule spacing out of range: ${rules[1].spaceBeforeTwips}",
+            rules[1].spaceBeforeTwips in 186..246
+        )
+        assertTrue(
+            "image spacing out of range: ${images[0].image.spaceBeforeTwips}",
+            images[0].image.spaceBeforeTwips in 342..402
+        )
+
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        val captionOne = paragraphs.firstOrNull { paragraphText(it).contains("Caption one") }
+        val captionTwo = paragraphs.firstOrNull { paragraphText(it).contains("Caption two") }
+        assertTrue("caption one paragraph missing", captionOne != null)
+        assertTrue("caption two paragraph missing", captionTwo != null)
+        assertTrue(
+            "caption one spacing out of range: ${captionOne!!.spaceBeforeTwips}",
+            captionOne.spaceBeforeTwips in 60..90
+        )
+        assertTrue(
+            "caption two spacing out of range: ${captionTwo!!.spaceBeforeTwips}",
+            captionTwo.spaceBeforeTwips in 60..90
+        )
+
+        fun paragraphIndex(text: String): Int {
+            return blocks.indexOfFirst { block ->
+                block is DocxBlock.Paragraph && paragraphText(block.paragraph).contains(text)
+            }
+        }
+
+        val codeIndex = paragraphIndex("code line 1")
+        val captionOneIndex = paragraphIndex("Caption one")
+        val captionTwoIndex = paragraphIndex("Caption two")
+        val ruleIndices = blocks.indices.filter { blocks[it] is DocxBlock.Rule }
+        val imageIndex = blocks.indexOfFirst { it is DocxBlock.Image }
+        assertTrue("code paragraph missing", codeIndex >= 0)
+        assertTrue("caption one missing", captionOneIndex >= 0)
+        assertTrue("caption two missing", captionTwoIndex >= 0)
+        assertTrue("image missing", imageIndex >= 0)
+        assertTrue(
+            "block order should be monotonic: $codeIndex, $ruleIndices, $captionOneIndex, " +
+                "$imageIndex, $captionTwoIndex",
+            codeIndex < ruleIndices[0] &&
+                ruleIndices[0] < captionOneIndex &&
+                captionOneIndex < imageIndex &&
+                imageIndex < ruleIndices[1] &&
+                ruleIndices[1] < captionTwoIndex
+        )
+    }
+
+    @Test
+    fun preservesGapBetweenSpanAndColumns() {
+        val words = mutableListOf<PdfWord>()
+        words.add(word("Document Title", 150f, 460f, 60f, fontSize = 18f))
+        words.add(word("Author Name", 100f, 500f, 90f, fontSize = 11f))
+        words.add(word("author@example.com", 100f, 500f, 120f, fontSize = 9f))
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 186f + index * 10f
+            words.add(
+                word(
+                    leftLabels[index],
+                    54f,
+                    293f,
+                    baseline,
+                    fontSize = 11f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+            words.add(
+                word(
+                    rightLabels[index],
+                    317f,
+                    556f,
+                    baseline,
+                    fontSize = 11f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val columnStarts = blocks.filterIsInstance<DocxBlock.ColumnsStart>()
+        assertEquals("expected single-column and two-column starts", 2, columnStarts.size)
+        assertEquals(1, columnStarts[0].columns.count)
+        assertEquals(2, columnStarts[1].columns.count)
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("two-column start missing", twoColumnStart > 0)
+        assertTrue("column break missing", breakIndex > twoColumnStart)
+
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        val titleParagraph = paragraphs.firstOrNull { paragraphText(it).contains("Document Title") }
+        val authorParagraph = paragraphs.firstOrNull { paragraphText(it).contains("Author Name") }
+        assertTrue("title paragraph missing", titleParagraph != null)
+        assertTrue("author paragraph missing", authorParagraph != null)
+        assertEquals("title should not receive column gap", 0, titleParagraph!!.spaceBeforeTwips)
+        assertEquals("author should not receive column gap", 0, authorParagraph!!.spaceBeforeTwips)
+
+        val leftFirstParagraph = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Left one") }
+        val rightFirstParagraph = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Right one") }
+        assertTrue("left column first paragraph missing", leftFirstParagraph != null)
+        assertTrue("right column first paragraph missing", rightFirstParagraph != null)
+        assertTrue(
+            "left column should preserve span gap: ${leftFirstParagraph!!.spaceBeforeTwips}",
+            leftFirstParagraph.spaceBeforeTwips in 800..1300
+        )
+        assertTrue(
+            "right column should preserve span gap: ${rightFirstParagraph!!.spaceBeforeTwips}",
+            rightFirstParagraph.spaceBeforeTwips in 800..1300
+        )
     }
 }
