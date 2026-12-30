@@ -61,8 +61,20 @@ object PdfPageLayout {
     private const val CLOSING_PUNCTUATION = ".,;:!?%)]}"
     private const val MONO_FONT_FAMILY = "Courier New"
     private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
+    private const val MONO_MEASURED_MIN_CHAR_FACTOR = 0.25f
+    private const val MONO_MEASURED_MAX_CHAR_FACTOR = 1.0f
+    private const val MONO_MEASURED_MIN_CHAR_PT = 0.5f
     private const val MONO_MIN_FONT_SIZE = 4f
     private const val ROW_COLUMN_PARTITION_GAP_PT = 6f
+    private const val COLUMN_SPLIT_EXCLUSION_PT = 3f
+    private const val BAND_CLUSTER_GAP_FACTOR = 4.5f
+    private const val BAND_CLUSTER_MIN_GAP_PT = 45f
+    private const val BAND_EXPAND_LINE_HEIGHT_FACTOR = 2.0f
+    private const val BAND_ESTIMATED_LINE_HEIGHT_FACTOR = 1.4f
+    private const val BAND_ESTIMATED_LINE_HEIGHT_MIN_PT = 9f
+    private const val BAND_ESTIMATED_LINE_HEIGHT_MAX_PT = 36f
+    private const val NEAR_SPANNING_MIN_RADIUS_PT = 24f
+    private const val NEAR_SPANNING_FONT_FACTOR = 3.0f
     private const val MIN_COLUMN_IMAGE_WIDTH_PT = 72f
     private const val EMU_PER_POINT = 12700.0
     private val CAPTION_REGEX = Regex(
@@ -108,6 +120,12 @@ object PdfPageLayout {
             )
         }
     }
+
+    private data class BuiltSegments(
+        val segments: List<Segment>,
+        val split: Float?,
+        val bands: List<ClosedFloatingPointRange<Float>>
+    )
 
     private data class FlowGroup(
         val lines: List<PdfTextLine>,
@@ -192,12 +210,13 @@ object PdfPageLayout {
         }
         if (kept.isEmpty()) return emptyList()
 
-        val segments = buildSegments(kept)
+        val built = buildSegments(kept)
+        val segments = built.segments
         if (segments.isEmpty()) return emptyList()
 
         val contentLeft = segments.minOf { it.left }
         val contentRight = segments.maxOf { it.right }
-        val split = detectColumnSplit(segments, contentLeft, contentRight)
+        val split = built.split
 
         val groups = if (split == null) {
             val lines = segments.sortedWith(
@@ -205,7 +224,7 @@ object PdfPageLayout {
             ).map { it.toLine() }
             listOf(FlowGroup(lines, contentLeft, contentRight))
         } else {
-            buildTwoColumnGroups(segments, split, contentLeft, contentRight)
+            buildTwoColumnGroups(segments, split, contentLeft, contentRight, built.bands)
         }
 
         val paragraphs = ArrayList<DocxParagraph>()
@@ -241,7 +260,12 @@ object PdfPageLayout {
         } else {
             sanitizedWords.filter { word -> !isInsideAnyFigure(word, figureRects) }
         }
-        val segments = if (kept.isEmpty()) emptyList() else buildSegments(kept)
+        val built = if (kept.isEmpty()) {
+            BuiltSegments(emptyList(), null, emptyList())
+        } else {
+            buildSegments(kept)
+        }
+        val segments = built.segments
         if (segments.isEmpty()) {
             if (sanitizedFigures.isEmpty() && sanitizedRules.isEmpty()) return emptyList()
             val items = ArrayList<FlowItem>(sanitizedFigures.size + sanitizedRules.size)
@@ -267,7 +291,8 @@ object PdfPageLayout {
 
         val contentLeft = segments.minOf { it.left }
         val contentRight = segments.maxOf { it.right }
-        val split = detectColumnSplit(segments, contentLeft, contentRight)
+        val split = built.split
+        val bands = built.bands
         if (split == null) {
             val blocks = buildSingleColumnBlocks(
                 segments,
@@ -284,7 +309,7 @@ object PdfPageLayout {
                 blocks
             }
         }
-        val spaceTwips = computeColumnSpaceTwips(segments, split)
+        val spaceTwips = computeColumnSpaceTwips(segments, split, bands)
         if (!preserveColumns) {
             return buildTwoColumnBlocks(
                 segments,
@@ -294,11 +319,18 @@ object PdfPageLayout {
                 contentLeft,
                 contentRight,
                 spaceTwips,
+                bands,
                 pageWidthPt,
                 pageHeightPt
             )
         }
-        val layout = buildTwoColumnLayout(segments, sanitizedFigures, sanitizedRules, split)
+        val layout = buildTwoColumnLayout(
+            segments,
+            sanitizedFigures,
+            sanitizedRules,
+            split,
+            bands
+        )
         return buildPreservedColumnBlocks(
             layout,
             split,
@@ -382,16 +414,32 @@ object PdfPageLayout {
         segments: List<Segment>,
         figures: List<Figure>,
         rules: List<Rule>,
-        split: Float
+        split: Float,
+        bands: List<ClosedFloatingPointRange<Float>>
     ): TwoColumnLayout {
-        val spanningSegments = ArrayList<Segment>()
-        val nonSpanningSegments = ArrayList<Segment>()
-        for (segment in segments) {
-            if (segment.left < split - 1f && segment.right > split + 1f) {
-                spanningSegments.add(segment)
-            } else {
-                nonSpanningSegments.add(segment)
+        val (spanningSegments, nonSpanningSegments) =
+            classifySpanningSegments(segments, split, bands)
+
+        val crossingRects = ArrayList<Rect>()
+        for (figure in figures) {
+            if (crossesColumnSplit(figure.rect.left, figure.rect.right, split)) {
+                crossingRects.add(figure.rect)
             }
+        }
+        for (rule in rules) {
+            if (crossesColumnSplit(rule.rect.left, rule.rect.right, split)) {
+                crossingRects.add(rule.rect)
+            }
+        }
+
+        fun rectIsSpanning(rect: Rect): Boolean {
+            return isRectSpanningAcrossColumns(
+                rect,
+                split,
+                bands,
+                spanningSegments,
+                crossingRects
+            )
         }
 
         val spanItems = ArrayList<SpanItem>()
@@ -401,7 +449,7 @@ object PdfPageLayout {
         val spanningFigures = ArrayList<Figure>()
         val nonSpanningFigures = ArrayList<Figure>()
         for (figure in figures) {
-            if (figure.rect.left < split - 1f && figure.rect.right > split + 1f) {
+            if (rectIsSpanning(figure.rect)) {
                 spanningFigures.add(figure)
             } else {
                 nonSpanningFigures.add(figure)
@@ -413,7 +461,7 @@ object PdfPageLayout {
         val spanningRules = ArrayList<Rule>()
         val nonSpanningRules = ArrayList<Rule>()
         for (rule in rules) {
-            if (rule.rect.left < split - 1f && rule.rect.right > split + 1f) {
+            if (rectIsSpanning(rule.rect)) {
                 spanningRules.add(rule)
             } else {
                 nonSpanningRules.add(rule)
@@ -459,6 +507,107 @@ object PdfPageLayout {
         return TwoColumnLayout(bands, spanItems)
     }
 
+    private fun crossesColumnSplit(left: Float, right: Float, split: Float): Boolean {
+        return left < split - 1f && right > split + 1f
+    }
+
+    private fun nearSpanningRadius(fontSize: Float): Float {
+        return max(NEAR_SPANNING_MIN_RADIUS_PT, NEAR_SPANNING_FONT_FACTOR * fontSize)
+    }
+
+    private fun isVerticallyNear(
+        top: Float,
+        bottom: Float,
+        otherTop: Float,
+        otherBottom: Float,
+        radius: Float
+    ): Boolean {
+        val center = (top + bottom) * 0.5f
+        val otherCenter = (otherTop + otherBottom) * 0.5f
+        if (abs(center - otherCenter) <= radius) return true
+        val gap = max(0f, max(top, otherTop) - min(bottom, otherBottom))
+        return gap <= radius
+    }
+
+    private fun classifySpanningSegments(
+        segments: List<Segment>,
+        split: Float,
+        bands: List<ClosedFloatingPointRange<Float>>
+    ): Pair<List<Segment>, List<Segment>> {
+        val crossingSegments = segments.filter {
+            crossesColumnSplit(it.left, it.right, split)
+        }
+        val spanning = ArrayList<Segment>()
+        val nonSpanning = ArrayList<Segment>()
+        for (segment in segments) {
+            val crosses = crossesColumnSplit(segment.left, segment.right, split)
+            val inBand = bands.isEmpty() || isInBands(segment.baseline, bands)
+            val isSpanning = when {
+                crosses -> true
+                inBand -> false
+                else -> {
+                    val radius = nearSpanningRadius(segment.fontSize)
+                    crossingSegments.any { other ->
+                        other !== segment &&
+                            isVerticallyNear(
+                                segment.top,
+                                segment.bottom,
+                                other.top,
+                                other.bottom,
+                                radius
+                            )
+                    }
+                }
+            }
+            if (isSpanning) {
+                spanning.add(segment)
+            } else {
+                nonSpanning.add(segment)
+            }
+        }
+        return spanning to nonSpanning
+    }
+
+    private fun isRectSpanningAcrossColumns(
+        rect: Rect,
+        split: Float,
+        bands: List<ClosedFloatingPointRange<Float>>,
+        spanningSegments: List<Segment>,
+        crossingRects: List<Rect>
+    ): Boolean {
+        if (crossesColumnSplit(rect.left, rect.right, split)) return true
+        if (bands.isEmpty()) return false
+        val centerY = (rect.top + rect.bottom) * 0.5f
+        if (isInBands(centerY, bands)) return false
+        for (segment in spanningSegments) {
+            if (isVerticallyNear(
+                    rect.top,
+                    rect.bottom,
+                    segment.top,
+                    segment.bottom,
+                    nearSpanningRadius(segment.fontSize)
+                )
+            ) {
+                return true
+            }
+        }
+        val rectRadius = nearSpanningRadius(DEFAULT_FONT_SIZE)
+        for (other in crossingRects) {
+            if (other === rect) continue
+            if (isVerticallyNear(
+                    rect.top,
+                    rect.bottom,
+                    other.top,
+                    other.bottom,
+                    rectRadius
+                )
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
     private fun buildTwoColumnBlocks(
         segments: List<Segment>,
         figures: List<Figure>,
@@ -467,10 +616,11 @@ object PdfPageLayout {
         contentLeft: Float,
         contentRight: Float,
         spaceTwips: Int,
+        bands: List<ClosedFloatingPointRange<Float>>,
         pageWidthPt: Float,
         pageHeightPt: Float
     ): List<DocxBlock> {
-        val layout = buildTwoColumnLayout(segments, figures, rules, split)
+        val layout = buildTwoColumnLayout(segments, figures, rules, split, bands)
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
         val blocks = ArrayList<DocxBlock>()
         for (band in layout.bands.indices) {
@@ -700,7 +850,27 @@ object PdfPageLayout {
         return trimmed.isNotEmpty() && CAPTION_REGEX.containsMatchIn(trimmed)
     }
 
-    private fun computeColumnSpaceTwips(segments: List<Segment>, split: Float): Int {
+    private fun computeColumnSpaceTwips(
+        segments: List<Segment>,
+        split: Float,
+        bands: List<ClosedFloatingPointRange<Float>>
+    ): Int {
+        val bandSegments = if (bands.isNotEmpty()) {
+            segments.filter { isInBands(it.baseline, bands) }
+        } else {
+            emptyList()
+        }
+        val gutter = if (bandSegments.isNotEmpty()) {
+            gutterFromSegments(bandSegments, split)
+                ?: gutterFromSegments(segments, split)
+                ?: 24f
+        } else {
+            gutterFromSegments(segments, split) ?: 24f
+        }
+        return (gutter * 20f).roundToInt().coerceIn(120, 960)
+    }
+
+    private fun gutterFromSegments(segments: List<Segment>, split: Float): Float? {
         var leftRight = Float.NEGATIVE_INFINITY
         var rightLeft = Float.POSITIVE_INFINITY
         var hasLeft = false
@@ -715,13 +885,9 @@ object PdfPageLayout {
                 hasRight = true
             }
         }
-        val rawGutter = if (hasLeft && hasRight) rightLeft - leftRight else Float.NaN
-        val gutter = if (rawGutter.isFinite()) {
-            rawGutter.coerceIn(12f, 48f)
-        } else {
-            24f
-        }
-        return (gutter * 20f).roundToInt().coerceIn(120, 960)
+        if (!hasLeft || !hasRight) return null
+        val rawGutter = rightLeft - leftRight
+        return if (rawGutter.isFinite()) rawGutter.coerceIn(12f, 48f) else null
     }
 
     private fun toRuleBlock(rule: Rule): DocxBlock.Rule {
@@ -935,12 +1101,18 @@ object PdfPageLayout {
         return false
     }
 
-    private fun buildSegments(words: List<Word>): List<Segment> {
+    private fun buildSegments(words: List<Word>): BuiltSegments {
         val rows = collectRows(words)
-        if (rows.isEmpty()) return emptyList()
+        if (rows.isEmpty()) return BuiltSegments(emptyList(), null, emptyList())
         val preliminary = ArrayList<Segment>()
         for (row in rows) {
-            appendRowSegments(row, preliminary, split = null, mergeMonoRows = false)
+            appendRowSegments(
+                row,
+                preliminary,
+                split = null,
+                mergeMonoRows = false,
+                bands = emptyList()
+            )
         }
         val prelimLeft = preliminary.minOfOrNull { it.left }
         val prelimRight = preliminary.maxOfOrNull { it.right }
@@ -949,11 +1121,117 @@ object PdfPageLayout {
         } else {
             null
         }
+        val bands = if (split != null) computeColumnBands(rows, split) else emptyList()
         val segments = ArrayList<Segment>(preliminary.size)
         for (row in rows) {
-            appendRowSegments(row, segments, split = split, mergeMonoRows = true)
+            appendRowSegments(
+                row,
+                segments,
+                split = split,
+                mergeMonoRows = true,
+                bands = bands
+            )
         }
-        return segments
+        return BuiltSegments(segments, split, bands)
+    }
+
+    private fun computeColumnBands(
+        rows: List<List<Word>>,
+        split: Float
+    ): List<ClosedFloatingPointRange<Float>> {
+        val mixedBaselines = ArrayList<Float>()
+        val mixedFontSizes = ArrayList<Float>()
+        for (row in rows) {
+            if (row.isEmpty()) continue
+            var crossesSplit = false
+            for (word in row) {
+                if (word.right > split - COLUMN_SPLIT_EXCLUSION_PT &&
+                    word.left < split + COLUMN_SPLIT_EXCLUSION_PT
+                ) {
+                    crossesSplit = true
+                    break
+                }
+            }
+            if (crossesSplit) continue
+            val leftWords = row.filter { it.right <= split - 1f }
+            val rightWords = row.filter { it.left >= split + 1f }
+            if (leftWords.isEmpty() || rightWords.isEmpty()) continue
+            val leftRight = leftWords.maxOf { it.right }
+            val rightLeft = rightWords.minOf { it.left }
+            if (rightLeft - leftRight < ROW_COLUMN_PARTITION_GAP_PT) continue
+            var baselineSum = 0f
+            var baselineCount = 0
+            for (word in row) {
+                if (word.baseline.isFinite()) {
+                    baselineSum += word.baseline
+                    baselineCount++
+                }
+                if (word.fontSize.isFinite() && word.fontSize > 0f) {
+                    mixedFontSizes.add(word.fontSize)
+                }
+            }
+            if (baselineCount > 0) {
+                mixedBaselines.add(baselineSum / baselineCount)
+            }
+        }
+        if (mixedBaselines.size < 2) return emptyList()
+        mixedBaselines.sort()
+        val medianFontSize = medianValue(mixedFontSizes) ?: DEFAULT_FONT_SIZE
+        val estimatedLineHeight = max(
+            BAND_ESTIMATED_LINE_HEIGHT_MIN_PT,
+            medianFontSize * BAND_ESTIMATED_LINE_HEIGHT_FACTOR
+        ).coerceAtMost(BAND_ESTIMATED_LINE_HEIGHT_MAX_PT)
+        val clusterGap = max(
+            BAND_CLUSTER_MIN_GAP_PT,
+            BAND_CLUSTER_GAP_FACTOR * medianFontSize
+        )
+        val clusters = ArrayList<ClosedFloatingPointRange<Float>>()
+        var clusterStart = mixedBaselines[0]
+        var clusterEnd = mixedBaselines[0]
+        for (index in 1 until mixedBaselines.size) {
+            val baseline = mixedBaselines[index]
+            if (baseline - clusterEnd > clusterGap) {
+                clusters.add(clusterStart..clusterEnd)
+                clusterStart = baseline
+            }
+            clusterEnd = baseline
+        }
+        clusters.add(clusterStart..clusterEnd)
+        val expansion = BAND_EXPAND_LINE_HEIGHT_FACTOR * estimatedLineHeight
+        val expanded = clusters
+            .map { (it.start - expansion)..(it.endInclusive + expansion) }
+            .sortedBy { it.start }
+        val merged = ArrayList<ClosedFloatingPointRange<Float>>()
+        for (range in expanded) {
+            val last = merged.lastOrNull()
+            if (last != null && range.start <= last.endInclusive) {
+                merged[merged.lastIndex] =
+                    last.start..max(last.endInclusive, range.endInclusive)
+            } else {
+                merged.add(range)
+            }
+        }
+        return merged
+    }
+
+    private fun medianValue(values: List<Float>): Float? {
+        if (values.isEmpty()) return null
+        val sorted = values.sorted()
+        val mid = sorted.size / 2
+        val median = if (sorted.size % 2 == 1) {
+            sorted[mid]
+        } else {
+            (sorted[mid - 1] + sorted[mid]) / 2f
+        }
+        return if (median.isFinite()) median else null
+    }
+
+    private fun isInBands(
+        value: Float,
+        bands: List<ClosedFloatingPointRange<Float>>
+    ): Boolean {
+        if (!value.isFinite()) return false
+        return bands.any { value >= it.start && value <= it.endInclusive }
     }
 
     private fun collectRows(words: List<Word>): List<List<Word>> {
@@ -995,11 +1273,34 @@ object PdfPageLayout {
         row: List<Word>,
         segments: MutableList<Segment>,
         split: Float?,
-        mergeMonoRows: Boolean
+        mergeMonoRows: Boolean,
+        bands: List<ClosedFloatingPointRange<Float>>
     ) {
         if (row.isEmpty()) return
         val rowWords = row.sortedWith(compareBy<Word> { it.left }.thenBy { it.baseline })
-        for (part in partitionRowParts(rowWords, split)) {
+        val parts = if (split != null && bands.isNotEmpty()) {
+            var baselineSum = 0f
+            var baselineCount = 0
+            for (word in rowWords) {
+                if (word.baseline.isFinite()) {
+                    baselineSum += word.baseline
+                    baselineCount++
+                }
+            }
+            val rowBaseline = if (baselineCount > 0) {
+                baselineSum / baselineCount
+            } else {
+                Float.NaN
+            }
+            if (isInBands(rowBaseline, bands)) {
+                partitionRowParts(rowWords, split)
+            } else {
+                listOf(rowWords)
+            }
+        } else {
+            partitionRowParts(rowWords, split)
+        }
+        for (part in parts) {
             if (part.isEmpty()) continue
             if (mergeMonoRows && isMonospaceMajority(part)) {
                 segments.add(buildMonospaceSegment(part))
@@ -1115,6 +1416,7 @@ object PdfPageLayout {
         val sorted = words
             .filter { it.run.text.isNotBlank() }
             .sortedWith(compareBy<Word> { it.left }.thenBy { it.baseline })
+        val measuredCharWidth = measureMonospaceCharWidth(sorted)
         val runs = ArrayList<DocxRun>()
         val textBuilder = StringBuilder()
         var left = Float.POSITIVE_INFINITY
@@ -1136,7 +1438,16 @@ object PdfPageLayout {
                 val gap = word.left - previousRight
                 val runSize = run.sizePt?.takeIf { it.isFinite() && it > 0f } ?: 0f
                 val effectiveFont = max(word.fontSize.coerceAtLeast(MONO_MIN_FONT_SIZE), runSize)
-                val charWidth = effectiveFont * MONO_CHAR_WIDTH_FACTOR
+                val charWidth = if (measuredCharWidth != null) {
+                    val minWidth = max(
+                        MONO_MEASURED_MIN_CHAR_PT,
+                        MONO_MEASURED_MIN_CHAR_FACTOR * effectiveFont
+                    )
+                    val maxWidth = MONO_MEASURED_MAX_CHAR_FACTOR * effectiveFont
+                    measuredCharWidth.coerceIn(minWidth, maxWidth)
+                } else {
+                    effectiveFont * MONO_CHAR_WIDTH_FACTOR
+                }
                 val spaces = if (gap > 0.2f) {
                     (gap / charWidth).roundToInt().coerceAtLeast(1)
                 } else {
@@ -1181,6 +1492,28 @@ object PdfPageLayout {
             fontSize = if (fontSize > 0f && fontSize.isFinite()) fontSize else DEFAULT_FONT_SIZE,
             text = text
         )
+    }
+
+    private fun measureMonospaceCharWidth(words: List<Word>): Float? {
+        val ratios = ArrayList<Float>(words.size)
+        for (word in words) {
+            val text = word.run.text
+            if (text.isBlank()) continue
+            val width = word.right - word.left
+            val count = text.length
+            if (!width.isFinite() || width <= 0.1f || count <= 0) continue
+            val ratio = width / count.toFloat()
+            if (ratio.isFinite() && ratio > 0f) ratios.add(ratio)
+        }
+        if (ratios.isEmpty()) return null
+        ratios.sort()
+        val mid = ratios.size / 2
+        val median = if (ratios.size % 2 == 1) {
+            ratios[mid]
+        } else {
+            (ratios[mid - 1] + ratios[mid]) / 2f
+        }
+        return if (median.isFinite() && median > 0f) median else null
     }
 
     private fun isMonospaceRun(run: DocxRun): Boolean {
@@ -1288,17 +1621,10 @@ object PdfPageLayout {
         segments: List<Segment>,
         split: Float,
         contentLeft: Float,
-        contentRight: Float
+        contentRight: Float,
+        bands: List<ClosedFloatingPointRange<Float>>
     ): List<FlowGroup> {
-        val spanning = ArrayList<Segment>()
-        val nonSpanning = ArrayList<Segment>()
-        for (segment in segments) {
-            if (segment.left < split - 1f && segment.right > split + 1f) {
-                spanning.add(segment)
-            } else {
-                nonSpanning.add(segment)
-            }
-        }
+        val (spanning, nonSpanning) = classifySpanningSegments(segments, split, bands)
 
         val spanGroups = buildSpanGroups(spanning)
         val spanBottoms = spanGroups.map { group ->

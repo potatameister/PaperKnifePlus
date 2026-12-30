@@ -295,6 +295,18 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun monospaceSpacesUseMeasuredCharWidth() {
+        val words = listOf(
+            word("a", 50f, 54.71f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word("b", 78.26f, 82.97f, 100f, fontSize = 9f, fontFamily = "Courier New")
+        )
+
+        val paragraphs = PdfPageLayout.buildParagraphs(words, emptyList(), pageWidth, pageHeight)
+        assertEquals("expected one monospace paragraph", 1, paragraphs.size)
+        assertEquals("a     b", paragraphText(paragraphs[0]))
+    }
+
+    @Test
     fun twoColumnMonospaceRowsStaySeparate() {
         val words = mutableListOf<PdfWord>()
         for (index in 0 until 4) {
@@ -758,6 +770,140 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun fullWidthCodeAboveTwoColumnBodyStaysSpan() {
+        val words = mutableListOf<PdfWord>()
+        val codeLines = listOf(
+            Triple("alpha", "beta", 80f),
+            Triple("gamma", "delta", 90f),
+            Triple("epsilon", "zeta", 100f)
+        )
+        for ((firstWord, secondWord, baseline) in codeLines) {
+            words.add(
+                word(
+                    firstWord,
+                    54f,
+                    280f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Courier New"
+                )
+            )
+            words.add(
+                word(
+                    secondWord,
+                    284.7f,
+                    400f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Courier New"
+                )
+            )
+        }
+        words.add(
+            word(
+                "Figure 1. Full width caption",
+                54f,
+                556f,
+                120f,
+                fontSize = 9f,
+                fontFamily = "Times New Roman"
+            )
+        )
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 200f + index * 10f
+            words.add(
+                word(
+                    leftLabels[index],
+                    54f,
+                    293f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+            words.add(
+                word(
+                    rightLabels[index],
+                    317f,
+                    556f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val first = blocks.firstOrNull()
+        assertTrue("first block should start single column", first is DocxBlock.ColumnsStart)
+        assertEquals(1, (first as DocxBlock.ColumnsStart).columns.count)
+
+        val columnStarts = blocks.filterIsInstance<DocxBlock.ColumnsStart>()
+        assertEquals(
+            "expected one single-column start and one two-column start",
+            2,
+            columnStarts.size
+        )
+        assertEquals(1, columnStarts[0].columns.count)
+        assertEquals(2, columnStarts[1].columns.count)
+        assertTrue(
+            "gutter should come from in-band body segments: ${columnStarts[1].columns.spaceTwips}",
+            columnStarts[1].columns.spaceTwips >= 430
+        )
+
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        assertTrue("two-column start missing", twoColumnStart > 1)
+
+        val spanText = blocks.subList(1, twoColumnStart)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        for (text in listOf("alpha", "beta", "gamma", "delta", "epsilon", "zeta")) {
+            assertTrue("code text missing from span: $text", spanText.contains(text))
+        }
+        assertTrue(
+            "caption text missing from span",
+            spanText.contains("Figure 1. Full width caption")
+        )
+        assertFalse("body text should not be in span", spanText.contains("Left one"))
+
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("column break missing", breakIndex > twoColumnStart)
+        val leftText = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        val rightText = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue("left column text missing", leftText.contains("Left one"))
+        assertTrue("left column text missing", leftText.contains("Left four"))
+        assertTrue("right column text missing", rightText.contains("Right one"))
+        assertTrue("right column text missing", rightText.contains("Right four"))
+        assertFalse("left column should not contain right text", leftText.contains("Right"))
+        assertFalse("right column should not contain left text", rightText.contains("Left"))
+
+        val allParagraphs = blocks.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        assertFalse(
+            "code text should not be mixed with body paragraphs",
+            allParagraphs.any { paragraph ->
+                val text = paragraphText(paragraph)
+                text.contains("alpha") &&
+                    (text.contains("Left one") || text.contains("Right one"))
+            }
+        )
+    }
+
+    @Test
     fun figureCaptionInPreservedColumnSetsKeepNextAndScalesImage() {
         val image = DocxImage(
             bytes = byteArrayOf(1),
@@ -805,6 +951,172 @@ class PdfPageLayoutTest {
             .firstOrNull { paragraphText(it).contains("Figure 1.") }
         assertTrue("caption paragraph missing", caption != null)
         assertTrue("caption should keep lines", caption!!.keepLines)
+    }
+
+    @Test
+    fun unevenColumnTailsAndFigureStayInColumns() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (210f * 12700f).toLong(),
+            heightEmu = (60f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 330f, top = 160f, right = 540f, bottom = 220f),
+            image = image
+        )
+        val words = mutableListOf<PdfWord>()
+        for (index in 0 until 4) {
+            val baseline = 70f + index * 10f
+            words.add(word("Left top $index", 54f, 293f, baseline))
+            words.add(word("Right top $index", 317f, 556f, baseline))
+        }
+        val leftTail = listOf(
+            "Left tail one",
+            "Left tail two",
+            "Left tail three",
+            "Left tail four"
+        )
+        for ((index, text) in leftTail.withIndex()) {
+            words.add(word(text, 54f, 293f, 110f + index * 10f))
+        }
+        val rightTail = listOf("Right tail one", "Right tail two")
+        for ((index, text) in rightTail.withIndex()) {
+            words.add(word(text, 317f, 556f, 110f + index * 10f))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            listOf(figure),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        assertTrue("first block should start columns", blocks.first() is DocxBlock.ColumnsStart)
+        val firstStart = blocks.first() as DocxBlock.ColumnsStart
+        assertEquals(2, firstStart.columns.count)
+        val starts = blocks.filterIsInstance<DocxBlock.ColumnsStart>()
+        assertEquals("expected only the initial two-column start", 1, starts.size)
+        assertFalse(
+            "no single-column transition should be emitted",
+            starts.any { it.columns.count == 1 }
+        )
+
+        val breakIndices = blocks.indices.filter { blocks[it] is DocxBlock.ColumnBreak }
+        assertEquals("expected exactly one column break", 1, breakIndices.size)
+        val breakIndex = breakIndices[0]
+
+        val imageIndex = blocks.indexOfFirst { it is DocxBlock.Image }
+        assertTrue("expected image block", imageIndex >= 0)
+        assertTrue("figure should appear after column break", imageIndex > breakIndex)
+
+        val beforeText = blocks.subList(1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        for (text in listOf("Left top 0", "Left tail one", "Left tail four")) {
+            assertTrue("left tail missing before break: $text", beforeText.contains(text))
+        }
+        assertFalse("right column text leaked before break", beforeText.contains("Right"))
+
+        val afterBlocks = blocks.subList(breakIndex + 1, blocks.size)
+        val afterText = afterBlocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        for (text in listOf("Right top 0", "Right tail one", "Right tail two")) {
+            assertTrue("right tail missing after break: $text", afterText.contains(text))
+        }
+        assertFalse("left column text leaked after break", afterText.contains("Left"))
+    }
+
+    @Test
+    fun shortFullWidthLineNearSpanningCodeStaysSpan() {
+        val words = mutableListOf<PdfWord>()
+        words.add(
+            word(
+                "shortCode()",
+                54f,
+                280f,
+                90f,
+                fontSize = 9f,
+                fontFamily = "Courier New"
+            )
+        )
+        words.add(
+            word(
+                "longCodeLineThatCrossesSplit()",
+                54f,
+                400f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Courier New"
+            )
+        )
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 200f + index * 10f
+            words.add(word(leftLabels[index], 54f, 293f, baseline))
+            words.add(word(rightLabels[index], 317f, 556f, baseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val columnStarts = blocks.filterIsInstance<DocxBlock.ColumnsStart>()
+        assertEquals(
+            "expected one single-column start and one two-column start",
+            2,
+            columnStarts.size
+        )
+        assertEquals(1, columnStarts[0].columns.count)
+        assertEquals(2, columnStarts[1].columns.count)
+        assertEquals(
+            "expected exactly one two-column start",
+            1,
+            columnStarts.count { it.columns.count == 2 }
+        )
+
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        assertTrue("two-column start missing", twoColumnStart > 1)
+
+        val spanText = blocks.subList(1, twoColumnStart)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertTrue(
+            "long code line missing from span",
+            spanText.contains("longCodeLineThatCrossesSplit()")
+        )
+        assertTrue(
+            "short code line near spanning code should stay in span",
+            spanText.contains("shortCode()")
+        )
+        assertFalse("body text should not be in span", spanText.contains("Left one"))
+
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("column break missing", breakIndex > twoColumnStart)
+        val leftText = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        val rightText = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertFalse("short code line should not be in left column", leftText.contains("shortCode()"))
+        assertFalse(
+            "long code line should not be in left column",
+            leftText.contains("longCodeLineThatCrossesSplit()")
+        )
+        assertTrue("left column text missing", leftText.contains("Left one"))
+        assertTrue("left column text missing", leftText.contains("Left four"))
+        assertTrue("right column text missing", rightText.contains("Right one"))
+        assertTrue("right column text missing", rightText.contains("Right four"))
     }
 
     @Test

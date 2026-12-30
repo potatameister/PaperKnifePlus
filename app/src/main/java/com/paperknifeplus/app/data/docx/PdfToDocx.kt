@@ -42,7 +42,8 @@ object PdfToDocx {
         val bold: Boolean,
         val italic: Boolean,
         val sizePt: Float?,
-        val fontFamily: String
+        val fontFamily: String,
+        val charSpacingTwips: Int = 0
     )
 
     fun convert(
@@ -611,7 +612,7 @@ object PdfToDocx {
                 italic = style.italic,
                 sizePt = style.sizePt,
                 fontFamily = style.fontFamily,
-                charSpacingTwips = PdfFontStyle.characterSpacingTwips(style.fontFamily)
+                charSpacingTwips = style.charSpacingTwips
             )
             words.add(
                 PdfWord(
@@ -633,11 +634,13 @@ object PdfToDocx {
         val position = textPositions?.firstOrNull { pos -> !pos.unicode.isNullOrBlank() }
             ?: textPositions?.firstOrNull()
         if (position == null) {
+            val fallbackFamily = PdfFontStyle.mapFamily(null)
             return RunStyle(
                 bold = false,
                 italic = false,
                 sizePt = null,
-                fontFamily = PdfFontStyle.mapFamily(null)
+                fontFamily = fallbackFamily,
+                charSpacingTwips = PdfFontStyle.characterSpacingTwips(fallbackFamily)
             )
         }
 
@@ -692,12 +695,47 @@ object PdfToDocx {
             null
         }
 
+        val fontFamily = PdfFontStyle.mapFamily(fontName)
+        val charSpacing = if (fontFamily == "Courier New") {
+            PdfFontStyle.monospaceCharacterSpacingTwips(
+                averageGlyphAdvance(textPositions),
+                sizePt ?: 0f
+            )
+        } else {
+            PdfFontStyle.characterSpacingTwips(fontFamily)
+        }
         return RunStyle(
             bold = bold,
             italic = italic,
             sizePt = sizePt,
-            fontFamily = PdfFontStyle.mapFamily(fontName)
+            fontFamily = fontFamily,
+            charSpacingTwips = charSpacing
         )
+    }
+
+    private fun averageGlyphAdvance(textPositions: MutableList<TextPosition>?): Float {
+        if (textPositions == null) return 0f
+        var total = 0f
+        var count = 0
+        for (position in textPositions) {
+            val unicode = try {
+                position.unicode
+            } catch (e: Exception) {
+                null
+            }
+            if (unicode.isNullOrBlank()) continue
+            val width = try {
+                position.widthDirAdj
+            } catch (e: Exception) {
+                Float.NaN
+            }
+            if (!width.isFinite() || width <= 0f) continue
+            total += width
+            count++
+        }
+        if (count == 0) return 0f
+        val average = total / count
+        return if (average.isFinite() && average > 0f) average else 0f
     }
 
     private fun extractImages(

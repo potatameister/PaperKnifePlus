@@ -313,6 +313,8 @@ object PdfTextLayout {
         if (previousStyle?.fontFamily != currentStyle?.fontFamily) return true
         if (dominantBold(previous.runs) != dominantBold(current.runs)) return true
 
+        if (isCenteredContinuation(previous, current, body)) return false
+
         val hangingContinuation = previous.isMarkerStart && current.left > previous.left + 2f
 
         val endsHyphen = previous.text.endsWith("-") || previous.text.endsWith("\u2011")
@@ -333,6 +335,21 @@ object PdfTextLayout {
         }
 
         return false
+    }
+
+    private fun isCenteredContinuation(
+        previous: Line,
+        current: Line,
+        body: BodyBounds
+    ): Boolean {
+        val centerTol = max(2.5f, max(previous.fontSize, current.fontSize) * 0.25f)
+        val previousCenter = (previous.left + previous.right) / 2f
+        val currentCenter = (current.left + current.right) / 2f
+        if (!previousCenter.isFinite() || !currentCenter.isFinite()) return false
+        if (abs(previousCenter - currentCenter) > centerTol) return false
+        val mid = (previousCenter + currentCenter) / 2f
+        val pageTol = max(8f, body.width * 0.05f)
+        return abs(mid - body.pageCenter) <= pageTol
     }
 
     private fun sharesRightEdge(previous: Line, current: Line, body: BodyBounds): Boolean {
@@ -378,16 +395,25 @@ object PdfTextLayout {
     private fun buildParagraphDraft(group: List<Line>, body: BodyBounds): ParagraphDraft {
         val runs = mutableListOf<DocxRun>()
         val isMonoGroup = group.all { isMonospaceLine(it) }
+        val alignment = computeAlignment(group, body)
         if (isMonoGroup) {
             buildMonospaceGroupRuns(runs, group)
         } else {
+            val preserveLineBreaks = alignment == DocxAlignment.CENTER ||
+                alignment == DocxAlignment.RIGHT
             for ((index, line) in group.withIndex()) {
-                if (index > 0) appendJoinerSpace(runs, line)
+                if (index > 0) {
+                    if (preserveLineBreaks) {
+                        val lineStyle = line.runs.firstOrNull { it.text.isNotEmpty() }
+                            ?: line.runs.first()
+                        appendTextWithStyle(runs, "\n", lineStyle)
+                    } else {
+                        appendJoinerSpace(runs, line)
+                    }
+                }
                 appendRuns(runs, line.runs)
             }
         }
-
-        val alignment = computeAlignment(group, body)
         var indentLeftTwips = 0
         var firstLineIndentTwips = 0
         if (isMonoGroup) {
@@ -449,7 +475,7 @@ object PdfTextLayout {
     private fun buildMonospaceGroupRuns(target: MutableList<DocxRun>, group: List<Line>) {
         val blockLeft = group.minOf { it.left }
         val maxFontSize = group.maxOf { it.fontSize }.coerceAtLeast(MONO_MIN_FONT_SIZE)
-        val charWidth = maxFontSize * MONO_CHAR_WIDTH_FACTOR
+        val charWidth = measuredMonoCharWidth(group, maxFontSize)
         for ((index, line) in group.withIndex()) {
             val spaces = if (line.left > blockLeft) {
                 ((line.left - blockLeft) / charWidth).roundToInt().coerceAtLeast(0)
@@ -465,6 +491,31 @@ object PdfTextLayout {
             }
             appendRuns(target, line.runs)
         }
+    }
+
+    private fun measuredMonoCharWidth(group: List<Line>, maxFontSize: Float): Float {
+        val fallback = maxFontSize * MONO_CHAR_WIDTH_FACTOR
+        val ratios = ArrayList<Float>(group.size)
+        for (line in group) {
+            val width = line.right - line.left
+            if (!width.isFinite() || width <= 0.1f) continue
+            if (line.text.isEmpty()) continue
+            val ratio = width / line.text.length
+            if (ratio.isFinite() && ratio > 0f) ratios.add(ratio)
+        }
+        if (ratios.isEmpty()) return fallback
+        ratios.sort()
+        val mid = ratios.size / 2
+        val median = if (ratios.size % 2 == 1) {
+            ratios[mid]
+        } else {
+            (ratios[mid - 1] + ratios[mid]) / 2f
+        }
+        if (!median.isFinite() || median <= 0f) return fallback
+        val minWidth = max(0.5f, 0.25f * maxFontSize)
+        val maxWidth = maxFontSize * 1.0f
+        if (maxWidth <= 0f) return fallback
+        return median.coerceIn(minWidth, maxWidth)
     }
 
     private fun appendTextWithStyle(target: MutableList<DocxRun>, text: String, style: DocxRun) {

@@ -291,6 +291,50 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun monospaceLeadingIndentUsesMeasuredCharWidth() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("abcde", 50f, 73.55f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+                line("fghi", 73.55f, 92.39f, 110f, fontSize = 9f, fontFamily = "Courier New")
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.LEFT, paragraph.alignment)
+        // Measured char width 4.71pt: (73.55 - 50) / 4.71 = 5 spaces.
+        assertEquals("abcde\n     fghi", paragraphText(paragraph))
+    }
+
+    @Test
+    fun centeredParagraphPreservesLineBreaks() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Andreas Gal, Brendan Eich,", 200f, 400f, 100f, fontSize = 9f),
+                line("Mike Shaver, David Anderson", 220f, 380f, 110f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            200f,
+            400f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.CENTER, paragraph.alignment)
+        val text = paragraphText(paragraph)
+        assertEquals(
+            "Andreas Gal, Brendan Eich,\nMike Shaver, David Anderson",
+            text
+        )
+        assertTrue("centered lines must keep a line break", text.contains("\n"))
+        assertFalse("centered lines must not be space-joined", text.contains("Eich, Mike"))
+        assertTrue(paragraph.runs.all { it.fontFamily == "Calibri" && it.sizePt == 9f })
+    }
+
+    @Test
     fun monospaceSingleLineNeverRightAligned() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(line("code();", 400f, 540f, 100f, fontSize = 9f, fontFamily = "Courier New")),
@@ -316,7 +360,7 @@ class PdfTextLayoutTest {
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.RIGHT, paragraph.alignment)
-        assertEquals("Right aligned one Right aligned two", paragraphText(paragraph))
+        assertEquals("Right aligned one\nRight aligned two", paragraphText(paragraph))
     }
 
     @Test

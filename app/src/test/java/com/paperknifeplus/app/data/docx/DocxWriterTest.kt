@@ -119,6 +119,14 @@ class DocxWriterTest {
         assertTrue(documentXml.contains("<w:br w:type=\"page\"/>"))
         assertTrue(
             documentXml.contains(
+                "<w:p><w:pPr>" +
+                    "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+                    "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+                    "</w:pPr><w:r><w:br w:type=\"page\"/></w:r></w:p>"
+            )
+        )
+        assertTrue(
+            documentXml.contains(
                 "<w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/>"
             )
         )

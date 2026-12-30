@@ -98,6 +98,19 @@ class PdfFontStyleTest {
     }
 
     @Test
+    fun monospaceCharacterSpacingCalibratesMeasuredAdvance() {
+        assertEquals(-14, PdfFontStyle.monospaceCharacterSpacingTwips(4.707f, 9f))
+        assertEquals(0, PdfFontStyle.monospaceCharacterSpacingTwips(5.4f, 9f))
+        assertEquals(0, PdfFontStyle.monospaceCharacterSpacingTwips(Float.NaN, 9f))
+        assertEquals(0, PdfFontStyle.monospaceCharacterSpacingTwips(4.7f, Float.POSITIVE_INFINITY))
+        assertEquals(0, PdfFontStyle.monospaceCharacterSpacingTwips(0f, 9f))
+        assertEquals(0, PdfFontStyle.monospaceCharacterSpacingTwips(4.7f, 0f))
+        assertEquals(0, PdfFontStyle.monospaceCharacterSpacingTwips(-4.7f, 9f))
+        assertEquals(100, PdfFontStyle.monospaceCharacterSpacingTwips(100f, 9f))
+        assertEquals(-200, PdfFontStyle.monospaceCharacterSpacingTwips(0.01f, 20f))
+    }
+
+    @Test
     fun mapsSansAndMonoFamilies() {
         assertEquals("Arial", PdfFontStyle.mapFamily("Helvetica"))
         assertEquals("Arial", PdfFontStyle.mapFamily("Roboto-Regular"))

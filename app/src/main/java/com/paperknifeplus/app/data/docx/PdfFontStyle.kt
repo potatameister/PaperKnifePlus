@@ -1,6 +1,7 @@
 package com.paperknifeplus.app.data.docx
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Maps PDF font metadata (PostScript name, descriptor weight and italic angle)
@@ -140,6 +141,24 @@ object PdfFontStyle {
      */
     fun characterSpacingTwips(fontFamily: String?): Int {
         return if (fontFamily == "Times New Roman") -2 else 0
+    }
+
+    /**
+     * Character spacing compensation in twips for a monospace font whose measured
+     * glyph advance differs from Courier New's default 0.6 em advance. Returns 0
+     * when the inputs are unusable or the adjustment is negligible (< 2 twips).
+     */
+    fun monospaceCharacterSpacingTwips(measuredCharWidthPt: Float, fontSizePt: Float): Int {
+        if (!measuredCharWidthPt.isFinite() || !fontSizePt.isFinite() ||
+            measuredCharWidthPt <= 0f || fontSizePt <= 0f
+        ) {
+            return 0
+        }
+        val renderedBase = fontSizePt * 0.6f
+        val deltaPt = measuredCharWidthPt - renderedBase
+        val twips = (deltaPt * 20f).roundToInt()
+        if (abs(twips) < 2) return 0
+        return twips.coerceIn(-200, 100)
     }
 
     /**
