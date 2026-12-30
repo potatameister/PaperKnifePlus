@@ -559,4 +559,45 @@ class PdfTextLayoutTest {
         assertFalse("body should not set keepNext", body.keepNext)
         assertFalse("body should not set keepLines", body.keepLines)
     }
+
+    @Test
+    fun shortStandaloneLinesSplitWithColumnRightEdge() {
+        val lines = listOf(
+            line("First short line", 90f, 289.01f, 110.64f, fontSize = 12f),
+            line("Second short line", 90f, 261.72f, 124.44f, fontSize = 12f)
+        )
+        val withEdge = PdfTextLayout.buildParagraphs(
+            lines,
+            pageWidth,
+            pageHeight,
+            contentLeftPt = 90f,
+            contentRightPt = 289.01f,
+            columnRightEdgePt = 522f
+        )
+        assertEquals("short lines should split into two paragraphs", 2, withEdge.size)
+        assertEquals("First short line", paragraphText(withEdge[0]))
+        assertEquals("Second short line", paragraphText(withEdge[1]))
+        assertTrue(
+            "first paragraph should stay left aligned",
+            withEdge[0].alignment == DocxAlignment.LEFT
+        )
+        assertTrue(
+            "second paragraph should stay left aligned",
+            withEdge[1].alignment == DocxAlignment.LEFT
+        )
+
+        val withoutEdge = PdfTextLayout.buildParagraphs(
+            lines,
+            pageWidth,
+            pageHeight,
+            contentLeftPt = 90f,
+            contentRightPt = 289.01f,
+            columnRightEdgePt = null
+        )
+        assertEquals("null column edge keeps existing merge behavior", 1, withoutEdge.size)
+        assertEquals(
+            "First short line Second short line",
+            paragraphText(withoutEdge[0])
+        )
+    }
 }

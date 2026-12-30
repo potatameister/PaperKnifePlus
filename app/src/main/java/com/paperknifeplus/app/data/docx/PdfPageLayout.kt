@@ -387,13 +387,16 @@ object PdfPageLayout {
         for (figure in figures) items.add(FlowItem.FigureItem(figure))
         for (rule in rules) items.add(FlowItem.RuleItem(rule))
         val maxImageWidthPt = (contentRight - contentLeft).coerceAtLeast(1f)
+        val columnRightEdge = max(contentRight, pageWidthPt - contentLeft)
+        val columnRightEdgePt = if (columnRightEdge.isFinite()) columnRightEdge else null
         return buildFlowBlocksWithResult(
             items,
             contentLeft,
             contentRight,
             pageWidthPt,
             pageHeightPt,
-            maxImageWidthPt
+            maxImageWidthPt,
+            columnRightEdgePt = columnRightEdgePt
         ).blocks
     }
 
@@ -740,7 +743,8 @@ object PdfPageLayout {
         pageWidthPt: Float,
         pageHeightPt: Float,
         maxImageWidthPt: Float,
-        incomingSpan: ChunkSpan? = null
+        incomingSpan: ChunkSpan? = null,
+        columnRightEdgePt: Float? = null
     ): FlowBuildResult {
         if (items.isEmpty()) return FlowBuildResult(emptyList(), null)
         val sorted = items.sortedWith(
@@ -770,7 +774,8 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt,
                 contentLeft,
-                contentRight
+                contentRight,
+                columnRightEdgePt
             )
             if (paragraphs.isEmpty()) return
             val chunkBlocks = paragraphs.map { DocxBlock.Paragraph(it) }

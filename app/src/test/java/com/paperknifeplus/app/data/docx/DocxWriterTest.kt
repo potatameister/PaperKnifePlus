@@ -971,6 +971,148 @@ class DocxWriterTest {
         assertTrue("image keepNext must precede jc", imageKeep < imageJc)
     }
 
+    @Test
+    fun writesAnchoredImageWithPageOffsets() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val image = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 1_270_000L,
+            heightEmu = 635_000L,
+            anchorXTwips = 1000,
+            anchorYTwips = 2000
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "P")))
+                        ),
+                        DocxBlock.Image(image)
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(documentXml.contains("<wp:anchor"))
+        assertTrue(
+            documentXml.contains(
+                "<wp:positionH relativeFrom=\"page\"><wp:posOffset>635000</wp:posOffset></wp:positionH>"
+            )
+        )
+        assertTrue(
+            documentXml.contains(
+                "<wp:positionV relativeFrom=\"page\"><wp:posOffset>1270000</wp:posOffset></wp:positionV>"
+            )
+        )
+        assertTrue(documentXml.contains("<wp:wrapNone/>"))
+        assertFalse(documentXml.contains("<wp:inline"))
+
+        val mediaJpg = entries["word/media/image1.jpg"]
+        assertNotNull(mediaJpg)
+        assertArrayEquals(jpgBytes, mediaJpg!!)
+        val relsXml = String(entries["word/_rels/document.xml.rels"]!!, Charsets.UTF_8)
+        parseXml(entries["word/_rels/document.xml.rels"]!!)
+        assertTrue(relsXml.contains("Target=\"media/image1.jpg\""))
+    }
+
+    @Test
+    fun writesPerPageSetupSectionsForMixedOrientation() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Portrait page")))
+                        )
+                    ),
+                    pageSetup = DocxPageSetup(
+                        pageWidthTwips = 12240,
+                        pageHeightTwips = 15840,
+                        landscape = false,
+                        margins = DocxMargins(1440, 1080, 1440, 1440)
+                    )
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Landscape page")))
+                        )
+                    ),
+                    pageSetup = DocxPageSetup(
+                        pageWidthTwips = 15840,
+                        pageHeightTwips = 12240,
+                        landscape = true,
+                        margins = DocxMargins(1200, 1300, 1400, 1500)
+                    )
+                )
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        val parsed = parseXml(documentBytes!!)
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+
+        assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
+        assertTrue(documentXml.contains("Portrait page"))
+        assertTrue(documentXml.contains("Landscape page"))
+        val portraitIndex = documentXml.indexOf("Portrait page")
+        val landscapeIndex = documentXml.indexOf("Landscape page")
+        assertTrue(portraitIndex >= 0 && landscapeIndex > portraitIndex)
+
+        val sectPrNodes = parsed.getElementsByTagNameNS(NS_W, "sectPr")
+        assertEquals("Expected two sectPr elements", 2, sectPrNodes.length)
+
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val paragraphs = directChildren(body, "p")
+        assertEquals(2, paragraphs.size)
+        assertEquals("Portrait page", paragraphs[0].textContent)
+        assertEquals("Landscape page", paragraphs[1].textContent)
+
+        val page1SectPrs = paragraphs[0].getElementsByTagNameNS(NS_W, "sectPr")
+        assertEquals("First paragraph should carry the first sectPr", 1, page1SectPrs.length)
+        val page1SectPr = page1SectPrs.item(0) as Element
+        assertEquals(0, page1SectPr.getElementsByTagNameNS(NS_W, "type").length)
+        val page1PgSz = page1SectPr.getElementsByTagNameNS(NS_W, "pgSz").item(0) as Element
+        assertEquals("12240", page1PgSz.getAttributeNS(NS_W, "w"))
+        assertEquals("15840", page1PgSz.getAttributeNS(NS_W, "h"))
+        assertEquals("", page1PgSz.getAttributeNS(NS_W, "orient"))
+
+        val finalSectPr = directChildren(body, "sectPr").single()
+        val type = finalSectPr.getElementsByTagNameNS(NS_W, "type").item(0) as Element
+        assertEquals("nextPage", type.getAttributeNS(NS_W, "val"))
+        val finalPgSz = finalSectPr.getElementsByTagNameNS(NS_W, "pgSz").item(0) as Element
+        assertEquals("15840", finalPgSz.getAttributeNS(NS_W, "w"))
+        assertEquals("12240", finalPgSz.getAttributeNS(NS_W, "h"))
+        assertEquals("landscape", finalPgSz.getAttributeNS(NS_W, "orient"))
+        val finalPgMar = finalSectPr.getElementsByTagNameNS(NS_W, "pgMar").item(0) as Element
+        assertEquals("1200", finalPgMar.getAttributeNS(NS_W, "top"))
+        assertEquals("1300", finalPgMar.getAttributeNS(NS_W, "right"))
+        assertEquals("1400", finalPgMar.getAttributeNS(NS_W, "bottom"))
+        assertEquals("1500", finalPgMar.getAttributeNS(NS_W, "left"))
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)

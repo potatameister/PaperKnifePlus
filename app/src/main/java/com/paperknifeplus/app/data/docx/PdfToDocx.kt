@@ -35,8 +35,9 @@ object PdfToDocx {
     private const val DEFAULT_PORTRAIT_HEIGHT_TWIPS = 15840
     private const val DEFAULT_MARGIN_TWIPS = 1440
     private const val MIN_MARGIN_TWIPS = 360
-    private const val MAX_MARGIN_TWIPS = 2160
-    private const val MARGIN_SAMPLE_PAGES = 3
+    private const val MARGIN_SAMPLE_PAGES = 6
+    private const val SPARSE_PAGE_MAX_TEXT_CHARS = 60
+    private const val TWIPS_PER_POINT = 20
 
     private data class RunStyle(
         val bold: Boolean,
@@ -44,6 +45,18 @@ object PdfToDocx {
         val sizePt: Float?,
         val fontFamily: String,
         val charSpacingTwips: Int = 0
+    )
+
+    private data class PageKey(
+        val widthPt: Int,
+        val heightPt: Int
+    )
+
+    private data class MarginSides(
+        val leftPt: Float,
+        val rightPt: Float,
+        val topPt: Float,
+        val bottomPt: Float
     )
 
     fun convert(
@@ -90,7 +103,9 @@ object PdfToDocx {
         val pageWidthTwips = (displayWidthPt * 20f).roundToInt().coerceAtLeast(1)
         val pageHeightTwips = (displayHeightPt * 20f).roundToInt().coerceAtLeast(1)
 
-        val margins = computeDocumentMargins(document, pageCount)
+        val groupedMargins = computeGroupedMargins(document, pageCount)
+        val firstPageKey = pageKey(displayWidthPt, displayHeightPt)
+        val margins = groupedMargins[firstPageKey] ?: defaultMargins()
         // Keep at least a 1 inch usable width/height after applying the derived margins.
         val usableWidthPt = (displayWidthPt - (margins.leftTwips + margins.rightTwips) / 20f)
             .coerceAtLeast(72f)
@@ -109,13 +124,20 @@ object PdfToDocx {
                 null
             }
             if (page == null) {
-                pages.add(DocxPage(blocks = emptyList()))
+                pages.add(
+                    DocxPage(
+                        blocks = emptyList(),
+                        pageSetup = buildPageSetup(displayWidthPt, displayHeightPt, margins)
+                    )
+                )
                 onProgress?.invoke(pageIndex + 1, pageCount)
                 continue
             }
             val pageSize = displaySize(page)
             val widthPt = pageSize.first
             val heightPt = pageSize.second
+            val pageMargins = groupedMargins[pageKey(widthPt, heightPt)] ?: margins
+            val pageSetup = buildPageSetup(widthPt, heightPt, pageMargins)
             val extraction = try {
                 PdfFigures.extract(
                     document,
@@ -131,11 +153,8 @@ object PdfToDocx {
                 PdfGraphicsExtraction(emptyList(), emptyList())
             }
             val figureRegions = extraction.figures
-            val rotation = ((page.rotation % 360) + 360) % 360
-            val displayW = widthPt
-            val displayH = heightPt
             val figureBlocks = figureRegions.mapNotNull { region ->
-                mapDisplayRectToTextSpace(region.rect, displayW, displayH, rotation)?.let { rect ->
+                toPdfRectBox(region.rect)?.let { rect ->
                     PdfFigureBox(rect, region.image)
                 }
             }
@@ -143,9 +162,9 @@ object PdfToDocx {
                 if (!rule.horizontal) {
                     null
                 } else {
-                    mapDisplayRectToTextSpace(rule.rect, displayW, displayH, rotation)?.let { mapped ->
-                        if ((mapped.right - mapped.left) >= (mapped.bottom - mapped.top) * 2f) {
-                            PdfRuleBox(mapped, rule.thicknessPt)
+                    toPdfRectBox(rule.rect)?.let { rect ->
+                        if ((rect.right - rect.left) >= (rect.bottom - rect.top) * 2f) {
+                            PdfRuleBox(rect, rule.thicknessPt)
                         } else {
                             null
                         }
@@ -176,7 +195,8 @@ object PdfToDocx {
             } else {
                 textBlocks
             }
-            pages.add(DocxPage(blocks = blocks))
+            val finalBlocks = anchorSparsePageFigures(blocks, figureRegions)
+            pages.add(DocxPage(blocks = finalBlocks, pageSetup = pageSetup))
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
 
@@ -222,7 +242,7 @@ object PdfToDocx {
                 }
                 keptBlocks = blocks
             }
-            normalized.add(DocxPage(blocks = keptBlocks))
+            normalized.add(DocxPage(blocks = keptBlocks, pageSetup = page.pageSetup))
         }
         return normalized
     }
@@ -234,12 +254,12 @@ object PdfToDocx {
         val bottomPt: Float
     )
 
-    private fun computeDocumentMargins(document: PDDocument, pageCount: Int): DocxMargins {
-        val leftMargins = ArrayList<Float>()
-        val rightMargins = ArrayList<Float>()
-        val topMargins = ArrayList<Float>()
-        val bottomMargins = ArrayList<Float>()
+    private fun computeGroupedMargins(
+        document: PDDocument,
+        pageCount: Int
+    ): Map<PageKey, DocxMargins> {
         val sampleCount = minOf(pageCount, MARGIN_SAMPLE_PAGES)
+        val samples = LinkedHashMap<PageKey, MutableList<MarginSides>>()
         for (pageIndex in 0 until sampleCount) {
             val page = try {
                 document.getPage(pageIndex)
@@ -263,21 +283,76 @@ object PdfToDocx {
             } catch (e: Exception) {
                 // Use whatever words were collected before the failure.
             }
-            val rotation = ((page.rotation % 360) + 360) % 360
-            val textBounds = contentBounds(collector.words)
-            val bounds = textBounds?.let {
-                mapTextRectToDisplaySpace(it, pageWidthPt, pageHeightPt, rotation)
-            } ?: continue
-            leftMargins.add(bounds.leftPt)
-            rightMargins.add(pageWidthPt - bounds.rightPt)
-            topMargins.add(bounds.topPt)
-            bottomMargins.add(pageHeightPt - bounds.bottomPt)
+            val bounds = contentBounds(collector.words) ?: continue
+            val key = pageKey(pageWidthPt, pageHeightPt)
+            val sides = MarginSides(
+                leftPt = bounds.leftPt,
+                rightPt = pageWidthPt - bounds.rightPt,
+                topPt = bounds.topPt,
+                bottomPt = pageHeightPt - bounds.bottomPt
+            )
+            samples.getOrPut(key) { ArrayList() }.add(sides)
         }
+        val result = LinkedHashMap<PageKey, DocxMargins>(samples.size)
+        for ((key, sidesList) in samples) {
+            val pageWidthTwips = (key.widthPt * TWIPS_PER_POINT).coerceAtLeast(1)
+            val pageHeightTwips = (key.heightPt * TWIPS_PER_POINT).coerceAtLeast(1)
+            val maxHorizontal = (pageWidthTwips - MIN_MARGIN_TWIPS)
+                .coerceAtLeast(MIN_MARGIN_TWIPS)
+            val maxVertical = (pageHeightTwips - MIN_MARGIN_TWIPS)
+                .coerceAtLeast(MIN_MARGIN_TWIPS)
+            result[key] = DocxMargins(
+                topTwips = medianTwips(
+                    sidesList.map { it.topPt },
+                    MIN_MARGIN_TWIPS,
+                    maxVertical
+                ),
+                rightTwips = medianTwips(
+                    sidesList.map { it.rightPt },
+                    MIN_MARGIN_TWIPS,
+                    maxHorizontal
+                ),
+                bottomTwips = medianTwips(
+                    sidesList.map { it.bottomPt },
+                    MIN_MARGIN_TWIPS,
+                    maxVertical
+                ),
+                leftTwips = medianTwips(
+                    sidesList.map { it.leftPt },
+                    MIN_MARGIN_TWIPS,
+                    maxHorizontal
+                )
+            )
+        }
+        return result
+    }
+
+    private fun pageKey(widthPt: Float, heightPt: Float): PageKey {
+        return PageKey(
+            widthPt = widthPt.roundToInt(),
+            heightPt = heightPt.roundToInt()
+        )
+    }
+
+    private fun defaultMargins(): DocxMargins {
         return DocxMargins(
-            topTwips = medianMarginTwips(topMargins),
-            rightTwips = medianMarginTwips(rightMargins),
-            bottomTwips = medianMarginTwips(bottomMargins),
-            leftTwips = medianMarginTwips(leftMargins)
+            topTwips = DEFAULT_MARGIN_TWIPS,
+            rightTwips = DEFAULT_MARGIN_TWIPS,
+            bottomTwips = DEFAULT_MARGIN_TWIPS,
+            leftTwips = DEFAULT_MARGIN_TWIPS
+        )
+    }
+
+    private fun buildPageSetup(
+        widthPt: Float,
+        heightPt: Float,
+        margins: DocxMargins
+    ): DocxPageSetup {
+        return DocxPageSetup(
+            pageWidthTwips = (widthPt * TWIPS_PER_POINT.toFloat()).roundToInt().coerceAtLeast(1),
+            pageHeightTwips = (heightPt * TWIPS_PER_POINT.toFloat()).roundToInt().coerceAtLeast(1),
+            landscape = widthPt > heightPt,
+            margins = margins
         )
     }
 
@@ -308,82 +383,26 @@ object PdfToDocx {
         return ContentBounds(left, right, top, bottom)
     }
 
-    /**
-     * Inverse of [mapDisplayRectToTextSpace]: converts a text-space rect
-     * ([TextPosition.xDirAdj]/[TextPosition.yDirAdj], unrotated) into display
-     * space for the page's normalized rotation, normalizing min/max.
-     */
-    private fun mapTextRectToDisplaySpace(
-        bounds: ContentBounds,
-        displayW: Float,
-        displayH: Float,
-        rotation: Int
-    ): ContentBounds? {
-        val left = bounds.leftPt
-        val top = bounds.topPt
-        val right = bounds.rightPt
-        val bottom = bounds.bottomPt
-        if (!left.isFinite() || !top.isFinite() ||
-            !right.isFinite() || !bottom.isFinite()
-        ) {
-            return null
+    private fun medianTwips(
+        values: List<Float>,
+        minTwips: Int,
+        maxTwips: Int
+    ): Int {
+        val upper = maxTwips.coerceAtLeast(minTwips)
+        val sorted = values.filter { it.isFinite() }.sorted()
+        if (sorted.isEmpty()) {
+            return DEFAULT_MARGIN_TWIPS.coerceIn(minTwips, upper)
         }
-        val unrotatedW = if (rotation == 90 || rotation == 270) displayH else displayW
-        val unrotatedH = if (rotation == 90 || rotation == 270) displayW else displayH
-        val mappedLeft: Float
-        val mappedTop: Float
-        val mappedRight: Float
-        val mappedBottom: Float
-        when (rotation) {
-            90 -> {
-                mappedLeft = unrotatedH - bottom
-                mappedTop = left
-                mappedRight = unrotatedH - top
-                mappedBottom = right
-            }
-            180 -> {
-                mappedLeft = unrotatedW - right
-                mappedTop = unrotatedH - bottom
-                mappedRight = unrotatedW - left
-                mappedBottom = unrotatedH - top
-            }
-            270 -> {
-                mappedLeft = top
-                mappedTop = unrotatedW - right
-                mappedRight = bottom
-                mappedBottom = unrotatedW - left
-            }
-            else -> {
-                mappedLeft = left
-                mappedTop = top
-                mappedRight = right
-                mappedBottom = bottom
-            }
-        }
-        if (!mappedLeft.isFinite() || !mappedTop.isFinite() ||
-            !mappedRight.isFinite() || !mappedBottom.isFinite()
-        ) {
-            return null
-        }
-        return ContentBounds(
-            minOf(mappedLeft, mappedRight),
-            maxOf(mappedLeft, mappedRight),
-            minOf(mappedTop, mappedBottom),
-            maxOf(mappedTop, mappedBottom)
-        )
-    }
-
-    private fun medianMarginTwips(values: List<Float>): Int {
-        if (values.isEmpty()) return DEFAULT_MARGIN_TWIPS
-        val sorted = values.sorted()
         val mid = sorted.size / 2
         val median = if (sorted.size % 2 == 1) {
             sorted[mid]
         } else {
             (sorted[mid - 1] + sorted[mid]) / 2f
         }
-        if (!median.isFinite()) return DEFAULT_MARGIN_TWIPS
-        return (median * 20f).roundToInt().coerceIn(MIN_MARGIN_TWIPS, MAX_MARGIN_TWIPS)
+        if (!median.isFinite()) {
+            return DEFAULT_MARGIN_TWIPS.coerceIn(minTwips, upper)
+        }
+        return (median * TWIPS_PER_POINT.toFloat()).roundToInt().coerceIn(minTwips, upper)
     }
 
     private fun displaySize(page: PDPage): Pair<Float, Float> {
@@ -409,16 +428,10 @@ object PdfToDocx {
     }
 
     /**
-     * Maps a figure rect from display space (rotated page, top-left origin) back
-     * to the unrotated crop-box top-left text space used by [TextPosition.xDirAdj]
-     * and [TextPosition.yDirAdj]. Returns null for non-finite input.
+     * Figure and rule rects are already in display top-left points, matching
+     * PDFTextStripper's xDirAdj/yDirAdj geometry on rotated pages.
      */
-    private fun mapDisplayRectToTextSpace(
-        rect: RectF,
-        displayW: Float,
-        displayH: Float,
-        rotation: Int
-    ): PdfRectBox? {
+    private fun toPdfRectBox(rect: RectF): PdfRectBox? {
         val left = rect.left
         val top = rect.top
         val right = rect.right
@@ -428,49 +441,47 @@ object PdfToDocx {
         ) {
             return null
         }
-        val unrotatedW = if (rotation == 90 || rotation == 270) displayH else displayW
-        val unrotatedH = if (rotation == 90 || rotation == 270) displayW else displayH
-        val mappedLeft: Float
-        val mappedTop: Float
-        val mappedRight: Float
-        val mappedBottom: Float
-        when (rotation) {
-            90 -> {
-                mappedLeft = top
-                mappedTop = unrotatedH - right
-                mappedRight = bottom
-                mappedBottom = unrotatedH - left
-            }
-            180 -> {
-                mappedLeft = unrotatedW - right
-                mappedTop = unrotatedH - bottom
-                mappedRight = unrotatedW - left
-                mappedBottom = unrotatedH - top
-            }
-            270 -> {
-                mappedLeft = unrotatedW - bottom
-                mappedTop = left
-                mappedRight = unrotatedW - top
-                mappedBottom = right
-            }
-            else -> {
-                mappedLeft = left
-                mappedTop = top
-                mappedRight = right
-                mappedBottom = bottom
+        return PdfRectBox(left, top, right, bottom)
+    }
+
+    private fun anchorSparsePageFigures(
+        blocks: List<DocxBlock>,
+        figureRegions: List<PdfFigureRegion>
+    ): List<DocxBlock> {
+        if (figureRegions.isEmpty()) return blocks
+        var textChars = 0
+        for (block in blocks) {
+            if (block !is DocxBlock.Paragraph) continue
+            for (run in block.paragraph.runs) {
+                for (ch in run.text) {
+                    if (!ch.isWhitespace()) textChars++
+                }
             }
         }
-        if (!mappedLeft.isFinite() || !mappedTop.isFinite() ||
-            !mappedRight.isFinite() || !mappedBottom.isFinite()
-        ) {
-            return null
+        val hasColumns = blocks.any { block ->
+            (block is DocxBlock.ColumnsStart && block.columns.count > 1) ||
+                block is DocxBlock.ColumnBreak
         }
-        return PdfRectBox(
-            minOf(mappedLeft, mappedRight),
-            minOf(mappedTop, mappedBottom),
-            maxOf(mappedLeft, mappedRight),
-            maxOf(mappedTop, mappedBottom)
-        )
+        if (hasColumns || textChars > SPARSE_PAGE_MAX_TEXT_CHARS) return blocks
+        val kept = blocks.filterNot { it is DocxBlock.Image }
+        val anchored = figureRegions.map { region ->
+            val image = region.image
+            val widthPt = image.widthEmu / 12700f
+            val heightPt = image.heightEmu / 12700f
+            val padX = (widthPt - region.rect.width()) / 2f
+            val padY = (heightPt - region.rect.height()) / 2f
+            val xTwips = ((region.rect.left - padX) * TWIPS_PER_POINT).roundToInt()
+            val yTwips = ((region.rect.top - padY) * TWIPS_PER_POINT).roundToInt()
+            DocxBlock.Image(
+                image.copy(
+                    anchorXTwips = xTwips,
+                    anchorYTwips = yTwips,
+                    keepNext = false,
+                    spaceBeforeTwips = 0
+                )
+            )
+        }
+        return kept + anchored
     }
 
     private fun extractBlocks(

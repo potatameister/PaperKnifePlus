@@ -85,13 +85,14 @@ object PdfTextLayout {
         pageWidthPt: Float,
         pageHeightPt: Float,
         contentLeftPt: Float? = null,
-        contentRightPt: Float? = null
+        contentRightPt: Float? = null,
+        columnRightEdgePt: Float? = null
     ): List<DocxParagraph> {
         val sanitized = sanitizeLines(lines)
         if (sanitized.isEmpty()) return emptyList()
 
         val body = computeBody(sanitized, pageWidthPt, contentLeftPt, contentRightPt)
-        val groups = groupLines(sanitized, body)
+        val groups = groupLines(sanitized, body, columnRightEdgePt)
         val drafts = groups
             .map { buildParagraphDraft(it, body) }
             .toMutableList()
@@ -267,7 +268,11 @@ object PdfTextLayout {
         )
     }
 
-    private fun groupLines(lines: List<Line>, body: BodyBounds): List<List<Line>> {
+    private fun groupLines(
+        lines: List<Line>,
+        body: BodyBounds,
+        columnRightEdgePt: Float?
+    ): List<List<Line>> {
         val groups = mutableListOf<MutableList<Line>>()
         for ((index, line) in lines.withIndex()) {
             if (index == 0) {
@@ -275,7 +280,7 @@ object PdfTextLayout {
                 continue
             }
             val previous = lines[index - 1]
-            if (startsNewParagraph(previous, line, body)) {
+            if (startsNewParagraph(previous, line, body, columnRightEdgePt)) {
                 groups.add(mutableListOf(line))
             } else {
                 groups.last().add(line)
@@ -284,7 +289,12 @@ object PdfTextLayout {
         return groups
     }
 
-    private fun startsNewParagraph(previous: Line, current: Line, body: BodyBounds): Boolean {
+    private fun startsNewParagraph(
+        previous: Line,
+        current: Line,
+        body: BodyBounds,
+        columnRightEdgePt: Float?
+    ): Boolean {
         val previousMono = isMonospaceLine(previous)
         val currentMono = isMonospaceLine(current)
         if (previousMono && currentMono) {
@@ -319,7 +329,15 @@ object PdfTextLayout {
 
         val endsHyphen = previous.text.endsWith("-") || previous.text.endsWith("\u2011")
         if (!endsHyphen && !hangingContinuation) {
-            val shortThreshold = body.right - max(previous.fontSize * 2f, body.width * 0.12f)
+            val columnRightEdge = if (columnRightEdgePt != null &&
+                columnRightEdgePt.isFinite() &&
+                columnRightEdgePt > body.right
+            ) {
+                columnRightEdgePt
+            } else {
+                body.right
+            }
+            val shortThreshold = columnRightEdge - max(previous.fontSize * 2f, body.width * 0.12f)
             if (previous.right < shortThreshold) return true
         }
 

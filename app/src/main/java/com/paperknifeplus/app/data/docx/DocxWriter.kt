@@ -37,7 +37,9 @@ data class DocxImage(
     val widthEmu: Long,
     val heightEmu: Long,
     val keepNext: Boolean = false,
-    val spaceBeforeTwips: Int = 0
+    val spaceBeforeTwips: Int = 0,
+    val anchorXTwips: Int? = null,
+    val anchorYTwips: Int? = null
 )
 
 data class DocxColumns(
@@ -62,12 +64,16 @@ sealed class DocxBlock {
     object ColumnBreak : DocxBlock()
 }
 
-data class DocxPage(val blocks: List<DocxBlock>) {
+data class DocxPage(
+    val blocks: List<DocxBlock>,
+    val pageSetup: DocxPageSetup? = null
+) {
     constructor(
         paragraphs: List<DocxParagraph>,
         images: List<DocxImage> = emptyList()
     ) : this(
-        paragraphs.map { DocxBlock.Paragraph(it) } + images.map { DocxBlock.Image(it) }
+        paragraphs.map { DocxBlock.Paragraph(it) } + images.map { DocxBlock.Image(it) },
+        null
     )
 }
 
@@ -76,6 +82,13 @@ data class DocxMargins(
     val rightTwips: Int = 1440,
     val bottomTwips: Int = 1440,
     val leftTwips: Int = 1440
+)
+
+data class DocxPageSetup(
+    val pageWidthTwips: Int,
+    val pageHeightTwips: Int,
+    val landscape: Boolean,
+    val margins: DocxMargins
 )
 
 data class DocxDocument(
@@ -146,6 +159,7 @@ object DocxWriter {
     private data class DocumentSection(
         val columns: DocxColumns,
         val continuous: Boolean,
+        val pageSetup: DocxPageSetup,
         val atoms: MutableList<SectionAtom> = ArrayList()
     )
 
@@ -335,7 +349,7 @@ object DocxWriter {
                 }
                 if (sectionIndex < lastSectionIndex) {
                     val sectPr = buildSectPr(
-                        document,
+                        section.pageSetup,
                         section.columns,
                         sectionType(sectionIndex, section)
                     )
@@ -348,7 +362,13 @@ object DocxWriter {
                 }
                 for (xml in emitted) append(xml)
                 if (sectionIndex == lastSectionIndex) {
-                    append(buildSectPr(document, section.columns, sectionType(sectionIndex, section)))
+                    append(
+                        buildSectPr(
+                            section.pageSetup,
+                            section.columns,
+                            sectionType(sectionIndex, section)
+                        )
+                    )
                 }
             }
 
@@ -357,20 +377,58 @@ object DocxWriter {
     }
 
     private fun parseSections(document: DocxDocument): List<DocumentSection> {
+        val defaultSetup = DocxPageSetup(
+            pageWidthTwips = document.pageWidthTwips,
+            pageHeightTwips = document.pageHeightTwips,
+            landscape = document.landscape,
+            margins = document.margins
+        )
         val sections = ArrayList<DocumentSection>()
-        var current = DocumentSection(DocxColumns(), continuous = false)
+        val firstSetup = document.pages.firstOrNull()?.pageSetup ?: defaultSetup
+        var current = DocumentSection(DocxColumns(), continuous = false, pageSetup = firstSetup)
+        var previousSetup = firstSetup
         document.pages.forEachIndexed { pageIndex, page ->
+            val effectiveSetup = page.pageSetup ?: defaultSetup
+            var pageStartsWithNewSetup = false
             if (pageIndex > 0) {
-                current.atoms.add(SectionAtom.PageBreak)
+                if (effectiveSetup != previousSetup) {
+                    if (current.atoms.isNotEmpty()) sections.add(current)
+                    current = DocumentSection(
+                        DocxColumns(),
+                        continuous = false,
+                        pageSetup = effectiveSetup
+                    )
+                    pageStartsWithNewSetup = true
+                } else {
+                    current.atoms.add(SectionAtom.PageBreak)
+                }
             }
             for (block in page.blocks) {
                 when (block) {
                     is DocxBlock.ColumnsStart -> {
-                        if (current.atoms.isEmpty() && sections.isEmpty()) {
-                            current = DocumentSection(block.columns, block.continuous)
+                        if (current.atoms.isEmpty() &&
+                            pageStartsWithNewSetup &&
+                            current.pageSetup == effectiveSetup
+                        ) {
+                            current = DocumentSection(
+                                block.columns,
+                                continuous = false,
+                                pageSetup = current.pageSetup
+                            )
+                        } else if (current.atoms.isEmpty() && sections.isEmpty()) {
+                            current = DocumentSection(
+                                block.columns,
+                                block.continuous,
+                                pageSetup = current.pageSetup
+                            )
                         } else {
                             if (current.atoms.isNotEmpty()) sections.add(current)
-                            current = DocumentSection(block.columns, block.continuous)
+                            pageStartsWithNewSetup = false
+                            current = DocumentSection(
+                                block.columns,
+                                block.continuous,
+                                pageSetup = current.pageSetup
+                            )
                         }
                     }
                     is DocxBlock.ColumnBreak -> current.atoms.add(SectionAtom.ColumnBreak)
@@ -380,6 +438,7 @@ object DocxWriter {
                     is DocxBlock.Rule -> current.atoms.add(SectionAtom.Rule(block))
                 }
             }
+            previousSetup = effectiveSetup
         }
         if (current.atoms.isNotEmpty() || sections.isEmpty()) {
             sections.add(current)
@@ -393,13 +452,13 @@ object DocxWriter {
     }
 
     private fun buildSectPr(
-        document: DocxDocument,
+        pageSetup: DocxPageSetup,
         columns: DocxColumns,
         sectionType: String?
     ): String {
-        val width = document.pageWidthTwips.coerceAtLeast(1)
-        val height = document.pageHeightTwips.coerceAtLeast(1)
-        val margins = document.margins
+        val width = pageSetup.pageWidthTwips.coerceAtLeast(1)
+        val height = pageSetup.pageHeightTwips.coerceAtLeast(1)
+        val margins = pageSetup.margins
         val marginTop = margins.topTwips.coerceAtLeast(0)
         val marginRight = margins.rightTwips.coerceAtLeast(0)
         val marginBottom = margins.bottomTwips.coerceAtLeast(0)
@@ -410,7 +469,7 @@ object DocxWriter {
                 append("<w:type w:val=\"").append(sectionType).append("\"/>")
             }
             append("<w:pgSz w:w=\"").append(width).append("\" w:h=\"").append(height).append("\"")
-            if (document.landscape) append(" w:orient=\"landscape\"")
+            if (pageSetup.landscape) append(" w:orient=\"landscape\"")
             append("/>")
             append("<w:pgMar w:top=\"").append(marginTop)
                 .append("\" w:right=\"").append(marginRight)
@@ -635,6 +694,11 @@ object DocxWriter {
     }
 
     private fun buildImageParagraph(entry: ImageEntry): String {
+        val anchorX = entry.image.anchorXTwips
+        val anchorY = entry.image.anchorYTwips
+        if (anchorX != null && anchorY != null) {
+            return buildAnchoredImageParagraph(entry, anchorX, anchorY)
+        }
         val cx = entry.image.widthEmu.coerceAtLeast(1L)
         val cy = entry.image.heightEmu.coerceAtLeast(1L)
         val id = entry.documentPrId
@@ -666,6 +730,54 @@ object DocxWriter {
             append("</a:graphicData>")
             append("</a:graphic>")
             append("</wp:inline>")
+            append("</w:drawing></w:r></w:p>")
+        }
+    }
+
+    private fun buildAnchoredImageParagraph(
+        entry: ImageEntry,
+        anchorXTwips: Int,
+        anchorYTwips: Int
+    ): String {
+        val cx = entry.image.widthEmu.coerceAtLeast(1L)
+        val cy = entry.image.heightEmu.coerceAtLeast(1L)
+        val id = entry.documentPrId
+        val offsetX = anchorXTwips.toLong() * 635L
+        val offsetY = anchorYTwips.toLong() * 635L
+        val relativeHeight = 251659264L + id
+        return buildString {
+            append("<w:p><w:pPr>")
+            append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>")
+            append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
+            append("</w:pPr><w:r><w:drawing>")
+            append("<wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"")
+                .append(" simplePos=\"0\" relativeHeight=\"").append(relativeHeight)
+                .append("\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\">")
+            append("<wp:simplePos x=\"0\" y=\"0\"/>")
+            append("<wp:positionH relativeFrom=\"page\"><wp:posOffset>").append(offsetX)
+                .append("</wp:posOffset></wp:positionH>")
+            append("<wp:positionV relativeFrom=\"page\"><wp:posOffset>").append(offsetY)
+                .append("</wp:posOffset></wp:positionV>")
+            append("<wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")
+            append("<wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>")
+            append("<wp:wrapNone/>")
+            append("<wp:docPr id=\"").append(id).append("\" name=\"Picture ").append(id).append("\"/>")
+            append("<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>")
+            append("<a:graphic>")
+            append("<a:graphicData uri=\"").append(NS_PIC).append("\">")
+            append("<pic:pic>")
+            append("<pic:nvPicPr><pic:cNvPr id=\"").append(id)
+                .append("\" name=\"").append(escapeXml(entry.fileName)).append("\"/>")
+            append("<pic:cNvPicPr/></pic:nvPicPr>")
+            append("<pic:blipFill><a:blip r:embed=\"").append(entry.relId)
+                .append("\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>")
+            append("<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/>")
+            append("<a:ext cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/></a:xfrm>")
+            append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>")
+            append("</pic:pic>")
+            append("</a:graphicData>")
+            append("</a:graphic>")
+            append("</wp:anchor>")
             append("</w:drawing></w:r></w:p>")
         }
     }
