@@ -225,6 +225,100 @@ class DocxWriterTest {
         assertTrue(documentXml.contains("keepthissafe"))
     }
 
+    @Test
+    fun writesParagraphAlignmentIndentSpacing() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Centered")),
+                            alignment = DocxAlignment.CENTER
+                        ),
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Right spaced")),
+                            alignment = DocxAlignment.RIGHT,
+                            spaceBeforeTwips = 120,
+                            spaceAfterTwips = 240
+                        ),
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Justified indented")),
+                            alignment = DocxAlignment.JUSTIFY,
+                            indentLeftTwips = 720,
+                            firstLineIndentTwips = 360
+                        ),
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Hanging indent")),
+                            indentLeftTwips = 720,
+                            firstLineIndentTwips = -360
+                        ),
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Plain left"))
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(
+            documentXml.contains(
+                "<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr>" +
+                    "<w:r><w:t xml:space=\"preserve\">Centered</w:t></w:r></w:p>"
+            )
+        )
+        assertTrue(
+            documentXml.contains(
+                "<w:p><w:pPr>" +
+                    "<w:spacing w:before=\"120\" w:after=\"240\"/>" +
+                    "<w:jc w:val=\"right\"/>" +
+                    "</w:pPr>" +
+                    "<w:r><w:t xml:space=\"preserve\">Right spaced</w:t></w:r></w:p>"
+            )
+        )
+        assertTrue(
+            documentXml.contains(
+                "<w:p><w:pPr>" +
+                    "<w:ind w:left=\"720\" w:firstLine=\"360\"/>" +
+                    "<w:jc w:val=\"both\"/>" +
+                    "</w:pPr>" +
+                    "<w:r><w:t xml:space=\"preserve\">Justified indented</w:t></w:r></w:p>"
+            )
+        )
+        assertTrue(
+            documentXml.contains(
+                "<w:p><w:pPr>" +
+                    "<w:ind w:left=\"720\" w:hanging=\"360\"/>" +
+                    "</w:pPr>" +
+                    "<w:r><w:t xml:space=\"preserve\">Hanging indent</w:t></w:r></w:p>"
+            )
+        )
+
+        val plainParagraph =
+            "<w:p><w:r><w:t xml:space=\"preserve\">Plain left</w:t></w:r></w:p>"
+        assertTrue(documentXml.contains(plainParagraph))
+        // The plain left paragraph must have no paragraph properties and no alignment.
+        val plainIndex = documentXml.indexOf("Plain left")
+        assertTrue(plainIndex > 0)
+        val beforePlain = documentXml.substring(0, plainIndex)
+        val lastParagraphStart = beforePlain.lastIndexOf("<w:p>")
+        assertTrue(lastParagraphStart >= 0)
+        val plainParagraphXml = documentXml.substring(lastParagraphStart).substringBefore("</w:p>")
+        assertFalse(plainParagraphXml.contains("<w:pPr>"))
+        assertFalse(plainParagraphXml.contains("w:jc"))
+    }
+
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
         val entries = LinkedHashMap<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { stream ->

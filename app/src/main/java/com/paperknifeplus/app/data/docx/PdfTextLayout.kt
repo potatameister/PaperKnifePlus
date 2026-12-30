@@ -1,0 +1,375 @@
+package com.paperknifeplus.app.data.docx
+
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * One physical line of PDF text with the geometry needed to infer paragraph
+ * structure (alignment, indentation and spacing).
+ */
+data class PdfTextLine(
+    val runs: List<DocxRun>,
+    val leftPt: Float,
+    val rightPt: Float,
+    val baselineY: Float,
+    val topY: Float,
+    val bottomY: Float,
+    val fontSizePt: Float,
+    val text: String
+)
+
+/**
+ * Pure-Kotlin layout pass that groups positioned PDF text lines into
+ * [DocxParagraph]s with alignment, indentation and spacing.
+ */
+object PdfTextLayout {
+
+    private const val DEFAULT_FONT_SIZE = 11f
+    private const val LINE_HEIGHT_FACTOR = 1.2f
+    private const val PARAGRAPH_GAP_FACTOR = 1.6f
+    private const val MAX_INDENT_TWIPS = 2880
+    private const val MAX_SPACE_AFTER_TWIPS = 1440
+    private const val MIN_EXTRA_SPACE_PT = 4f
+    private const val CLOSING_PUNCTUATION = ".,;:!?)]}"
+    private val NUMBERED_START = Regex("""^(\d+|[a-zA-Z])[.)]\s""")
+    private val BULLET_CHARS = setOf('\u2022', '\u25CF', '\u25AA', '\u25E6', '\u2023', '\u2013', '-', '*')
+
+    private data class Line(
+        val runs: List<DocxRun>,
+        val left: Float,
+        val right: Float,
+        val baseline: Float,
+        val top: Float,
+        val bottom: Float,
+        val fontSize: Float,
+        val text: String,
+        val isMarkerStart: Boolean
+    )
+
+    private data class BodyBounds(
+        val left: Float,
+        val right: Float,
+        val width: Float,
+        val pageCenter: Float,
+        val pageWidthValid: Boolean
+    )
+
+    private data class ParagraphDraft(
+        val runs: List<DocxRun>,
+        val alignment: DocxAlignment,
+        val indentLeftTwips: Int,
+        val firstLineIndentTwips: Int,
+        val firstBaseline: Float,
+        val lastBaseline: Float,
+        val firstFontSize: Float,
+        val lastFontSize: Float,
+        val spaceAfterTwips: Int = 0
+    )
+
+    fun buildParagraphs(
+        lines: List<PdfTextLine>,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<DocxParagraph> {
+        val sanitized = sanitizeLines(lines)
+        if (sanitized.isEmpty()) return emptyList()
+
+        val body = computeBody(sanitized, pageWidthPt)
+        val groups = groupLines(sanitized, body)
+        val drafts = groups
+            .map { buildParagraphDraft(it, body) }
+            .toMutableList()
+
+        for (index in 0 until drafts.size - 1) {
+            val current = drafts[index]
+            val next = drafts[index + 1]
+            val gap = next.firstBaseline - current.lastBaseline
+            val expected = max(current.lastFontSize, next.firstFontSize) * LINE_HEIGHT_FACTOR
+            val extra = gap - expected
+            if (extra > MIN_EXTRA_SPACE_PT) {
+                val twips = (extra * 20f).roundToInt().coerceIn(0, MAX_SPACE_AFTER_TWIPS)
+                drafts[index] = current.copy(spaceAfterTwips = twips)
+            }
+        }
+
+        return drafts.map { draft ->
+            DocxParagraph(
+                runs = draft.runs,
+                alignment = draft.alignment,
+                spaceBeforeTwips = 0,
+                spaceAfterTwips = draft.spaceAfterTwips,
+                indentLeftTwips = draft.indentLeftTwips,
+                firstLineIndentTwips = draft.firstLineIndentTwips
+            )
+        }
+    }
+
+    private fun sanitizeLines(lines: List<PdfTextLine>): List<Line> {
+        val result = ArrayList<Line>(lines.size)
+        var previousBaseline: Float? = null
+        for (raw in lines) {
+            val runs = raw.runs.filter { it.text.isNotEmpty() }
+            if (runs.isEmpty()) continue
+            val runsText = runs.joinToString("") { it.text }
+            val text = (if (raw.text.isNotBlank()) raw.text else runsText).trim()
+            if (text.isEmpty()) continue
+
+            val runFontSize = runs.mapNotNull { it.sizePt }
+                .filter { it.isFinite() && it > 0f }
+                .maxOrNull() ?: 0f
+            val rawFontSize = raw.fontSizePt
+            val fontSize = when {
+                rawFontSize.isFinite() && rawFontSize > 0f -> rawFontSize
+                runFontSize > 0f -> runFontSize
+                else -> DEFAULT_FONT_SIZE
+            }
+
+            var left = if (raw.leftPt.isFinite()) raw.leftPt else 0f
+            var right = if (raw.rightPt.isFinite()) raw.rightPt else left
+            if (right < left) {
+                val swap = left
+                left = right
+                right = swap
+            }
+            val baseline = if (raw.baselineY.isFinite()) {
+                raw.baselineY
+            } else {
+                previousBaseline?.let { it + fontSize * LINE_HEIGHT_FACTOR } ?: fontSize
+            }
+            val top = if (raw.topY.isFinite()) minOf(raw.topY, baseline) else baseline - fontSize
+            val bottom = if (raw.bottomY.isFinite()) maxOf(raw.bottomY, baseline) else baseline
+
+            result.add(
+                Line(
+                    runs = runs,
+                    left = left,
+                    right = right,
+                    baseline = baseline,
+                    top = top,
+                    bottom = bottom,
+                    fontSize = fontSize,
+                    text = text,
+                    isMarkerStart = isMarkerStart(text)
+                )
+            )
+            previousBaseline = baseline
+        }
+        return result
+    }
+
+    private fun isMarkerStart(text: String): Boolean {
+        val trimmed = text.trimStart()
+        if (trimmed.isEmpty()) return false
+        if (trimmed[0] in BULLET_CHARS) {
+            if (trimmed.length == 1) return true
+            if (trimmed[1].isWhitespace()) return true
+        }
+        return NUMBERED_START.containsMatchIn(trimmed)
+    }
+
+    private fun computeBody(lines: List<Line>, pageWidthPt: Float): BodyBounds {
+        val counts = LinkedHashMap<Int, Int>()
+        for (line in lines) {
+            val key = line.left.roundToInt()
+            counts[key] = (counts[key] ?: 0) + 1
+        }
+        val minLeft = lines.minOf { it.left }
+        val requiredRepeats = max(2, ceil(lines.size * 0.25f).toInt())
+        val mostCommon = counts.entries
+            .filter { it.value >= requiredRepeats }
+            .maxByOrNull { it.value }
+        var bodyLeft = mostCommon?.key?.toFloat() ?: minLeft
+
+        val maxRight = lines.maxOf { it.right }
+        val pageValid = pageWidthPt.isFinite() && pageWidthPt > 0f
+        if (pageValid) {
+            val marginGuess = pageWidthPt * 0.12f
+            // If every line sits inside the usual margin and the text block is
+            // narrow, anchor the body to the typical page margin.
+            if (bodyLeft > marginGuess && (maxRight - bodyLeft) < pageWidthPt * 0.5f) {
+                bodyLeft = marginGuess
+            }
+        }
+
+        val bodyRight = when {
+            maxRight <= bodyLeft && pageValid -> pageWidthPt
+            maxRight <= bodyLeft -> bodyLeft + 1f
+            pageValid -> max(maxRight, pageWidthPt * 0.88f)
+            else -> maxRight
+        }
+        val pageCenter = if (pageValid) pageWidthPt / 2f else (bodyLeft + bodyRight) / 2f
+        return BodyBounds(
+            left = bodyLeft,
+            right = bodyRight,
+            width = (bodyRight - bodyLeft).coerceAtLeast(1f),
+            pageCenter = pageCenter,
+            pageWidthValid = pageValid
+        )
+    }
+
+    private fun groupLines(lines: List<Line>, body: BodyBounds): List<List<Line>> {
+        val groups = mutableListOf<MutableList<Line>>()
+        for ((index, line) in lines.withIndex()) {
+            if (index == 0) {
+                groups.add(mutableListOf(line))
+                continue
+            }
+            val previous = lines[index - 1]
+            if (startsNewParagraph(previous, line, body)) {
+                groups.add(mutableListOf(line))
+            } else {
+                groups.last().add(line)
+            }
+        }
+        return groups
+    }
+
+    private fun startsNewParagraph(previous: Line, current: Line, body: BodyBounds): Boolean {
+        if (current.isMarkerStart) return true
+
+        val gap = current.baseline - previous.baseline
+        if (!gap.isFinite() || gap <= 0f) return true
+        val normalSpacing = max(previous.fontSize, current.fontSize) * LINE_HEIGHT_FACTOR
+        if (gap > normalSpacing * PARAGRAPH_GAP_FACTOR) return true
+
+        val maxSize = max(previous.fontSize, current.fontSize).coerceAtLeast(0.1f)
+        if (abs(current.fontSize - previous.fontSize) / maxSize > 0.15f) return true
+
+        val previousStyle = primaryRun(previous.runs)
+        val currentStyle = primaryRun(current.runs)
+        if (previousStyle?.fontFamily != currentStyle?.fontFamily) return true
+        if ((previousStyle?.bold ?: false) != (currentStyle?.bold ?: false)) return true
+
+        val hangingContinuation = previous.isMarkerStart && current.left > previous.left + 2f
+
+        val endsHyphen = previous.text.endsWith("-") || previous.text.endsWith("\u2011")
+        if (!endsHyphen && !hangingContinuation) {
+            val shortThreshold = body.right - max(previous.fontSize * 2f, body.width * 0.12f)
+            if (previous.right < shortThreshold) return true
+        }
+
+        val indentThreshold = max(6f, current.fontSize * 0.8f)
+        val deltaThreshold = max(4f, current.fontSize * 0.5f)
+        val currentLooksIndented = current.left - body.left > indentThreshold &&
+            current.left - previous.left > deltaThreshold
+        if (currentLooksIndented && !(previous.isMarkerStart && current.left > previous.left)) {
+            return true
+        }
+
+        return false
+    }
+
+    private fun primaryRun(runs: List<DocxRun>): DocxRun? {
+        if (runs.isEmpty()) return null
+        return runs.firstOrNull { it.text.isNotBlank() } ?: runs.first()
+    }
+
+    private fun buildParagraphDraft(group: List<Line>, body: BodyBounds): ParagraphDraft {
+        val runs = mutableListOf<DocxRun>()
+        for ((index, line) in group.withIndex()) {
+            if (index > 0) appendJoinerSpace(runs, line)
+            appendRuns(runs, line.runs)
+        }
+
+        val alignment = computeAlignment(group, body)
+        var indentLeftTwips = 0
+        var firstLineIndentTwips = 0
+        if (alignment == DocxAlignment.LEFT || alignment == DocxAlignment.JUSTIFY) {
+            val first = group.first()
+            val continuationLeft = if (group.size > 1) {
+                group.drop(1).minOf { it.left }
+            } else {
+                first.left
+            }
+            val baseIndent = max(0f, continuationLeft - body.left)
+            val firstDelta = first.left - (body.left + baseIndent)
+            indentLeftTwips = (baseIndent * 20f).roundToInt().coerceIn(0, MAX_INDENT_TWIPS)
+            var firstTwips = (firstDelta * 20f).roundToInt().coerceIn(-MAX_INDENT_TWIPS, MAX_INDENT_TWIPS)
+            if (firstTwips < 0) firstTwips = max(firstTwips, -indentLeftTwips)
+            firstLineIndentTwips = firstTwips
+        }
+
+        val firstLine = group.first()
+        val lastLine = group.last()
+        return ParagraphDraft(
+            runs = runs,
+            alignment = alignment,
+            indentLeftTwips = indentLeftTwips,
+            firstLineIndentTwips = firstLineIndentTwips,
+            firstBaseline = firstLine.baseline,
+            lastBaseline = lastLine.baseline,
+            firstFontSize = firstLine.fontSize,
+            lastFontSize = lastLine.fontSize
+        )
+    }
+
+    private fun appendJoinerSpace(runs: MutableList<DocxRun>, nextLine: Line) {
+        val lastRun = runs.lastOrNull() ?: return
+        val lastChar = lastRun.text.lastOrNull() ?: return
+        val nextRun = nextLine.runs.firstOrNull { it.text.isNotEmpty() } ?: return
+        val nextChar = nextRun.text.firstOrNull() ?: return
+        if (lastChar.isWhitespace() || nextChar.isWhitespace()) return
+        if (nextChar in CLOSING_PUNCTUATION) return
+        if (lastChar == '-' || lastChar == '\u2011') return
+        runs[runs.lastIndex] = lastRun.copy(text = lastRun.text + " ")
+    }
+
+    private fun appendRuns(target: MutableList<DocxRun>, incoming: List<DocxRun>) {
+        for (run in incoming) {
+            if (run.text.isEmpty()) continue
+            val last = target.lastOrNull()
+            if (last != null && sameStyle(last, run)) {
+                target[target.lastIndex] = last.copy(text = last.text + run.text)
+            } else {
+                target.add(run)
+            }
+        }
+    }
+
+    private fun sameStyle(a: DocxRun, b: DocxRun): Boolean {
+        return a.bold == b.bold &&
+            a.italic == b.italic &&
+            a.sizePt == b.sizePt &&
+            a.fontFamily == b.fontFamily
+    }
+
+    private fun computeAlignment(group: List<Line>, body: BodyBounds): DocxAlignment {
+        val paragraphFontSize = group.first().fontSize
+        val tol = max(2.5f, paragraphFontSize * 0.25f)
+
+        if (group.size == 1) {
+            val line = group[0]
+            val center = (line.left + line.right) / 2f
+            val leftInset = line.left - body.left
+            val rightNear = abs(body.right - line.right) <= tol
+            if (rightNear && leftInset > tol * 2f) return DocxAlignment.RIGHT
+            val centerTol = max(3f, line.fontSize * 0.4f)
+            if (abs(center - body.pageCenter) <= centerTol && leftInset > tol) {
+                return DocxAlignment.CENTER
+            }
+            return DocxAlignment.LEFT
+        }
+
+        val leftSpread = group.maxOf { it.left } - group.minOf { it.left }
+        val rightSpread = group.maxOf { it.right } - group.minOf { it.right }
+        val centers = group.map { (it.left + it.right) / 2f }
+        val centerSpread = centers.max() - centers.min()
+
+        if (centerSpread <= tol && leftSpread > tol * 1.5f) return DocxAlignment.CENTER
+        if (rightSpread <= tol && leftSpread > tol * 1.5f) return DocxAlignment.RIGHT
+        if (leftSpread <= tol && isJustified(group, body, tol)) return DocxAlignment.JUSTIFY
+        return DocxAlignment.LEFT
+    }
+
+    private fun isJustified(group: List<Line>, body: BodyBounds, tol: Float): Boolean {
+        if (group.size < 3) return false
+        val nonLast = group.dropLast(1)
+        val rights = nonLast.map { it.right }
+        if (rights.max() - rights.min() > tol) return false
+        val maxRight = rights.max()
+        val nearMarginTol = max(tol, body.width * 0.04f)
+        return body.right - maxRight <= nearMarginTol
+    }
+}

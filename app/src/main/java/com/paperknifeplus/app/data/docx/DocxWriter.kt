@@ -13,10 +13,15 @@ data class DocxRun(
     val fontFamily: String? = null
 )
 
+enum class DocxAlignment { LEFT, CENTER, RIGHT, JUSTIFY }
+
 data class DocxParagraph(
     val runs: List<DocxRun>,
-    val alignCenter: Boolean = false,
-    val spaceAfterTwips: Int = 0
+    val alignment: DocxAlignment = DocxAlignment.LEFT,
+    val spaceBeforeTwips: Int = 0,
+    val spaceAfterTwips: Int = 0,
+    val indentLeftTwips: Int = 0,
+    val firstLineIndentTwips: Int = 0
 )
 
 data class DocxImage(
@@ -244,7 +249,11 @@ object DocxWriter {
     }
 
     private fun buildParagraph(paragraph: DocxParagraph): String {
-        val hasProps = paragraph.alignCenter || paragraph.spaceAfterTwips > 0
+        val hasProps = paragraph.alignment != DocxAlignment.LEFT ||
+            paragraph.spaceBeforeTwips > 0 ||
+            paragraph.spaceAfterTwips > 0 ||
+            paragraph.indentLeftTwips > 0 ||
+            paragraph.firstLineIndentTwips != 0
         if (paragraph.runs.isEmpty() && !hasProps) {
             return "<w:p/>"
         }
@@ -252,11 +261,32 @@ object DocxWriter {
             append("<w:p>")
             if (hasProps) {
                 append("<w:pPr>")
-                if (paragraph.spaceAfterTwips > 0) {
-                    append("<w:spacing w:after=\"").append(paragraph.spaceAfterTwips).append("\"/>")
+                if (paragraph.spaceBeforeTwips > 0 || paragraph.spaceAfterTwips > 0) {
+                    val before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
+                    val after = paragraph.spaceAfterTwips.coerceAtLeast(0)
+                    append("<w:spacing w:before=\"").append(before)
+                        .append("\" w:after=\"").append(after).append("\"/>")
                 }
-                if (paragraph.alignCenter) {
-                    append("<w:jc w:val=\"center\"/>")
+                if (paragraph.indentLeftTwips > 0 || paragraph.firstLineIndentTwips != 0) {
+                    append("<w:ind")
+                    if (paragraph.indentLeftTwips > 0) {
+                        append(" w:left=\"").append(paragraph.indentLeftTwips).append("\"")
+                    }
+                    if (paragraph.firstLineIndentTwips > 0) {
+                        append(" w:firstLine=\"").append(paragraph.firstLineIndentTwips).append("\"")
+                    } else if (paragraph.firstLineIndentTwips < 0) {
+                        append(" w:hanging=\"").append(-paragraph.firstLineIndentTwips).append("\"")
+                    }
+                    append("/>")
+                }
+                val jcValue = when (paragraph.alignment) {
+                    DocxAlignment.LEFT -> null
+                    DocxAlignment.CENTER -> "center"
+                    DocxAlignment.RIGHT -> "right"
+                    DocxAlignment.JUSTIFY -> "both"
+                }
+                if (jcValue != null) {
+                    append("<w:jc w:val=\"").append(jcValue).append("\"/>")
                 }
                 append("</w:pPr>")
             }
