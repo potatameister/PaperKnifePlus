@@ -136,10 +136,11 @@ object DocxWriter {
             "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
             "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
             "</w:pPr><w:r><w:br w:type=\"page\"/></w:r></w:p>"
-    private const val COLUMN_BREAK_RUN =
-        "<w:r><w:br w:type=\"column\"/></w:r>"
     private const val COLUMN_BREAK_PARAGRAPH =
-        "<w:p>" + COLUMN_BREAK_RUN + "</w:p>"
+        "<w:p><w:pPr>" +
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+            "</w:pPr><w:r><w:br w:type=\"column\"/></w:r></w:p>"
 
     private data class ImageEntry(
         val relId: String,
@@ -306,17 +307,11 @@ object DocxWriter {
             val lastSectionIndex = sections.lastIndex
             for ((sectionIndex, section) in sections.withIndex()) {
                 val emitted = ArrayList<String>()
-                var pendingColumnBreak = false
                 var previousAtomWasColumnBreak = false
                 for (atom in section.atoms) {
                     if (atom is SectionAtom.ColumnBreak) {
-                        if (!previousAtomWasColumnBreak && !pendingColumnBreak) {
-                            val lastIndex = emitted.lastIndex
-                            if (lastIndex >= 0 && isColumnBreakAttachable(emitted[lastIndex])) {
-                                emitted[lastIndex] = appendColumnBreakAtEnd(emitted[lastIndex])
-                            } else {
-                                pendingColumnBreak = true
-                            }
+                        if (!previousAtomWasColumnBreak) {
+                            emitted.add(COLUMN_BREAK_PARAGRAPH)
                         }
                         previousAtomWasColumnBreak = true
                         continue
@@ -324,43 +319,21 @@ object DocxWriter {
                     previousAtomWasColumnBreak = false
                     when (atom) {
                         is SectionAtom.Paragraph -> {
-                            var xml = buildParagraph(atom.paragraph)
-                            if (pendingColumnBreak) {
-                                xml = insertColumnBreak(xml)
-                                pendingColumnBreak = false
-                            }
-                            emitted.add(xml)
+                            emitted.add(buildParagraph(atom.paragraph))
                         }
                         is SectionAtom.Image -> {
                             if (imageIndex < images.size) {
-                                var xml = buildImageParagraph(images[imageIndex++])
-                                if (pendingColumnBreak) {
-                                    xml = insertColumnBreak(xml)
-                                    pendingColumnBreak = false
-                                }
-                                emitted.add(xml)
+                                emitted.add(buildImageParagraph(images[imageIndex++]))
                             }
                         }
                         is SectionAtom.Rule -> {
-                            var xml = buildRule(atom.rule)
-                            if (pendingColumnBreak) {
-                                xml = insertColumnBreak(xml)
-                                pendingColumnBreak = false
-                            }
-                            emitted.add(xml)
+                            emitted.add(buildRule(atom.rule))
                         }
                         SectionAtom.PageBreak -> {
-                            if (pendingColumnBreak) {
-                                emitted.add(COLUMN_BREAK_PARAGRAPH)
-                                pendingColumnBreak = false
-                            }
                             emitted.add(PAGE_BREAK_PARAGRAPH)
                         }
                         SectionAtom.ColumnBreak -> Unit
                     }
-                }
-                if (pendingColumnBreak) {
-                    emitted.add(COLUMN_BREAK_PARAGRAPH)
                 }
                 if (sectionIndex < lastSectionIndex) {
                     val sectPr = buildSectPr(
@@ -513,43 +486,6 @@ object DocxWriter {
             }
             append("</w:sectPr>")
         }
-    }
-
-    private fun isColumnBreakAttachable(paragraphXml: String): Boolean {
-        if (paragraphXml == PAGE_BREAK_PARAGRAPH || paragraphXml == COLUMN_BREAK_PARAGRAPH) {
-            return false
-        }
-        return paragraphXml.startsWith("<w:p")
-    }
-
-    private fun appendColumnBreakAtEnd(paragraphXml: String): String {
-        if (paragraphXml == "<w:p/>") {
-            return "<w:p>" + COLUMN_BREAK_RUN + "</w:p>"
-        }
-        val closingIndex = paragraphXml.lastIndexOf("</w:p>")
-        if (closingIndex >= 0) {
-            return paragraphXml.substring(0, closingIndex) +
-                COLUMN_BREAK_RUN +
-                paragraphXml.substring(closingIndex)
-        }
-        return paragraphXml + COLUMN_BREAK_PARAGRAPH
-    }
-
-    private fun insertColumnBreak(paragraphXml: String): String {
-        if (paragraphXml == "<w:p/>") {
-            return "<w:p>" + COLUMN_BREAK_RUN + "</w:p>"
-        }
-        val pPrEnd = paragraphXml.indexOf("</w:pPr>")
-        if (pPrEnd >= 0) {
-            val insertAt = pPrEnd + "</w:pPr>".length
-            return paragraphXml.substring(0, insertAt) +
-                COLUMN_BREAK_RUN +
-                paragraphXml.substring(insertAt)
-        }
-        if (paragraphXml.startsWith("<w:p>")) {
-            return "<w:p>" + COLUMN_BREAK_RUN + paragraphXml.substring("<w:p>".length)
-        }
-        return COLUMN_BREAK_RUN + paragraphXml
     }
 
     private fun attachSectPr(paragraphXml: String, sectPr: String): String {

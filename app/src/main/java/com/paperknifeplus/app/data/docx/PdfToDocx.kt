@@ -317,12 +317,14 @@ object PdfToDocx {
                 minMarginPt,
                 maxHorizontalPt
             )
-            var topPt = medianPoints(
+            // Use the tightest sampled top/bottom margins so the usable height
+            // covers every page in the group and the top aligns with the source.
+            var topPt = minPoints(
                 sidesList.map { it.topPt },
                 minMarginPt,
                 maxVerticalPt
             )
-            var bottomPt = medianPoints(
+            var bottomPt = minPoints(
                 sidesList.map { it.bottomPt },
                 minMarginPt,
                 maxVerticalPt
@@ -446,6 +448,20 @@ object PdfToDocx {
             return defaultPt.coerceIn(minPt, upper)
         }
         return median.coerceIn(minPt, upper)
+    }
+
+    private fun minPoints(
+        values: List<Float>,
+        minPt: Float,
+        maxPt: Float
+    ): Float {
+        val upper = maxPt.coerceAtLeast(minPt)
+        val defaultPt = DEFAULT_MARGIN_TWIPS.toFloat() / TWIPS_PER_POINT.toFloat()
+        val finite = values.filter { it.isFinite() }
+        if (finite.isEmpty()) {
+            return defaultPt.coerceIn(minPt, upper)
+        }
+        return finite.min().coerceIn(minPt, upper)
     }
 
     private fun displaySize(page: PDPage): Pair<Float, Float> {

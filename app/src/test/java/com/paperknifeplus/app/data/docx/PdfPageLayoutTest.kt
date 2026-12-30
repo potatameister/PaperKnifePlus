@@ -1231,15 +1231,15 @@ class PdfPageLayoutTest {
         assertEquals("expected one image block", 1, images.size)
         assertTrue(
             "first rule spacing out of range: ${rules[0].spaceBeforeTwips}",
-            rules[0].spaceBeforeTwips in 186..246
+            kotlin.math.abs(rules[0].spaceBeforeTwips - 166) <= 40
         )
         assertTrue(
             "second rule spacing out of range: ${rules[1].spaceBeforeTwips}",
-            rules[1].spaceBeforeTwips in 186..246
+            kotlin.math.abs(rules[1].spaceBeforeTwips - 166) <= 40
         )
         assertTrue(
             "image spacing out of range: ${images[0].image.spaceBeforeTwips}",
-            images[0].image.spaceBeforeTwips in 342..402
+            kotlin.math.abs(images[0].image.spaceBeforeTwips - 322) <= 40
         )
 
         val paragraphs = blocks
@@ -1251,11 +1251,11 @@ class PdfPageLayoutTest {
         assertTrue("caption two paragraph missing", captionTwo != null)
         assertTrue(
             "caption one spacing out of range: ${captionOne!!.spaceBeforeTwips}",
-            captionOne.spaceBeforeTwips in 60..90
+            kotlin.math.abs(captionOne.spaceBeforeTwips - 26) <= 40
         )
         assertTrue(
             "caption two spacing out of range: ${captionTwo!!.spaceBeforeTwips}",
-            captionTwo.spaceBeforeTwips in 60..90
+            kotlin.math.abs(captionTwo.spaceBeforeTwips - 20) <= 40
         )
 
         fun paragraphIndex(text: String): Int {

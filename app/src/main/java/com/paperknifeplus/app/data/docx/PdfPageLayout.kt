@@ -79,6 +79,7 @@ object PdfPageLayout {
     private const val EMU_PER_POINT = 12700.0
     private const val CHUNK_RECT_MIN_GAP_PT = 1f
     private const val CHUNK_RECT_MAX_GAP_PT = 60f
+    private const val RECT_BOUNDARY_BIAS_PT = 2.5f
     private const val MAX_CHUNK_RECT_SPACE_TWIPS = 720
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
@@ -976,9 +977,12 @@ object PdfPageLayout {
     private fun boundarySpacingTwips(previous: ChunkSpan, next: ChunkSpan): Int {
         if (previous is ChunkSpan.Text && next is ChunkSpan.Text) return 0
         if (!previous.bottom.isFinite() || !next.top.isFinite()) return 0
-        val gap = next.top - previous.bottom
-        if (!gap.isFinite() || gap <= CHUNK_RECT_MIN_GAP_PT) return 0
-        if (gap > CHUNK_RECT_MAX_GAP_PT) return 0
+        val rawGap = next.top - previous.bottom
+        if (!rawGap.isFinite() || rawGap <= CHUNK_RECT_MIN_GAP_PT) return 0
+        if (rawGap > CHUNK_RECT_MAX_GAP_PT) return 0
+        // Rect boundaries include a little inherent vertical padding in the
+        // source geometry; subtract it before converting the gap to spacing.
+        val gap = max(0f, rawGap - RECT_BOUNDARY_BIAS_PT)
         return (gap * 20f).roundToInt().coerceIn(0, MAX_CHUNK_RECT_SPACE_TWIPS)
     }
 

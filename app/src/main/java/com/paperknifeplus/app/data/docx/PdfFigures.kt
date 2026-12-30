@@ -79,7 +79,9 @@ object PdfFigures {
     private const val MAX_CLUSTERS_PER_PAGE = 30
     private const val MAX_RAW_BOXES = 2000
 
-    private const val CROP_PADDING_PT = 4f
+    // Keep crop padding at zero so the image's physical size matches the source
+    // figure region instead of inflating it past the PDF geometry.
+    private const val CROP_PADDING_PT = 0f
     private const val MIN_CROP_PX = 4
 
     private const val RULE_MAX_THICKNESS_PT = 3.5f

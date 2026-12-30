@@ -706,10 +706,11 @@ class DocxWriterTest {
 
         val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
         val paragraphs = directChildren(body, "p")
-        assertEquals("Expected exactly three paragraphs", 3, paragraphs.size)
+        assertEquals("Expected exactly four paragraphs", 4, paragraphs.size)
         assertEquals("Title", paragraphs[0].textContent)
         assertEquals("Left column", paragraphs[1].textContent)
-        assertEquals("Right column", paragraphs[2].textContent)
+        assertEquals("", paragraphs[2].textContent)
+        assertEquals("Right column", paragraphs[3].textContent)
 
         val title = paragraphs[0]
         val titleSectPrs = title.getElementsByTagNameNS(NS_W, "sectPr")
@@ -725,16 +726,18 @@ class DocxWriterTest {
         assertEquals("2", cols.getAttributeNS(NS_W, "num"))
         assertEquals("480", cols.getAttributeNS(NS_W, "space"))
 
-        assertEquals(1, columnBreakCount(paragraphs[1]))
-        assertEquals(0, columnBreakCount(paragraphs[2]))
+        assertEquals(0, columnBreakCount(paragraphs[1]))
+        assertEquals(1, columnBreakCount(paragraphs[2]))
+        assertEquals(0, columnBreakCount(paragraphs[3]))
+        assertColumnBreakParagraph(paragraphs[2])
 
         val documentXml = String(documentBytes, Charsets.UTF_8)
-        assertTrue(
-            documentXml.contains(
-                "<w:p><w:r><w:t xml:space=\"preserve\">Left column</w:t></w:r>" +
-                    "<w:r><w:br w:type=\"column\"/></w:r></w:p>"
-            )
-        )
+        val leftIndex = documentXml.indexOf("Left column")
+        val breakIndex = documentXml.indexOf(COLUMN_BREAK_PARAGRAPH)
+        val rightIndex = documentXml.indexOf("Right column")
+        assertTrue("column break paragraph missing", breakIndex >= 0)
+        assertTrue("Left should precede column break", leftIndex >= 0 && leftIndex < breakIndex)
+        assertTrue("column break should precede Right", rightIndex > breakIndex)
     }
 
     @Test
@@ -825,13 +828,25 @@ class DocxWriterTest {
 
         val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
         val paragraphs = directChildren(body, "p")
-        assertEquals(2, paragraphs.size)
+        assertEquals(3, paragraphs.size)
         val leftParagraph = paragraphs[0]
-        val imageParagraph = paragraphs[1]
+        val breakParagraph = paragraphs[1]
+        val imageParagraph = paragraphs[2]
         assertEquals("Left of image", leftParagraph.textContent)
-        assertEquals(1, columnBreakCount(leftParagraph))
+        assertEquals("", breakParagraph.textContent)
+        assertEquals(0, columnBreakCount(leftParagraph))
+        assertEquals(1, columnBreakCount(breakParagraph))
+        assertColumnBreakParagraph(breakParagraph)
         assertEquals(0, columnBreakCount(imageParagraph))
         assertEquals(1, imageParagraph.getElementsByTagNameNS(NS_W, "drawing").length)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val leftIndex = documentXml.indexOf("Left of image")
+        val breakIndex = documentXml.indexOf(COLUMN_BREAK_PARAGRAPH)
+        val drawingIndex = documentXml.indexOf("<w:drawing>")
+        assertTrue("column break paragraph missing", breakIndex >= 0)
+        assertTrue("Left should precede column break", leftIndex < breakIndex)
+        assertTrue("column break should precede image", breakIndex < drawingIndex)
     }
 
     @Test
@@ -868,23 +883,23 @@ class DocxWriterTest {
 
         val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
         val paragraphs = directChildren(body, "p")
-        assertEquals(2, paragraphs.size)
+        assertEquals(3, paragraphs.size)
         assertEquals("Left", paragraphs[0].textContent)
-        assertEquals("Right", paragraphs[1].textContent)
-        assertEquals(1, columnBreakCount(paragraphs[0]))
-        assertEquals(0, columnBreakCount(paragraphs[1]))
+        assertEquals("", paragraphs[1].textContent)
+        assertEquals("Right", paragraphs[2].textContent)
+        assertEquals(0, columnBreakCount(paragraphs[0]))
+        assertEquals(1, columnBreakCount(paragraphs[1]))
+        assertEquals(0, columnBreakCount(paragraphs[2]))
         assertEquals(1, columnBreakCount(body))
+        assertColumnBreakParagraph(paragraphs[1])
 
         val leftIndex = documentXml.indexOf("Left")
-        val leftStart = documentXml.lastIndexOf("<w:p>", leftIndex)
-        val leftEnd = documentXml.indexOf("</w:p>", leftIndex) + "</w:p>".length
-        val leftXml = documentXml.substring(leftStart, leftEnd)
-        assertTrue(
-            "Left paragraph should end with column break run: $leftXml",
-            leftXml.endsWith("<w:r><w:br w:type=\"column\"/></w:r></w:p>")
-        )
-
+        val breakIndex = documentXml.indexOf(COLUMN_BREAK_PARAGRAPH)
         val rightIndex = documentXml.indexOf("Right")
+        assertTrue("column break paragraph missing", breakIndex >= 0)
+        assertTrue("Left should precede column break", leftIndex < breakIndex)
+        assertTrue("column break should precede Right", breakIndex < rightIndex)
+
         val rightStart = documentXml.lastIndexOf("<w:p>", rightIndex)
         val rightEnd = documentXml.indexOf("</w:p>", rightIndex) + "</w:p>".length
         val rightXml = documentXml.substring(rightStart, rightEnd)
@@ -1375,6 +1390,26 @@ class DocxWriterTest {
     }
 
     private val NS_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    private val COLUMN_BREAK_PARAGRAPH =
+        "<w:p><w:pPr>" +
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+            "</w:pPr><w:r><w:br w:type=\"column\"/></w:r></w:p>"
+
+    private fun assertColumnBreakParagraph(paragraph: Element) {
+        val spacingNodes = paragraph.getElementsByTagNameNS(NS_W, "spacing")
+        assertEquals("column break paragraph should have one spacing", 1, spacingNodes.length)
+        val spacing = spacingNodes.item(0) as Element
+        assertEquals("0", spacing.getAttributeNS(NS_W, "before"))
+        assertEquals("0", spacing.getAttributeNS(NS_W, "after"))
+        assertEquals("20", spacing.getAttributeNS(NS_W, "line"))
+        assertEquals("exact", spacing.getAttributeNS(NS_W, "lineRule"))
+        val szNodes = paragraph.getElementsByTagNameNS(NS_W, "sz")
+        assertEquals("column break paragraph should carry a tiny run size", 1, szNodes.length)
+        assertEquals("2", (szNodes.item(0) as Element).getAttributeNS(NS_W, "val"))
+        assertEquals(1, columnBreakCount(paragraph))
+    }
 
     private fun directChildren(parent: Element, localName: String): List<Element> {
         val result = ArrayList<Element>()
