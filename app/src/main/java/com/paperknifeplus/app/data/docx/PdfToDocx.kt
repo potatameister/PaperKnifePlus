@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDResources
@@ -32,6 +33,8 @@ object PdfToDocx {
     private const val JPEG_QUALITY = 85
     private const val DEFAULT_PORTRAIT_WIDTH_TWIPS = 12240
     private const val DEFAULT_PORTRAIT_HEIGHT_TWIPS = 15840
+    private const val FIGURE_TEXT_PADDING_PT = 2f
+    private const val FIGURE_LINE_OVERLAP_FRACTION = 0.6f
 
     private data class RunStyle(
         val bold: Boolean,
@@ -88,18 +91,38 @@ object PdfToDocx {
                 continue
             }
             val pageSize = displaySize(page)
+            val figureRegions = try {
+                PdfFigures.extract(
+                    document,
+                    page,
+                    pageIndex,
+                    maxImageWidthEmu,
+                    maxImageHeightEmu
+                )
+            } catch (o: OutOfMemoryError) {
+                emptyList<PdfFigureRegion>()
+            } catch (e: Exception) {
+                emptyList<PdfFigureRegion>()
+            }
+            val pageRotation = ((page.rotation % 360) + 360) % 360
             val paragraphs = extractParagraphs(
                 document,
                 pageIndex + 1,
                 pageSize.first,
-                pageSize.second
+                pageSize.second,
+                figureRegions.map { it.rect },
+                pageRotation
             )
-            val images = try {
-                extractImages(page, maxImageWidthEmu, maxImageHeightEmu)
-            } catch (o: OutOfMemoryError) {
-                emptyList()
-            } catch (e: Exception) {
-                emptyList()
+            val images = if (figureRegions.isNotEmpty()) {
+                figureRegions.map { it.image }
+            } else {
+                try {
+                    extractImages(page, maxImageWidthEmu, maxImageHeightEmu)
+                } catch (o: OutOfMemoryError) {
+                    emptyList<DocxImage>()
+                } catch (e: Exception) {
+                    emptyList<DocxImage>()
+                }
             }
             pages.add(DocxPage(paragraphs = paragraphs, images = images))
             onProgress?.invoke(pageIndex + 1, pageCount)
@@ -139,7 +162,9 @@ object PdfToDocx {
         document: PDDocument,
         pageNumber: Int,
         pageWidthPt: Float,
-        pageHeightPt: Float
+        pageHeightPt: Float,
+        figureRects: List<RectF> = emptyList(),
+        pageRotation: Int = 0
     ): List<DocxParagraph> {
         val collector = LineCollector()
         collector.sortByPosition = true
@@ -152,7 +177,155 @@ object PdfToDocx {
         }
         // Flush any pending line if the stripper did not emit a trailing line separator.
         collector.flushLine()
-        return PdfTextLayout.buildParagraphs(collector.lines, pageWidthPt, pageHeightPt)
+        val lines = if (figureRects.isEmpty()) {
+            collector.lines
+        } else {
+            filterLinesInFigures(
+                collector.lines,
+                figureRects,
+                pageWidthPt,
+                pageHeightPt,
+                pageRotation
+            )
+        }
+        return PdfTextLayout.buildParagraphs(lines, pageWidthPt, pageHeightPt)
+    }
+
+    private fun filterLinesInFigures(
+        lines: List<PdfTextLine>,
+        figureRects: List<RectF>,
+        pageWidthPt: Float,
+        pageHeightPt: Float,
+        pageRotation: Int
+    ): List<PdfTextLine> {
+        val normalizedRotation = ((pageRotation % 360) + 360) % 360
+        val textSpaceRects = ArrayList<RectF>(figureRects.size)
+        for (rect in figureRects) {
+            val mapped = mapDisplayRectToTextSpace(
+                rect,
+                pageWidthPt,
+                pageHeightPt,
+                normalizedRotation
+            )
+            if (mapped != null) textSpaceRects.add(mapped)
+        }
+        if (textSpaceRects.isEmpty()) return lines
+        val filtered = ArrayList<PdfTextLine>(lines.size)
+        for (line in lines) {
+            if (!isLineInsideAnyFigure(line, textSpaceRects)) {
+                filtered.add(line)
+            }
+        }
+        return filtered
+    }
+
+    /**
+     * Text positions are reported in top-left crop-box coordinates with text
+     * direction adjustment, but without page-rotation adjustment. Figures are
+     * stored in display-rotated coordinates, so rotate them back for page
+     * rotations 90/180/270. Rotation 0 is an identity mapping.
+     */
+    private fun mapDisplayRectToTextSpace(
+        rect: RectF,
+        pageWidthPt: Float,
+        pageHeightPt: Float,
+        rotation: Int
+    ): RectF? {
+        if (!rect.left.isFinite() || !rect.right.isFinite() ||
+            !rect.top.isFinite() || !rect.bottom.isFinite()
+        ) {
+            return null
+        }
+        if (rotation != 90 && rotation != 180 && rotation != 270) {
+            return RectF(rect)
+        }
+        if (!pageWidthPt.isFinite() || !pageHeightPt.isFinite() ||
+            pageWidthPt <= 0f || pageHeightPt <= 0f
+        ) {
+            return null
+        }
+        val unrotatedWidth = if (rotation == 90 || rotation == 270) {
+            pageHeightPt
+        } else {
+            pageWidthPt
+        }
+        val unrotatedHeight = if (rotation == 90 || rotation == 270) {
+            pageWidthPt
+        } else {
+            pageHeightPt
+        }
+        val xs = floatArrayOf(rect.left, rect.right, rect.left, rect.right)
+        val ys = floatArrayOf(rect.top, rect.top, rect.bottom, rect.bottom)
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        for (i in 0..3) {
+            val dx = xs[i]
+            val dy = ys[i]
+            val tx: Float
+            val ty: Float
+            when (rotation) {
+                90 -> {
+                    tx = dy
+                    ty = unrotatedHeight - dx
+                }
+                180 -> {
+                    tx = unrotatedWidth - dx
+                    ty = unrotatedHeight - dy
+                }
+                270 -> {
+                    tx = unrotatedWidth - dy
+                    ty = dx
+                }
+                else -> {
+                    tx = dx
+                    ty = dy
+                }
+            }
+            if (!tx.isFinite() || !ty.isFinite()) return null
+            if (tx < minX) minX = tx
+            if (tx > maxX) maxX = tx
+            if (ty < minY) minY = ty
+            if (ty > maxY) maxY = ty
+        }
+        return RectF(minX, minY, maxX, maxY)
+    }
+
+    private fun isLineInsideAnyFigure(
+        line: PdfTextLine,
+        figureRects: List<RectF>
+    ): Boolean {
+        if (!line.leftPt.isFinite() || !line.rightPt.isFinite() ||
+            !line.topY.isFinite() || !line.bottomY.isFinite()
+        ) {
+            return false
+        }
+        val left = minOf(line.leftPt, line.rightPt)
+        val right = maxOf(line.leftPt, line.rightPt)
+        val top = minOf(line.topY, line.bottomY)
+        val bottom = maxOf(line.topY, line.bottomY)
+        val centerX = (left + right) * 0.5f
+        val centerY = (top + bottom) * 0.5f
+        val lineArea = (right - left) * (bottom - top)
+        for (figure in figureRects) {
+            val expanded = RectF(
+                figure.left - FIGURE_TEXT_PADDING_PT,
+                figure.top - FIGURE_TEXT_PADDING_PT,
+                figure.right + FIGURE_TEXT_PADDING_PT,
+                figure.bottom + FIGURE_TEXT_PADDING_PT
+            )
+            if (expanded.contains(centerX, centerY)) return true
+            if (lineArea > 0f) {
+                val overlapX = minOf(right, figure.right) - maxOf(left, figure.left)
+                val overlapY = minOf(bottom, figure.bottom) - maxOf(top, figure.top)
+                if (overlapX > 0f && overlapY > 0f) {
+                    val overlapArea = overlapX * overlapY
+                    if (overlapArea / lineArea > FIGURE_LINE_OVERLAP_FRACTION) return true
+                }
+            }
+        }
+        return false
     }
 
     /**
