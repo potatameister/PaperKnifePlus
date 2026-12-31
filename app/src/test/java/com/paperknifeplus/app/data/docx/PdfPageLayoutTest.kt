@@ -2312,4 +2312,107 @@ class PdfPageLayoutTest {
             runs.all { it.vertAlign == null && it.positionHalfPoints == null }
         )
     }
+
+    @Test
+    fun affiliationLineBaselineUsesLargestFontWord() {
+        val words = listOf(
+            word("Adobe", 100f, 130f, baseline = 214.1f, fontSize = 9f),
+            word("Corporation", 133f, 190f, baseline = 214.1f, fontSize = 9f),
+            word("#", 191f, 195f, baseline = 210.3f, fontSize = 6f),
+            word("email@adobe.com", 100f, 200f, baseline = 230.3f, fontSize = 9f)
+        )
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        assertEquals("name and email lines should be separate paragraphs", 2, paragraphs.size)
+        val spaceAfter = paragraphs[0].spaceAfterTwips
+        assertTrue(
+            "space after should reflect 16.18pt baseline gap: $spaceAfter",
+            kotlin.math.abs(spaceAfter - 126) <= 4
+        )
+    }
+
+    @Test
+    fun scaledFigureHeightRaisesFollowingRuleSpacing() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (245f * 12700f).toLong(),
+            heightEmu = (213f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 54f, top = 120f, right = 299f, bottom = 333f),
+            image = image
+        )
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 54f, top = 343f, right = 293f, bottom = 344f),
+            thicknessPt = 0.5f
+        )
+
+        fun ruleSpaceBefore(wordRight: Float): Int {
+            val words = listOf(
+                word("Above", 54f, wordRight, baseline = 100f, fontSize = 11f),
+                word("Below", 54f, wordRight, baseline = 400f, fontSize = 11f)
+            )
+            val blocks = PdfPageLayout.buildBlocks(
+                words,
+                listOf(figure),
+                pageWidth,
+                pageHeight,
+                rules = listOf(rule)
+            )
+            return blocks.filterIsInstance<DocxBlock.Rule>().single().spaceBeforeTwips
+        }
+
+        val unscaled = ruleSpaceBefore(339f)
+        val scaled = ruleSpaceBefore(293f)
+        val scaledHeightPt = 213f * 239f / 245f
+        val heightLossPt = 213f - scaledHeightPt
+        val expectedIncrease = (heightLossPt + 0.5f) * 20f
+        assertTrue(
+            "scaled figure should push following rule down: $scaled vs $unscaled",
+            scaled > unscaled
+        )
+        assertTrue(
+            "spacing increase ${scaled - unscaled} should match ~$expectedIncrease",
+            kotlin.math.abs((scaled - unscaled) - expectedIncrease) <= 15f
+        )
+    }
+
+    @Test
+    fun smallRaisedBulletMarkerGetsPosition() {
+        val words = listOf(
+            word("\u2022", 54f, 57f, baseline = 96.0f, fontSize = 8f),
+            word("Body", 60f, 90f, baseline = 96.9f, fontSize = 9f)
+        )
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        val runs = paragraphs.flatMap { it.runs }
+        val bulletRun = runs.firstOrNull { it.text.contains('\u2022') }
+        assertTrue("bullet run missing: ${runs.map { it.text }}", bulletRun != null)
+        assertEquals(1, bulletRun!!.positionHalfPoints)
+
+        val nonMarkerWords = listOf(
+            word("x", 54f, 57f, baseline = 96.0f, fontSize = 8f),
+            word("Body", 60f, 90f, baseline = 96.9f, fontSize = 9f)
+        )
+        val nonMarkerParagraphs = PdfPageLayout.buildParagraphs(
+            nonMarkerWords,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        val nonMarkerRuns = nonMarkerParagraphs.flatMap { it.runs }
+        assertTrue(
+            "non-marker small text must stay normal: ${nonMarkerRuns.map { it.positionHalfPoints }}",
+            nonMarkerRuns.all { it.positionHalfPoints == null }
+        )
+    }
 }

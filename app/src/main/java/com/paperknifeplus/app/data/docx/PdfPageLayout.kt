@@ -73,6 +73,8 @@ object PdfPageLayout {
     private const val VERT_ALIGN_MIN_OFFSET_PT = 1.2f
     private const val VERT_ALIGN_MIN_OFFSET_FONT_FACTOR = 0.15f
     private const val VERT_ALIGN_GLUE_GAP_PT = 1.5f
+    private const val BULLET_MARKER_MIN_OFFSET_PT = 0.5f
+    private const val BULLET_MARKER_CHARS = "\u2022\u00B7\u2023\u25E6\u25AA\u2043*"
     // Small script glyphs (e.g. 6pt footnote markers on a 9pt line) can sit
     // further from the baseline than the normal row tolerance.
     private const val SCRIPT_ROW_GAP_FACTOR = 0.5f
@@ -91,6 +93,7 @@ object PdfPageLayout {
     private const val CHUNK_RECT_MIN_GAP_PT = 1f
     private const val CHUNK_RECT_MAX_GAP_PT = 60f
     private const val RECT_BOUNDARY_BIAS_PT = 2.5f
+    private const val SCALED_FIGURE_BOTTOM_PAD_PT = 0.5f
     private const val MAX_CHUNK_RECT_SPACE_TWIPS = 720
     private const val TEXT_BOUNDARY_MIN_GAP_PT = 8f
     private const val TEXT_BOUNDARY_MAX_GAP_PT = 100f
@@ -841,7 +844,14 @@ object PdfPageLayout {
                     val block = scaleImageBlock(item.figure.image, maxImageWidthPt)
                     emitChunk(
                         listOf(block),
-                        ChunkSpan.Rect(item.figure.rect.top, item.figure.rect.bottom)
+                        ChunkSpan.Rect(
+                            item.figure.rect.top,
+                            figureChunkBottom(
+                                item.figure.rect,
+                                item.figure.image,
+                                block.image
+                            )
+                        )
                     )
                 }
                 is FlowItem.RuleItem -> {
@@ -919,8 +929,15 @@ object PdfPageLayout {
                 )
             }
             is SpanItem.FigureItem -> {
-                val spanBox = ChunkSpan.Rect(span.figure.rect.top, span.figure.rect.bottom)
                 val block = scaleImageBlock(span.figure.image, contentWidth)
+                val spanBox = ChunkSpan.Rect(
+                    span.figure.rect.top,
+                    figureChunkBottom(
+                        span.figure.rect,
+                        span.figure.image,
+                        block.image
+                    )
+                )
                 FlowBuildResult(
                     applyIncomingSpanSpacing(listOf(block), incomingSpan, spanBox),
                     spanBox
@@ -945,6 +962,19 @@ object PdfPageLayout {
         val contentWidth = contentRight - contentLeft
         val columnWidth = (contentWidth - spaceTwips / 20f) / 2f
         return columnWidth.coerceAtLeast(MIN_COLUMN_IMAGE_WIDTH_PT)
+    }
+
+    private fun figureChunkBottom(
+        rect: Rect,
+        sourceImage: DocxImage,
+        renderedImage: DocxImage
+    ): Float {
+        if (renderedImage.heightEmu >= sourceImage.heightEmu) return rect.bottom
+        val scaledHeightPt = (renderedImage.heightEmu.toDouble() / EMU_PER_POINT).toFloat()
+        val sourceHeightPt = rect.bottom - rect.top
+        if (!scaledHeightPt.isFinite() || !sourceHeightPt.isFinite()) return rect.bottom
+        if (scaledHeightPt >= sourceHeightPt) return rect.bottom
+        return rect.top + scaledHeightPt - SCALED_FIGURE_BOTTOM_PAD_PT
     }
 
     private fun scaleImageBlock(image: DocxImage, maxWidthPt: Float): DocxBlock.Image {
@@ -1769,7 +1799,13 @@ object PdfPageLayout {
         }
 
         val text = textBuilder.toString()
-        val baseline = if (baselineCount > 0) baselineSum / baselineCount else 0f
+        val baseline = if (refWord != null && refBaseline.isFinite()) {
+            refBaseline
+        } else if (baselineCount > 0) {
+            baselineSum / baselineCount
+        } else {
+            0f
+        }
         val safeLeft = if (left.isFinite()) left else 0f
         val safeRight = if (right.isFinite() && right >= safeLeft) right else safeLeft
         val safeTop = if (top.isFinite()) min(top, baseline) else baseline - fontSize
@@ -1866,7 +1902,13 @@ object PdfPageLayout {
         }
 
         val text = textBuilder.toString()
-        val baseline = if (baselineCount > 0) baselineSum / baselineCount else 0f
+        val baseline = if (refWord != null && refBaseline.isFinite()) {
+            refBaseline
+        } else if (baselineCount > 0) {
+            baselineSum / baselineCount
+        } else {
+            0f
+        }
         val safeLeft = if (left.isFinite()) left else 0f
         val safeRight = if (right.isFinite() && right >= safeLeft) right else safeLeft
         val safeTop = if (top.isFinite()) min(top, baseline) else baseline - fontSize
@@ -1942,9 +1984,17 @@ object PdfPageLayout {
     ): Int? {
         if (!word.fontSize.isFinite() || word.fontSize <= 0f) return null
         if (!refFontSize.isFinite() || refFontSize <= 0f) return null
-        if (word.fontSize >= VERT_ALIGN_MAX_FONT_RATIO * refFontSize) return null
         val offset = refBaseline - word.baseline
         if (!offset.isFinite()) return null
+        val markerWord = isBulletMarkerWord(word)
+        if (markerWord &&
+            word.fontSize >= VERT_ALIGN_MAX_FONT_RATIO * refFontSize
+        ) {
+            if (abs(offset) < BULLET_MARKER_MIN_OFFSET_PT) return null
+            val raw = (offset * 2f).roundToInt()
+            return if (raw > 0) max(0, raw - 1) else min(0, raw + 1)
+        }
+        if (word.fontSize >= VERT_ALIGN_MAX_FONT_RATIO * refFontSize) return null
         val threshold = max(
             VERT_ALIGN_MIN_OFFSET_PT,
             VERT_ALIGN_MIN_OFFSET_FONT_FACTOR * refFontSize
@@ -1957,6 +2007,12 @@ object PdfPageLayout {
         // LibreOffice draws w:position runs slightly higher than the nominal
         // half-point value, so trim one half-point from the magnitude.
         return if (raw > 0) max(0, raw - 1) else min(0, raw + 1)
+    }
+
+    private fun isBulletMarkerWord(word: Word): Boolean {
+        val trimmed = word.run.text.trim()
+        if (trimmed.length != 1) return false
+        return BULLET_MARKER_CHARS.indexOf(trimmed[0]) >= 0
     }
 
     private fun sameStyle(a: DocxRun, b: DocxRun): Boolean {
