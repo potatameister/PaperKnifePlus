@@ -16,12 +16,14 @@ class PdfPageLayoutTest {
         right: Float,
         baseline: Float,
         fontSize: Float = 11f,
-        fontFamily: String = "Calibri"
+        fontFamily: String = "Calibri",
+        charSpacingTwips: Int = 0
     ): PdfWord {
         val run = DocxRun(
             text = text,
             sizePt = fontSize,
-            fontFamily = fontFamily
+            fontFamily = fontFamily,
+            charSpacingTwips = charSpacingTwips
         )
         return PdfWord(
             run = run,
@@ -364,6 +366,118 @@ class PdfPageLayoutTest {
             "narrow gaps should not add Courier spaces, got " +
                 monoRuns.map { "${it.text}|${it.fontFamily}" },
             monoRuns.none { run -> run.text.any { it.isWhitespace() } }
+        )
+    }
+
+    @Test
+    fun mixedMonoRowTightensMonoCharSpacing() {
+        val words = listOf(
+            word(
+                "and,",
+                50f,
+                72f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Times New Roman",
+                charSpacingTwips = -6
+            ),
+            word(
+                "crypto-sha1",
+                75f,
+                140f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Courier New",
+                charSpacingTwips = -14
+            ),
+            word(
+                ",",
+                140f,
+                142.2f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Times New Roman",
+                charSpacingTwips = -6
+            ),
+            word(
+                "math-cordic",
+                145f,
+                200f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Courier New",
+                charSpacingTwips = -14
+            ),
+            word(
+                ",",
+                200f,
+                202.2f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Times New Roman",
+                charSpacingTwips = -6
+            )
+        )
+
+        val paragraphs = PdfPageLayout.buildParagraphs(words, emptyList(), pageWidth, pageHeight)
+        assertEquals("expected one mixed list paragraph", 1, paragraphs.size)
+        val runs = paragraphs[0].runs
+        val monoRuns = runs.filter { it.fontFamily == "Courier New" && it.text.isNotBlank() }
+        assertTrue("mono runs missing: $runs", monoRuns.isNotEmpty())
+        assertTrue(
+            "mixed row mono char spacing should shrink by 2 twips: " +
+                monoRuns.map { "${it.text}:${it.charSpacingTwips}" },
+            monoRuns.all { it.charSpacingTwips == -16 }
+        )
+        val serifTextRuns = runs.filter {
+            it.fontFamily == "Times New Roman" && it.text.contains("and")
+        }
+        assertTrue("serif word run missing: $runs", serifTextRuns.isNotEmpty())
+        assertTrue(
+            "serif char spacing must stay unchanged: " +
+                serifTextRuns.map { "${it.text}:${it.charSpacingTwips}" },
+            serifTextRuns.all { it.charSpacingTwips == -6 }
+        )
+    }
+
+    @Test
+    fun pureMonoRowKeepsMonoCharSpacing() {
+        val words = listOf(
+            word(
+                "for",
+                50f,
+                63f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Courier New",
+                charSpacingTwips = -14
+            ),
+            word(
+                "x++;",
+                75f,
+                94f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Courier New",
+                charSpacingTwips = -14
+            )
+        )
+
+        val paragraphs = PdfPageLayout.buildParagraphs(words, emptyList(), pageWidth, pageHeight)
+        assertEquals("expected one monospace paragraph", 1, paragraphs.size)
+        val monoRuns = paragraphs[0].runs.filter {
+            it.fontFamily == "Courier New" && it.text.isNotBlank()
+        }
+        assertTrue("mono runs missing: ${paragraphs[0].runs}", monoRuns.isNotEmpty())
+        assertTrue(
+            "pure mono row char spacing must stay -14: " +
+                monoRuns.map { "${it.text}:${it.charSpacingTwips}" },
+            monoRuns.all { it.charSpacingTwips == -14 }
+        )
+        assertEquals(
+            "same-style mono runs should still merge",
+            1,
+            monoRuns.size
         )
     }
 

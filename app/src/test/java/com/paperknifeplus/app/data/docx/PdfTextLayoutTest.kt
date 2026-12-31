@@ -83,6 +83,72 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun centeredFontSizeTransitionDoesNotInflateSpaceAfter() {
+        val titleBaseline = 100f
+        val titlePitch = 20.2f
+        val authorsBaseline = titleBaseline + titlePitch + 35.87f
+        val authorPitch = 13.08f
+        val affiliationBaseline = authorsBaseline + authorPitch + 12.75f
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Trace-based Just-in-Time Type Specialization for Dynamic",
+                    81.07f,
+                    529.36f,
+                    titleBaseline,
+                    fontSize = 16f
+                ),
+                line(
+                    "Languages",
+                    264.05f,
+                    345.91f,
+                    titleBaseline + titlePitch,
+                    fontSize = 16f
+                ),
+                line(
+                    "Andreas Gal, Brendan Eich",
+                    180f,
+                    432f,
+                    authorsBaseline,
+                    fontSize = 9f
+                ),
+                line(
+                    "Mike Shaver, David Anderson",
+                    190f,
+                    422f,
+                    authorsBaseline + authorPitch,
+                    fontSize = 9f
+                ),
+                line(
+                    "Mozilla Corporation",
+                    266.27f,
+                    342.82f,
+                    affiliationBaseline,
+                    fontSize = 7f
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            558f
+        )
+
+        assertEquals(3, paragraphs.size)
+        assertEquals(DocxAlignment.CENTER, paragraphs[0].alignment)
+        assertEquals(400, paragraphs[0].lineSpacingTwips)
+        assertEquals(259, paragraphs[1].lineSpacingTwips)
+        assertEquals(153, paragraphs[2].lineSpacingTwips)
+        assertTrue(
+            "title spaceAfter should be base gap only: ${paragraphs[0].spaceAfterTwips}",
+            abs(paragraphs[0].spaceAfterTwips - 458) <= 15
+        )
+        assertTrue(
+            "authors spaceAfter should be base gap only: ${paragraphs[1].spaceAfterTwips}",
+            abs(paragraphs[1].spaceAfterTwips - 102) <= 15
+        )
+    }
+
+    @Test
     fun rightAlignedSingleLinePageNumberIsRight() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(line("Page 1", 480f, 540f, 100f)),

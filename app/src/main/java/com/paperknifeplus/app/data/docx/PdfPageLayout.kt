@@ -68,6 +68,7 @@ object PdfPageLayout {
     private const val MONO_MEASURED_MAX_CHAR_FACTOR = 1.0f
     private const val MONO_MEASURED_MIN_CHAR_PT = 0.5f
     private const val MONO_MIN_FONT_SIZE = 4f
+    private const val MIXED_MONO_FIT_MARGIN_TWIPS = 2
     private const val ROW_COLUMN_PARTITION_GAP_PT = 6f
     private const val COLUMN_SPLIT_EXCLUSION_PT = 3f
     private const val BAND_CLUSTER_GAP_FACTOR = 4.5f
@@ -1609,9 +1610,10 @@ object PdfPageLayout {
         var fontSize = 0f
         var baselineSum = 0f
         var baselineCount = 0
+        val hasNonMonospace = words.any { !isMonospaceRun(it.run) }
 
         for ((index, word) in words.withIndex()) {
-            val run = word.run
+            val run = tightenMonoRunForMixedRow(word.run, hasNonMonospace)
             val runText = run.text
             if (index > 0 && textBuilder.isNotEmpty() && runText.isNotEmpty()) {
                 val prevChar = textBuilder.last()
@@ -1677,9 +1679,10 @@ object PdfPageLayout {
         var baselineCount = 0
         var previousRight = Float.NEGATIVE_INFINITY
         var previousStyle: DocxRun? = null
+        val hasNonMonospace = sorted.any { !isMonospaceRun(it.run) }
 
         for (word in sorted) {
-            val run = word.run
+            val run = tightenMonoRunForMixedRow(word.run, hasNonMonospace)
             val runText = run.text
             if (runText.isEmpty()) continue
             val prevStyle = previousStyle
@@ -1772,6 +1775,11 @@ object PdfPageLayout {
 
     private fun isMonospaceRun(run: DocxRun): Boolean {
         return run.fontFamily?.trim() == MONO_FONT_FAMILY
+    }
+
+    private fun tightenMonoRunForMixedRow(run: DocxRun, hasNonMonospace: Boolean): DocxRun {
+        if (!hasNonMonospace || !isMonospaceRun(run)) return run
+        return run.copy(charSpacingTwips = run.charSpacingTwips - MIXED_MONO_FIT_MARGIN_TWIPS)
     }
 
     private fun narrowSerifSpaceStyle(style: DocxRun): DocxRun {

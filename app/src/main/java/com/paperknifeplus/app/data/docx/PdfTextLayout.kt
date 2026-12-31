@@ -123,15 +123,6 @@ object PdfTextLayout {
             if (extra > MIN_EXTRA_SPACE_PT) {
                 spaceAfter = (extra * 20f).roundToInt().coerceIn(0, MAX_SPACE_AFTER_TWIPS)
             }
-            if (current.alignment == DocxAlignment.CENTER &&
-                current.dominantFontSize > next.dominantFontSize * 1.15f
-            ) {
-                val compensation = (
-                    (current.dominantFontSize - next.dominantFontSize) * 1.2f * 20f
-                ).roundToInt()
-                spaceAfter = (spaceAfter + compensation)
-                    .coerceIn(0, MAX_SPACE_AFTER_TWIPS)
-            }
             if (spaceAfter != current.spaceAfterTwips) {
                 drafts[index] = current.copy(spaceAfterTwips = spaceAfter)
             }
