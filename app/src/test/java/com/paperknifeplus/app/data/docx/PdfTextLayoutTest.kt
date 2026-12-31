@@ -1559,7 +1559,7 @@ class PdfTextLayoutTest {
             listOf(
                 line("Tag", 54f, 80f, 100f, fontSize = 9f),
                 line("Value", 120f, 300f, 100f, fontSize = 9f),
-                line("continuation", 250f, 362f, 112f, fontSize = 9f)
+                line("continuation", 120f, 490f, 112f, fontSize = 9f)
             ),
             pageWidth,
             pageHeight,
@@ -1571,6 +1571,93 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.LEFT, continuation!!.alignment)
         assertEquals(1320, continuation.indentLeftTwips)
         assertEquals(0, continuation.firstLineIndentTwips)
+    }
+
+    @Test
+    fun centeredTitleAfterTabbedRowStaysCentered() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Overview of the Technology Acceptance Model: Origins, Developments and Future Directions",
+                    91.12f,
+                    443f,
+                    80f,
+                    fontSize = 9f
+                ),
+                line("M Y Chuttur", 453.35f, 504f, 80f, fontSize = 9f),
+                line(
+                    "Overview of the Technology Acceptance Model:",
+                    169.9f,
+                    425.4f,
+                    95f,
+                    fontSize = 12f
+                ),
+                line(
+                    "Origins, Developments and Future Directions",
+                    190f,
+                    405.3f,
+                    110f,
+                    fontSize = 12f
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            91.12f,
+            504.18f
+        )
+        assertEquals(2, paragraphs.size)
+        val header = paragraphs[0]
+        assertEquals(listOf(7245), header.tabStopsTwips)
+        assertEquals(DocxAlignment.LEFT, header.alignment)
+        val title = paragraphs[1]
+        assertEquals(DocxAlignment.CENTER, title.alignment)
+        assertEquals(0, title.indentLeftTwips)
+        assertEquals(0, title.firstLineIndentTwips)
+        assertEquals(
+            "Overview of the Technology Acceptance Model:\n" +
+                "Origins, Developments and Future Directions",
+            paragraphText(title)
+        )
+        assertFalse("centered title must not be tabbed", paragraphText(title).contains("\t"))
+    }
+
+    @Test
+    fun numberedTableRowBeforeTabbedRowGetsTabStop() {
+        for ((marker, nextMarker, content) in listOf(
+            Triple("6", "7", "I find it easy to recover from errors encountered while using electronic mail."),
+            Triple("11", "12", "My interaction with the electronic mail system is easy for me to understand."),
+            Triple("8", "9", "My interaction with the electronic mail system is clear and understandable.")
+        )) {
+            val bodyLeft = 91.12f
+            val secondCellLeft = bodyLeft + 1005 / 20f
+            val paragraphs = PdfTextLayout.buildParagraphs(
+                listOf(
+                    line("$marker  $content", bodyLeft, 500.49f, 100f, fontSize = 11f),
+                    line(nextMarker, bodyLeft, 97.2f, 112.85f, fontSize = 11f),
+                    line(
+                        "The electronic mail system is rigid and inflexible to interact with.",
+                        secondCellLeft,
+                        444.58f,
+                        112.85f,
+                        fontSize = 11f
+                    )
+                ),
+                595f,
+                842f,
+                bodyLeft,
+                504.1f
+            )
+            assertEquals("expected separate rows for marker $marker", 2, paragraphs.size)
+            val row = paragraphs[0]
+            assertEquals("$marker\t$content", paragraphText(row))
+            assertEquals(listOf(1005), row.tabStopsTwips)
+            val nextRow = paragraphs[1]
+            assertTrue(
+                "next row $nextMarker should contain a tab",
+                paragraphText(nextRow).contains("\t")
+            )
+            assertEquals(listOf(1005), nextRow.tabStopsTwips)
+        }
     }
 
     @Test

@@ -616,7 +616,7 @@ class PdfPageLayoutTest {
         val rule = ruleBlock as DocxBlock.Rule
         assertTrue("rule thickness should be preserved", kotlin.math.abs(rule.thicknessPt - 0.7f) <= 0.001f)
         assertEquals(0, rule.indentLeftTwips)
-        assertEquals(0, rule.indentRightTwips)
+        assertEquals(-4000, rule.indentRightTwips)
         assertFalse("non-table rule should not be compact", rule.compact)
         val below = blocks[2]
         assertTrue("expected paragraph below rule", below is DocxBlock.Paragraph)
@@ -2617,6 +2617,29 @@ class PdfPageLayoutTest {
         val ruleBlock = blocks.filterIsInstance<DocxBlock.Rule>().single()
         assertEquals(560, ruleBlock.indentLeftTwips)
         assertEquals(480, ruleBlock.indentRightTwips)
+    }
+
+    @Test
+    fun ruleIndentsAllowNegativeExtensionBeyondTextColumn() {
+        val words = listOf(
+            word("Above text", 91f, 504f, 80f),
+            word("Below text", 91f, 504f, 310f)
+        )
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 86f, top = 190f, right = 508.5f, bottom = 191f),
+            thicknessPt = 0.6f
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            listOf(rule)
+        )
+        val ruleBlock = blocks.filterIsInstance<DocxBlock.Rule>().single()
+        assertEquals(-100, ruleBlock.indentLeftTwips)
+        assertEquals(-90, ruleBlock.indentRightTwips)
     }
 
     @Test

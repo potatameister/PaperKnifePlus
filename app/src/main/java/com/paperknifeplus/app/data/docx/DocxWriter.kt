@@ -602,8 +602,8 @@ object DocxWriter {
         } else {
             6
         }
-        val indentLeft = rule.indentLeftTwips.coerceAtLeast(0)
-        val indentRight = rule.indentRightTwips.coerceAtLeast(0)
+        val indentLeft = rule.indentLeftTwips
+        val indentRight = rule.indentRightTwips
         val before = if (rule.compact) 0 else rule.spaceBeforeTwips.coerceAtLeast(0)
         val line = 1
         return buildString {
@@ -613,12 +613,12 @@ object DocxWriter {
             append("<w:spacing w:before=\"").append(before)
                 .append("\" w:after=\"0\" w:line=\"").append(line)
                 .append("\" w:lineRule=\"exact\"/>")
-            if (indentLeft > 0 || indentRight > 0) {
+            if (indentLeft != 0 || indentRight != 0) {
                 append("<w:ind")
-                if (indentLeft > 0) {
+                if (indentLeft != 0) {
                     append(" w:left=\"").append(indentLeft).append("\"")
                 }
-                if (indentRight > 0) {
+                if (indentRight != 0) {
                     append(" w:right=\"").append(indentRight).append("\"")
                 }
                 append("/>")

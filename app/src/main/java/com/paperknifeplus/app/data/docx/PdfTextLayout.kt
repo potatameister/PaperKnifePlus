@@ -38,6 +38,7 @@ object PdfTextLayout {
     private const val SINGLE_LINE_FALLBACK_PITCH_FACTOR = 1.107f
     private const val MAX_INDENT_TWIPS = 3600
     private const val MIN_TAB_INDENT_TWIPS = -720
+    private const val CONTINUATION_STOP_TOLERANCE_PT = 4f
     private const val MAX_SPACE_AFTER_TWIPS = 12000
     private const val MIN_EXTRA_SPACE_PT = 1.5f
     private const val MONO_FONT_FAMILY = "Courier New"
@@ -137,12 +138,24 @@ object PdfTextLayout {
             ) {
                 val continuationIndent = previous.tabStopsTwips
                     .lastOrNull { it > 0 }
-                    ?: current.indentLeftTwips
-                drafts[index] = current.copy(
-                    alignment = DocxAlignment.LEFT,
-                    indentLeftTwips = continuationIndent,
-                    firstLineIndentTwips = 0
-                )
+                val currentFirstLineLeft = groups[index].firstOrNull()?.left ?: Float.NaN
+                val previousStopAbsX = if (continuationIndent != null) {
+                    body.left + continuationIndent / 20f
+                } else {
+                    Float.NaN
+                }
+                val nearPreviousStop = continuationIndent != null &&
+                    currentFirstLineLeft.isFinite() &&
+                    previousStopAbsX.isFinite() &&
+                    abs(currentFirstLineLeft - previousStopAbsX) <=
+                    CONTINUATION_STOP_TOLERANCE_PT
+                if (continuationIndent != null && nearPreviousStop) {
+                    drafts[index] = current.copy(
+                        alignment = DocxAlignment.LEFT,
+                        indentLeftTwips = continuationIndent,
+                        firstLineIndentTwips = 0
+                    )
+                }
             }
         }
 
@@ -265,6 +278,13 @@ object PdfTextLayout {
         return NUMBERED_TABLE_ROW_PREFIX.containsMatchIn(text.trim())
     }
 
+    private fun isNumberedRowMarkerCell(text: String): Boolean {
+        val trimmed = text.trim()
+        return trimmed.isNotEmpty() &&
+            trimmed.length <= 3 &&
+            trimmed.all { it.isDigit() }
+    }
+
     private fun isSingleLineCaptionText(text: String): Boolean {
         return CAPTION_TRACKING_REGEX.containsMatchIn(text.trim())
     }
@@ -377,7 +397,13 @@ object PdfTextLayout {
             }
             val previousWasTabbedRowCell = !previousMono && !currentMono &&
                 index >= 2 && isSameBaselineRow(lines[index - 2], previous)
+            val currentStartsNumberedTabbedRow = !currentMono &&
+                index + 1 < lines.size &&
+                !isMonospaceLine(lines[index + 1]) &&
+                isSameBaselineRow(line, lines[index + 1]) &&
+                isNumberedRowMarkerCell(line.text)
             if (previousWasTabbedRowCell ||
+                currentStartsNumberedTabbedRow ||
                 startsNewParagraph(previous, line, body, columnRightEdgePt)
             ) {
                 groups.add(mutableListOf(line))

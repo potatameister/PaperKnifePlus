@@ -1231,12 +1231,13 @@ object PdfPageLayout {
             ) {
                 indentLeft = ((rule.rect.left - contentLeft) * 20f)
                     .roundToInt()
-                    .coerceAtLeast(0)
                 indentRight = ((contentRight - rule.rect.right) * 20f)
                     .roundToInt()
-                    .coerceAtLeast(0)
-                if (indentLeft < RULE_MIN_INDENT_TWIPS) indentLeft = 0
-                if (indentRight < RULE_MIN_INDENT_TWIPS) indentRight = 0
+                // Keep tiny positive insets as full-width rules, but preserve
+                // signed negative indents so rules extending past the text
+                // column keep their source horizontal extent.
+                if (indentLeft in 1 until RULE_MIN_INDENT_TWIPS) indentLeft = 0
+                if (indentRight in 1 until RULE_MIN_INDENT_TWIPS) indentRight = 0
                 val contentWidthTwips = ((contentRight - contentLeft) * 20f)
                     .roundToInt()
                     .coerceAtLeast(0)

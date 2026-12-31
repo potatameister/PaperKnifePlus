@@ -1579,6 +1579,38 @@ class DocxWriterTest {
     }
 
     @Test
+    fun writesNegativeRuleIndents() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Rule(
+                            thicknessPt = 0.6f,
+                            indentLeftTwips = -102,
+                            indentRightTwips = -90
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(
+            "negative rule indents missing: $documentXml",
+            documentXml.contains("<w:ind w:left=\"-102\" w:right=\"-90\"/>")
+        )
+    }
+
+    @Test
     fun writesCompactRuleParagraph() {
         val document = DocxDocument(
             pages = listOf(
