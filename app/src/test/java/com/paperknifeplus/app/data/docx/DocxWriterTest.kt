@@ -120,7 +120,7 @@ class DocxWriterTest {
         assertTrue(
             documentXml.contains(
                 "<w:p><w:pPr>" +
-                    "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+                    "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
                     "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
                     "</w:pPr><w:r><w:br w:type=\"page\"/></w:r></w:p>"
             )
@@ -1491,7 +1491,7 @@ class DocxWriterTest {
 
     private val COLUMN_BREAK_PARAGRAPH =
         "<w:p><w:pPr>" +
-            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
             "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
             "</w:pPr><w:r><w:br w:type=\"column\"/></w:r></w:p>"
 
@@ -1501,7 +1501,7 @@ class DocxWriterTest {
         val spacing = spacingNodes.item(0) as Element
         assertEquals("0", spacing.getAttributeNS(NS_W, "before"))
         assertEquals("0", spacing.getAttributeNS(NS_W, "after"))
-        assertEquals("20", spacing.getAttributeNS(NS_W, "line"))
+        assertEquals("1", spacing.getAttributeNS(NS_W, "line"))
         assertEquals("exact", spacing.getAttributeNS(NS_W, "lineRule"))
         val szNodes = paragraph.getElementsByTagNameNS(NS_W, "sz")
         assertEquals("column break paragraph should carry a tiny run size", 1, szNodes.length)

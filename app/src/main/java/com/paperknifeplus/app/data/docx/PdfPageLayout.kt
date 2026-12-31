@@ -72,6 +72,10 @@ object PdfPageLayout {
     private const val VERT_ALIGN_MAX_FONT_RATIO = 0.85f
     private const val VERT_ALIGN_MIN_OFFSET_PT = 1.2f
     private const val VERT_ALIGN_MIN_OFFSET_FONT_FACTOR = 0.15f
+    private const val VERT_ALIGN_GLUE_GAP_PT = 1.5f
+    // Small script glyphs (e.g. 6pt footnote markers on a 9pt line) can sit
+    // further from the baseline than the normal row tolerance.
+    private const val SCRIPT_ROW_GAP_FACTOR = 0.5f
     private const val ROW_COLUMN_PARTITION_GAP_PT = 6f
     private const val COLUMN_SPLIT_EXCLUSION_PT = 3f
     private const val BAND_CLUSTER_GAP_FACTOR = 4.5f
@@ -1476,6 +1480,7 @@ object PdfPageLayout {
         val rows = ArrayList<List<Word>>()
         val rowWords = ArrayList<Word>()
         var rowRefBaseline = 0f
+        var rowMinFont = 0f
         var rowMaxFont = 0f
 
         fun flushRow() {
@@ -1487,16 +1492,27 @@ object PdfPageLayout {
 
         for (word in sorted) {
             if (rowWords.isNotEmpty()) {
-                val threshold = max(1.5f, 0.4f * max(word.fontSize, rowMaxFont))
+                val maxFont = max(word.fontSize, rowMaxFont)
+                val minFont = min(word.fontSize, rowMinFont)
+                val normalThreshold = max(1.5f, 0.4f * maxFont)
+                val threshold = if (minFont > 0f &&
+                    minFont < VERT_ALIGN_MAX_FONT_RATIO * maxFont
+                ) {
+                    max(normalThreshold, maxFont * SCRIPT_ROW_GAP_FACTOR)
+                } else {
+                    normalThreshold
+                }
                 if (abs(word.baseline - rowRefBaseline) > threshold) {
                     flushRow()
                 }
             }
             if (rowWords.isEmpty()) {
                 rowRefBaseline = word.baseline
+                rowMinFont = word.fontSize
                 rowMaxFont = word.fontSize
-            } else if (word.fontSize > rowMaxFont) {
-                rowMaxFont = word.fontSize
+            } else {
+                if (word.fontSize < rowMinFont) rowMinFont = word.fontSize
+                if (word.fontSize > rowMaxFont) rowMaxFont = word.fontSize
             }
             rowWords.add(word)
         }
@@ -1630,15 +1646,19 @@ object PdfPageLayout {
                     nextChar !in CLOSING_PUNCTUATION
                 ) {
                     val gap = word.left - words[index - 1].right
-                    val spaceStyle = (if (isMonospaceRun(run) &&
-                        gap < NARROW_MONO_SPACE_GAP_PT
-                    ) {
-                        narrowSerifSpaceStyle(run)
-                    } else {
-                        run
-                    }).copy(vertAlign = null)
-                    appendStyledText(runs, " ", spaceStyle)
-                    textBuilder.append(' ')
+                    val gluedSuperscript = run.vertAlign != null &&
+                        gap < VERT_ALIGN_GLUE_GAP_PT
+                    if (!gluedSuperscript) {
+                        val spaceStyle = (if (isMonospaceRun(run) &&
+                            gap < NARROW_MONO_SPACE_GAP_PT
+                        ) {
+                            narrowSerifSpaceStyle(run)
+                        } else {
+                            run
+                        }).copy(vertAlign = null)
+                        appendStyledText(runs, " ", spaceStyle)
+                        textBuilder.append(' ')
+                    }
                 }
             }
             appendStyledText(runs, runText, run)
@@ -1711,7 +1731,9 @@ object PdfPageLayout {
                 } else {
                     effectiveFont * MONO_CHAR_WIDTH_FACTOR
                 }
-                val spaces = if (gap > 0.2f) {
+                val gluedSuperscript = run.vertAlign != null &&
+                    gap < VERT_ALIGN_GLUE_GAP_PT
+                val spaces = if (gap > 0.2f && !gluedSuperscript) {
                     (gap / charWidth).roundToInt().coerceAtLeast(1)
                 } else {
                     0

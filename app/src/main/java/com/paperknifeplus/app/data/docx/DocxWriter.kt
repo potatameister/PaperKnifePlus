@@ -134,14 +134,16 @@ object DocxWriter {
     private const val CONTENT_TYPE_STYLES =
         "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"
 
+    // Break paragraphs keep a 0.05pt exact line so the break's own empty line
+    // does not offset the next column/page content downward.
     private const val PAGE_BREAK_PARAGRAPH =
         "<w:p><w:pPr>" +
-            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
             "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
             "</w:pPr><w:r><w:br w:type=\"page\"/></w:r></w:p>"
     private const val COLUMN_BREAK_PARAGRAPH =
         "<w:p><w:pPr>" +
-            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
             "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
             "</w:pPr><w:r><w:br w:type=\"column\"/></w:r></w:p>"
 

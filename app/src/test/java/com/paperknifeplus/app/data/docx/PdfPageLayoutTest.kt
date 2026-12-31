@@ -2087,6 +2087,56 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun inlineSuperscriptAfterTinyGapDoesNotInsertSpace() {
+        val words = listOf(
+            word("double.", 50f, 80f, baseline = 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("1", 80.3f, 83.3f, baseline = 96.2f, fontSize = 6f, fontFamily = "Times New Roman")
+        )
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        assertEquals(1, paragraphs.size)
+        val text = paragraphText(paragraphs[0])
+        assertEquals("double.1", text)
+        val runs = paragraphs[0].runs
+        val bodyRun = runs.firstOrNull { it.text.contains("double.") }
+        assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
+        assertNull(bodyRun!!.vertAlign)
+        val markerRun = runs.firstOrNull { it.text == "1" }
+        assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
+        assertEquals(DocxVertAlign.SUPERSCRIPT, markerRun!!.vertAlign)
+        assertFalse("no space should be inserted", runs.any { it.text.contains(' ') })
+    }
+
+    @Test
+    fun spacedSuperscriptKeepsNormalSpaceBeforeMarker() {
+        val words = listOf(
+            word("Body", 50f, 80f, baseline = 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("2", 82.5f, 85.5f, baseline = 96.2f, fontSize = 6f, fontFamily = "Times New Roman")
+        )
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        assertEquals(1, paragraphs.size)
+        assertEquals("Body 2", paragraphText(paragraphs[0]))
+        val runs = paragraphs[0].runs
+        val markerRun = runs.firstOrNull { it.text == "2" }
+        assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
+        assertEquals(DocxVertAlign.SUPERSCRIPT, markerRun!!.vertAlign)
+        val spaceRuns = runs.filter { run ->
+            run.text.isNotEmpty() && run.text.all { it == ' ' }
+        }
+        assertTrue("expected separate auto-space run: ${runs.map { it.text }}", spaceRuns.isNotEmpty())
+        assertTrue("auto-space must stay normal baseline", spaceRuns.all { it.vertAlign == null })
+    }
+
+    @Test
     fun smallSameBaselineCaptionStaysNormal() {
         val words = listOf(
             word("Body", 50f, 90f, baseline = 100f, fontSize = 8f),

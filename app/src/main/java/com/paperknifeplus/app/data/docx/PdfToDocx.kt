@@ -14,6 +14,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import java.io.ByteArrayOutputStream
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -619,6 +620,8 @@ object PdfToDocx {
             var chunkPositions = ArrayList<TextPosition>()
             var chunkText = StringBuilder()
             var chunkFamily: String? = null
+            var chunkSize = 0f
+            var chunkY = Float.NaN
             val combined = StringBuilder()
             for (position in textPositions) {
                 val unicode = try {
@@ -633,12 +636,34 @@ object PdfToDocx {
                     null
                 }
                 val family = PdfFontStyle.mapFamily(fontName ?: "")
-                if (chunkFamily != null && family != chunkFamily) {
+                val size = effectivePositionSize(position)
+                val y = try {
+                    position.yDirAdj
+                } catch (e: Exception) {
+                    Float.NaN
+                }
+                val hasChunk = chunkPositions.isNotEmpty()
+                val familyChanged = hasChunk && family != chunkFamily
+                val sizeChanged = hasChunk && size > 0f && chunkSize > 0f &&
+                    abs(size - chunkSize) / chunkSize > 0.15f
+                val baselineChanged = hasChunk && y.isFinite() && chunkY.isFinite() &&
+                    abs(y - chunkY) >= 1.2f
+                if (familyChanged || sizeChanged || baselineChanged) {
                     chunks.add(chunkPositions to chunkText.toString())
                     chunkPositions = ArrayList()
                     chunkText = StringBuilder()
+                    chunkFamily = null
+                    chunkSize = 0f
+                    chunkY = Float.NaN
                 }
-                chunkFamily = family
+                if (chunkPositions.isEmpty()) {
+                    chunkFamily = family
+                    chunkSize = size
+                    chunkY = y
+                } else {
+                    if (chunkSize <= 0f && size > 0f) chunkSize = size
+                    if (!chunkY.isFinite() && y.isFinite()) chunkY = y
+                }
                 chunkPositions.add(position)
                 chunkText.append(unicode)
                 combined.append(unicode)
@@ -814,29 +839,8 @@ object PdfToDocx {
         val bold = PdfFontStyle.isBold(fontName, fontWeight)
         val italic = PdfFontStyle.isItalic(fontName, italicAngle)
 
-        // PDFBox-Android 2.0.27 TextPosition exposes raw values that are easy to
-        // misread: fontSize is only the Tf operand, while getXScale()/getYScale()
-        // come from the text rendering matrix (parameters * Tm * CTM) and already
-        // include that font size (and tolerate rotation). They are effective point
-        // sizes, not multipliers, so do not multiply them by fontSize again.
-        // Prefer yScale so horizontal scaling (Tz) does not inflate w:sz; fallback
-        // to xScale, then the int-truncated fontSizeInPt, then raw fontSize.
-        val rawSize = try {
-            PdfFontStyle.effectiveFontSizePt(
-                fontSize = position.fontSize,
-                fontSizeInPt = position.fontSizeInPt,
-                xScale = position.xScale,
-                yScale = position.yScale
-            )
-        } catch (e: Exception) {
-            0f
-        }
-        val sizePt = if (rawSize.isFinite() && rawSize > 0f) {
-            val clamped = rawSize.coerceIn(4f, 96f)
-            (clamped * 2f).roundToInt() / 2f
-        } else {
-            null
-        }
+        val effectiveSize = effectivePositionSize(position)
+        val sizePt = if (effectiveSize > 0f) effectiveSize else null
 
         val fontFamily = PdfFontStyle.mapFamily(fontName)
         val charSpacing = if (fontFamily == "Courier New") {
@@ -854,6 +858,29 @@ object PdfToDocx {
             fontFamily = fontFamily,
             charSpacingTwips = charSpacing
         )
+    }
+
+    // PDFBox-Android 2.0.27 TextPosition exposes raw values that are easy to
+    // misread: fontSize is only the Tf operand, while getXScale()/getYScale()
+    // come from the text rendering matrix (parameters * Tm * CTM) and already
+    // include that font size (and tolerate rotation). They are effective point
+    // sizes, not multipliers, so do not multiply them by fontSize again.
+    // Prefer yScale so horizontal scaling (Tz) does not inflate w:sz; fallback
+    // to xScale, then the int-truncated fontSizeInPt, then raw fontSize.
+    private fun effectivePositionSize(position: TextPosition): Float {
+        val rawSize = try {
+            PdfFontStyle.effectiveFontSizePt(
+                fontSize = position.fontSize,
+                fontSizeInPt = position.fontSizeInPt,
+                xScale = position.xScale,
+                yScale = position.yScale
+            )
+        } catch (e: Exception) {
+            0f
+        }
+        if (!rawSize.isFinite() || rawSize <= 0f) return 0f
+        val clamped = rawSize.coerceIn(4f, 96f)
+        return (clamped * 2f).roundToInt() / 2f
     }
 
     private fun averageGlyphAdvance(textPositions: MutableList<TextPosition>?): Float {
