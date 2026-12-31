@@ -703,6 +703,7 @@ object PdfPageLayout {
                 }
             }
         }
+        applyCompactRuleFlags(blocks)
         return blocks
     }
 
@@ -786,6 +787,7 @@ object PdfPageLayout {
                 }
             }
         }
+        applyCompactRuleFlags(blocks)
         return blocks
     }
 
@@ -866,16 +868,30 @@ object PdfPageLayout {
         for (index in blocks.indices) {
             val rule = blocks[index] as? DocxBlock.Rule ?: continue
             if (rule.compact) continue
-            val previous = blocks.getOrNull(index - 1)
-            val next = blocks.getOrNull(index + 1)
-            val previousTabbed = previous is DocxBlock.Paragraph &&
-                isTabbedRowParagraph(previous.paragraph)
-            val nextTabbed = next is DocxBlock.Paragraph &&
-                isTabbedRowParagraph(next.paragraph)
-            if (previousTabbed && nextTabbed) {
+            if (isTabbedRowNeighbor(blocks, index, -1) &&
+                isTabbedRowNeighbor(blocks, index, 1)
+            ) {
                 blocks[index] = rule.copy(compact = true, spaceBeforeTwips = 0)
             }
         }
+    }
+
+    private fun isTabbedRowNeighbor(
+        blocks: List<DocxBlock>,
+        index: Int,
+        step: Int
+    ): Boolean {
+        var neighborIndex = index + step
+        while (neighborIndex in blocks.indices) {
+            val neighbor = blocks[neighborIndex]
+            if (neighbor is DocxBlock.ColumnBreak || neighbor is DocxBlock.ColumnsStart) {
+                neighborIndex += step
+                continue
+            }
+            return neighbor is DocxBlock.Paragraph &&
+                isTabbedRowParagraph(neighbor.paragraph)
+        }
+        return false
     }
 
     private fun isTabbedRowParagraph(paragraph: DocxParagraph): Boolean {
@@ -1936,11 +1952,14 @@ object PdfPageLayout {
             VERT_ALIGN_MIN_OFFSET_PT,
             VERT_ALIGN_MIN_OFFSET_FONT_FACTOR * refFontSize
         )
-        return when {
+        val raw = when {
             offset >= threshold -> (offset * 2f).roundToInt()
             -offset >= threshold -> (offset * 2f).roundToInt()
-            else -> null
+            else -> return null
         }
+        // LibreOffice draws w:position runs slightly higher than the nominal
+        // half-point value, so trim one half-point from the magnitude.
+        return if (raw > 0) max(0, raw - 1) else min(0, raw + 1)
     }
 
     private fun sameStyle(a: DocxRun, b: DocxRun): Boolean {

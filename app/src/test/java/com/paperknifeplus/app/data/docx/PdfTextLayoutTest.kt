@@ -1116,6 +1116,56 @@ class PdfTextLayoutTest {
             556f
         ).single()
         assertEquals(-6, body.runs.first().charSpacingTwips)
+
+        val multiLineCaption = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Figure 5. Multi-line caption first line",
+                    72f,
+                    556f,
+                    100f,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman",
+                    charSpacingTwips = -6
+                ),
+                line(
+                    "second line of the caption",
+                    72f,
+                    556f,
+                    111f,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman",
+                    charSpacingTwips = -6
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertTrue(
+            "multi-line caption should keep body tracking",
+            multiLineCaption.runs.all { it.charSpacingTwips == -6 }
+        )
+
+        val prose = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Figure 7 shows that the parser handles this case",
+                    72f,
+                    556f,
+                    100f,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman",
+                    charSpacingTwips = -6
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertEquals(-6, prose.runs.first().charSpacingTwips)
     }
 
     @Test

@@ -2049,7 +2049,7 @@ class PdfPageLayoutTest {
         assertTrue("expected marker before body: $joined", joined.contains("1 Body text"))
         val markerRun = runs.firstOrNull { it.text == "1" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(6, markerRun!!.positionHalfPoints)
+        assertEquals(5, markerRun!!.positionHalfPoints)
         assertNull(markerRun.vertAlign)
         val bodyRun = runs.firstOrNull { it.text.contains("Body text") }
         assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
@@ -2080,7 +2080,7 @@ class PdfPageLayoutTest {
         assertTrue("expected body before marker: $joined", joined.contains("Body 2"))
         val markerRun = runs.firstOrNull { it.text == "2" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(-6, markerRun!!.positionHalfPoints)
+        assertEquals(-5, markerRun!!.positionHalfPoints)
         assertNull(markerRun.vertAlign)
         val bodyRun = runs.firstOrNull { it.text.contains("Body") }
         assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
@@ -2118,7 +2118,7 @@ class PdfPageLayoutTest {
         assertNull(bodyRun.positionHalfPoints)
         val markerRun = runs.firstOrNull { it.text == "1" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(8, markerRun!!.positionHalfPoints)
+        assertEquals(7, markerRun!!.positionHalfPoints)
         assertNull(markerRun.vertAlign)
         assertFalse("no space should be inserted", runs.any { it.text.contains(' ') })
     }
@@ -2140,7 +2140,7 @@ class PdfPageLayoutTest {
         val runs = paragraphs[0].runs
         val markerRun = runs.firstOrNull { it.text == "2" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(8, markerRun!!.positionHalfPoints)
+        assertEquals(7, markerRun!!.positionHalfPoints)
         assertNull(markerRun.vertAlign)
         val spaceRuns = runs.filter { run ->
             run.text.isNotEmpty() && run.text.all { it == ' ' }
@@ -2178,6 +2178,46 @@ class PdfPageLayoutTest {
         assertTrue("header should be a tabbed row", header.paragraph.tabStopsTwips.isNotEmpty())
         assertTrue("row should be a tabbed row", row.paragraph.tabStopsTwips.isNotEmpty())
         assertTrue("table separator between tabbed rows should be compact", ruleBlock.compact)
+        assertEquals(0, ruleBlock.spaceBeforeTwips)
+    }
+
+    @Test
+    fun splitTableSeparatorRuleBetweenTabbedRowsIsCompact() {
+        val words = mutableListOf<PdfWord>()
+        val left = listOf("Left one", "Left two", "Left three", "Left four")
+        val right = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in left.indices) {
+            val baseline = 170f + index * 12f
+            words.add(word(left[index], 54f, 293f, baseline, fontSize = 9f))
+            words.add(word(right[index], 317f, 556f, baseline, fontSize = 9f))
+        }
+        val columns = listOf(
+            54f to 80f,
+            140f to 180f,
+            220f to 260f,
+            320f to 360f,
+            400f to 450f
+        )
+        val header = listOf("Tag", "Type", "Unit", "Note", "Value")
+        val row = listOf("x", "value", "ms", "n", "ok")
+        for (index in columns.indices) {
+            words.add(word(header[index], columns[index].first, columns[index].second, 100f, fontSize = 9f))
+            words.add(word(row[index], columns[index].first, columns[index].second, 125f, fontSize = 9f))
+        }
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 54f, top = 110f, right = 556f, bottom = 111f),
+            thicknessPt = 0.375f
+        )
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            rules = listOf(rule),
+            preserveColumns = true
+        )
+        val ruleBlock = blocks.filterIsInstance<DocxBlock.Rule>().single()
+        assertTrue("split table separator should be compact", ruleBlock.compact)
         assertEquals(0, ruleBlock.spaceBeforeTwips)
     }
 

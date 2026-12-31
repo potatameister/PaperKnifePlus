@@ -50,6 +50,7 @@ object PdfTextLayout {
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
     )
+    private val CAPTION_TRACKING_REGEX = Regex("""^(Figure|Table)\s+\d+[.:]""")
     private val BULLET_CHARS = setOf('\u2022', '\u25CF', '\u25AA', '\u25E6', '\u2023', '\u2013', '-', '*')
 
     private data class Line(
@@ -220,9 +221,8 @@ object PdfTextLayout {
         return REFERENCE_START.containsMatchIn(text.trim())
     }
 
-    private fun isCaptionLeadingText(text: String): Boolean {
-        val trimmed = text.trim()
-        return trimmed.startsWith("Figure ") || trimmed.startsWith("Table ")
+    private fun isSingleLineCaptionText(text: String): Boolean {
+        return CAPTION_TRACKING_REGEX.containsMatchIn(text.trim())
     }
 
     private fun computeBody(
@@ -598,7 +598,7 @@ object PdfTextLayout {
         } else {
             measuredLineSpacing
         }
-        val effectiveRuns = if (isCaptionLeadingText(firstLine.text)) {
+        val effectiveRuns = if (group.size == 1 && isSingleLineCaptionText(firstLine.text)) {
             runs.map { run ->
                 if (run.fontFamily?.trim() == "Times New Roman" &&
                     run.charSpacingTwips != 0
