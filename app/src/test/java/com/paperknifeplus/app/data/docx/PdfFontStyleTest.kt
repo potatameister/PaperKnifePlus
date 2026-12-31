@@ -102,6 +102,21 @@ class PdfFontStyleTest {
     }
 
     @Test
+    fun characterSpacingTwipsUsesSourceFontNameCalibration() {
+        assertEquals(5, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Cambria"))
+        assertEquals(5, PdfFontStyle.characterSpacingTwips("Times New Roman", 8.2f, "ABCDEF+Cambria"))
+        assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 14f, "Cambria"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 12f, "Times-Roman"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 8.2f, "Times-Bold"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Times-Italic"))
+        assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "Times-Roman"))
+        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "TimesNewRomanPSMT"))
+        assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "TimesNewRomanPSMT"))
+        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman", 9f, "NimbusRomNo9L-Regu"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Arial", 11f, "Cambria"))
+    }
+
+    @Test
     fun monospaceCharacterSpacingCalibratesMeasuredAdvance() {
         assertEquals(-14, PdfFontStyle.monospaceCharacterSpacingTwips(4.707f, 9f))
         assertEquals(0, PdfFontStyle.monospaceCharacterSpacingTwips(5.4f, 9f))

@@ -34,6 +34,7 @@ object PdfTextLayout {
     // the PDF line grid.
     private const val LINE_SPACING_FIT_FACTOR = 1.0f
     private const val SINGLE_LINE_BODY_MAX_FONT_SIZE = 11.5f
+    private const val BOLD_SINGLE_LINE_BODY_MAX_FONT_SIZE = 10.5f
     private const val SINGLE_LINE_FALLBACK_PITCH_FACTOR = 1.107f
     private const val MAX_INDENT_TWIPS = 3600
     private const val MIN_TAB_INDENT_TWIPS = -720
@@ -47,6 +48,8 @@ object PdfTextLayout {
     private const val HEADING_MAX_CHARS = 120
     private val NUMBERED_START = Regex("""^(\d+|[a-zA-Z])[.)]\s""")
     private val REFERENCE_START = Regex("""^\[\d+\]\s""")
+    private val NUMBERED_TABLE_ROW = Regex("""^(\d+)[ \t]{2,}(\S.*)$""")
+    private val NUMBERED_TABLE_ROW_PREFIX = Regex("""^\d+[ \t]{2,}\S""")
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -74,7 +77,8 @@ object PdfTextLayout {
         val right: Float,
         val width: Float,
         val pageCenter: Float,
-        val pageWidthValid: Boolean
+        val pageWidthValid: Boolean,
+        val explicitBounds: Boolean = false
     )
 
     private data class ParagraphDraft(
@@ -90,7 +94,8 @@ object PdfTextLayout {
         val spaceAfterTwips: Int = 0,
         val lineSpacingTwips: Int = 0,
         val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT,
-        val tabStopsTwips: List<Int> = emptyList()
+        val tabStopsTwips: List<Int> = emptyList(),
+        val needsCommonTabStop: Boolean = false
     )
 
     fun buildParagraphs(
@@ -99,17 +104,40 @@ object PdfTextLayout {
         pageHeightPt: Float,
         contentLeftPt: Float? = null,
         contentRightPt: Float? = null,
-        columnRightEdgePt: Float? = null
+        columnRightEdgePt: Float? = null,
+        fallbackPitchRatio: Float? = null
     ): List<DocxParagraph> {
         val sanitized = sanitizeLines(lines)
         if (sanitized.isEmpty()) return emptyList()
 
         val body = computeBody(sanitized, pageWidthPt, contentLeftPt, contentRightPt)
         val groups = groupLines(sanitized, body, columnRightEdgePt)
-        val sourcePitchRatio = computeSourcePitchRatio(groups)
+        val sourcePitchRatio = computeSourcePitchRatio(groups, body) ?: fallbackPitchRatio
         val drafts = groups
             .map { buildParagraphDraft(it, body, sourcePitchRatio) }
             .toMutableList()
+        val commonTabStopTwips = commonSiblingTabStopTwips(drafts)
+        if (commonTabStopTwips != null) {
+            for (index in drafts.indices) {
+                val draft = drafts[index]
+                if (draft.needsCommonTabStop && draft.tabStopsTwips.isEmpty()) {
+                    drafts[index] = draft.copy(
+                        tabStopsTwips = listOf(commonTabStopTwips),
+                        needsCommonTabStop = false
+                    )
+                }
+            }
+        }
+        for (index in 1 until drafts.size) {
+            val previous = drafts[index - 1]
+            val current = drafts[index]
+            if (isTabbedRowDraft(previous) &&
+                !isTabbedRowDraft(current) &&
+                current.alignment == DocxAlignment.CENTER
+            ) {
+                drafts[index] = current.copy(alignment = DocxAlignment.LEFT)
+            }
+        }
 
         for (index in 0 until drafts.size - 1) {
             val current = drafts[index]
@@ -226,6 +254,10 @@ object PdfTextLayout {
         return REFERENCE_START.containsMatchIn(text.trim())
     }
 
+    private fun isNumberedTableRowStart(text: String): Boolean {
+        return NUMBERED_TABLE_ROW_PREFIX.containsMatchIn(text.trim())
+    }
+
     private fun isSingleLineCaptionText(text: String): Boolean {
         return CAPTION_TRACKING_REGEX.containsMatchIn(text.trim())
     }
@@ -276,7 +308,8 @@ object PdfTextLayout {
                 right = bodyRight,
                 width = (bodyRight - explicitBodyLeft).coerceAtLeast(1f),
                 pageCenter = (explicitLeft + explicitRight) / 2f,
-                pageWidthValid = true
+                pageWidthValid = true,
+                explicitBounds = true
             )
         }
 
@@ -381,13 +414,18 @@ object PdfTextLayout {
         if (previousMono != currentMono) return true
 
         if (isReferenceStart(current.text)) return true
-        if (current.isMarkerStart) return true
         if (isReferenceStart(previous.text)) {
             val indentedContinuation = current.left > previous.left + max(2f, current.fontSize * 0.3f) &&
                 current.left - body.left > max(6f, current.fontSize * 0.8f)
             val endsHyphen = previous.text.endsWith("-") ||
                 previous.text.endsWith("\u2011")
             if (indentedContinuation || endsHyphen) return false
+        }
+        if (current.isMarkerStart) return true
+        if (isNumberedTableRowStart(current.text) &&
+            isNumberedTableRowStart(previous.text)
+        ) {
+            return true
         }
 
         val gap = current.baseline - previous.baseline
@@ -501,10 +539,11 @@ object PdfTextLayout {
         return trimmed.isNotEmpty() && CAPTION_REGEX.containsMatchIn(trimmed)
     }
 
-    private fun computeSourcePitchRatio(groups: List<List<Line>>): Float? {
+    private fun computeSourcePitchRatio(groups: List<List<Line>>, body: BodyBounds): Float? {
         val ratios = ArrayList<Float>()
         for (group in groups) {
             if (group.size < 2) continue
+            if (isCenteredOrRightGroup(group, body)) continue
             val maxFontSize = group.maxOf { it.fontSize }
             if (!maxFontSize.isFinite() || maxFontSize <= 0f) continue
             val spacing = computeMeasuredLineSpacingTwips(group)
@@ -521,6 +560,19 @@ object PdfTextLayout {
             (ratios[mid - 1] + ratios[mid]) / 2f
         }
         return if (median.isFinite() && median > 0f) median else null
+    }
+
+    private fun isCenteredOrRightGroup(group: List<Line>, body: BodyBounds): Boolean {
+        val isMonoGroup = group.all { isMonospaceLine(it) }
+        val hasTabRows = !isMonoGroup && (1 until group.size).any { index ->
+            isSameBaseline(group[index - 1], group[index])
+        }
+        val alignment = if (hasTabRows) {
+            DocxAlignment.LEFT
+        } else {
+            computeAlignment(group, body)
+        }
+        return alignment == DocxAlignment.CENTER || alignment == DocxAlignment.RIGHT
     }
 
     private fun buildParagraphDraft(
@@ -560,6 +612,15 @@ object PdfTextLayout {
                     }
                 }
                 appendRuns(runs, line.runs)
+            }
+        }
+        var needsCommonTabStop = false
+        if (!isMonoGroup && !hasTabRows && group.size == 1) {
+            val replaced = splitNumberedTableRowRuns(runs)
+            if (replaced != null) {
+                runs.clear()
+                runs.addAll(replaced)
+                needsCommonTabStop = true
             }
         }
         var indentLeftTwips = 0
@@ -644,7 +705,11 @@ object PdfTextLayout {
         val maxFontSize = group.maxOf { it.fontSize }
         val lineSpacingTwips = when {
             measuredLineSpacing > 0 -> measuredLineSpacing
-            group.size == 1 -> singleLineSpacingTwips(maxFontSize, sourcePitchRatio)
+            group.size == 1 -> singleLineSpacingTwips(
+                maxFontSize,
+                sourcePitchRatio,
+                isBoldSingleLine(firstLine.runs)
+            )
             hasTabRows -> tabbedRowSpacingTwips(maxFontSize, sourcePitchRatio)
             else -> 0
         }
@@ -674,11 +739,81 @@ object PdfTextLayout {
             dominantFontSize = dominantFontSize(effectiveRuns, firstLine.fontSize),
             lineSpacingTwips = lineSpacingTwips,
             lineSpacingRule = DocxLineRule.EXACT,
-            tabStopsTwips = tabStopsTwips
+            tabStopsTwips = tabStopsTwips,
+            needsCommonTabStop = needsCommonTabStop && tabStopsTwips.isEmpty()
         )
     }
 
-    private fun singleLineSpacingTwips(maxFontSize: Float, sourcePitchRatio: Float?): Int {
+    private fun commonSiblingTabStopTwips(drafts: List<ParagraphDraft>): Int? {
+        val stops = LinkedHashSet<Int>()
+        for (draft in drafts) {
+            if (draft.needsCommonTabStop) continue
+            if (!isTabbedRowDraft(draft)) continue
+            for (stop in draft.tabStopsTwips) {
+                if (stop > 0) stops.add(stop)
+            }
+        }
+        return if (stops.size == 1) stops.first() else null
+    }
+
+    private fun isTabbedRowDraft(draft: ParagraphDraft): Boolean {
+        return draft.tabStopsTwips.isNotEmpty() ||
+            draft.runs.any { it.text.contains('\t') }
+    }
+
+    private fun splitNumberedTableRowRuns(runs: List<DocxRun>): List<DocxRun>? {
+        val fullText = runs.joinToString("") { it.text }
+        val match = NUMBERED_TABLE_ROW.matchEntire(fullText) ?: return null
+        val digitsLength = match.groupValues[1].length
+        val contentStart = match.groups[2]?.range?.first ?: return null
+        if (digitsLength <= 0 || contentStart <= digitsLength) return null
+        val result = ArrayList<DocxRun>(runs.size + 2)
+        var offset = 0
+        var tabInserted = false
+        for (run in runs) {
+            if (run.text.isEmpty()) continue
+            val start = offset
+            val end = offset + run.text.length
+            offset = end
+            if (start < digitsLength) {
+                val digitsEnd = minOf(end, digitsLength)
+                if (digitsEnd > start) {
+                    result.add(run.copy(text = fullText.substring(start, digitsEnd)))
+                }
+            }
+            if (!tabInserted && end > digitsLength && start < contentStart) {
+                result.add(run.copy(text = "\t"))
+                tabInserted = true
+            }
+            if (end > contentStart) {
+                val contentBegin = maxOf(start, contentStart)
+                if (end > contentBegin) {
+                    result.add(run.copy(text = fullText.substring(contentBegin, end)))
+                }
+            }
+        }
+        if (!tabInserted) return null
+        return result
+    }
+
+    private fun isBoldSingleLine(runs: List<DocxRun>): Boolean {
+        if (dominantBold(runs)) return true
+        return primaryRun(runs)?.bold == true
+    }
+
+    private fun singleLineSpacingTwips(
+        maxFontSize: Float,
+        sourcePitchRatio: Float?,
+        bold: Boolean
+    ): Int {
+        if (bold) {
+            if (maxFontSize <= BOLD_SINGLE_LINE_BODY_MAX_FONT_SIZE) {
+                return (maxFontSize * SINGLE_LINE_FALLBACK_PITCH_FACTOR * 20f * LINE_SPACING_FIT_FACTOR)
+                    .roundToInt()
+                    .coerceIn(120, 960)
+            }
+            return 0
+        }
         if (maxFontSize <= SINGLE_LINE_BODY_MAX_FONT_SIZE) {
             if (sourcePitchRatio != null && sourcePitchRatio.isFinite() && sourcePitchRatio > 0f) {
                 return (sourcePitchRatio * maxFontSize * 20f * LINE_SPACING_FIT_FACTOR)
@@ -887,13 +1022,18 @@ object PdfTextLayout {
     }
 
     private fun isJustified(group: List<Line>, body: BodyBounds, tol: Float): Boolean {
-        if (group.size < 3) return false
+        val minLines = if (body.explicitBounds) 2 else 3
+        if (group.size < minLines) return false
         val nonLast = group.dropLast(1)
         val rights = nonLast.map { it.right }
-        if (rights.max() - rights.min() > tol) return false
         val maxRight = rights.max()
-        val nearMarginTol = max(tol, body.width * 0.04f)
-        if (body.right - maxRight > nearMarginTol) return false
+        val minRight = rights.min()
+        val nearEdgeTol = max(6f, body.width * 0.015f)
+        val matchesBodyEdge = body.right - maxRight <= nearEdgeTol &&
+            maxRight - minRight <= nearEdgeTol
+        val matchesRepeatedEdge = nonLast.size >= 2 && maxRight - minRight <= tol
+        if (!matchesBodyEdge && !matchesRepeatedEdge) return false
+        if (group.size == 2 && abs(group[1].left - group[0].left) > tol) return false
         val continuationLefts = group.drop(1).map { it.left }
         return continuationLefts.max() - continuationLefts.min() <= tol
     }

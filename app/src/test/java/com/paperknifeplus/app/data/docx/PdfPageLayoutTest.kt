@@ -1673,6 +1673,32 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun pageLevelPitchFallbackAppliesToTableRows() {
+        val words = mutableListOf<PdfWord>()
+        for (index in 0 until 4) {
+            val baseline = 100f + index * 12.85f
+            words.add(
+                word(
+                    "${index + 1}  Table row number $index",
+                    72f,
+                    260f,
+                    baseline,
+                    fontSize = 11f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+        }
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        assertTrue(paragraphs.isNotEmpty())
+        assertEquals(257, paragraphs[0].lineSpacingTwips)
+    }
+
+    @Test
     fun smallTableGapSplitsCellsIntoTabbedRow() {
         val words = listOf(
             word("Tag", 54f, 80f, 100f, fontSize = 9f),
@@ -2591,6 +2617,52 @@ class PdfPageLayoutTest {
         val ruleBlock = blocks.filterIsInstance<DocxBlock.Rule>().single()
         assertEquals(560, ruleBlock.indentLeftTwips)
         assertEquals(480, ruleBlock.indentRightTwips)
+    }
+
+    @Test
+    fun smallRuleIndentsBelowEightPointsTreatedAsFullWidth() {
+        val words = listOf(
+            word("Above text", 72f, 524f, 80f),
+            word("Below text", 72f, 524f, 310f)
+        )
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 72.3f, top = 190f, right = 517.5f, bottom = 191f),
+            thicknessPt = 0.6f
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            listOf(rule)
+        )
+        val ruleBlock = blocks.filterIsInstance<DocxBlock.Rule>().single()
+        assertEquals(0, ruleBlock.indentLeftTwips)
+        assertEquals(0, ruleBlock.indentRightTwips)
+    }
+
+    @Test
+    fun smallRuleIndentOnOneSideIsZeroedIndependently() {
+        val words = listOf(
+            word("Above text", 72f, 524f, 80f),
+            word("Below text", 72f, 524f, 310f)
+        )
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 100f, top = 190f, right = 523.7f, bottom = 191f),
+            thicknessPt = 0.6f
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            listOf(rule)
+        )
+        val ruleBlock = blocks.filterIsInstance<DocxBlock.Rule>().single()
+        assertEquals(560, ruleBlock.indentLeftTwips)
+        assertEquals(0, ruleBlock.indentRightTwips)
     }
 
     @Test

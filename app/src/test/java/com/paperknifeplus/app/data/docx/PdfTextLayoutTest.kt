@@ -140,14 +140,14 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.CENTER, paragraphs[0].alignment)
         assertEquals(404, paragraphs[0].lineSpacingTwips)
         assertEquals(262, paragraphs[1].lineSpacingTwips)
-        assertEquals(190, paragraphs[2].lineSpacingTwips)
+        assertEquals(155, paragraphs[2].lineSpacingTwips)
         assertTrue(
             "title spaceAfter should be base gap only: ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 458) <= 15
         )
         assertTrue(
             "authors spaceAfter should be base gap only: ${paragraphs[1].spaceAfterTwips}",
-            abs(paragraphs[1].spaceAfterTwips - 65) <= 15
+            abs(paragraphs[1].spaceAfterTwips - 102) <= 15
         )
     }
 
@@ -1439,6 +1439,175 @@ class PdfTextLayoutTest {
         assertEquals(257, paragraphs[0].lineSpacingTwips)
         assertEquals(257, paragraphs[1].lineSpacingTwips)
         assertEquals(245, paragraphs[2].lineSpacingTwips)
+    }
+
+    @Test
+    fun centeredGroupsAreIgnoredForSourcePitchRatio() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Centered Title Line One", 200f, 412f, 100f, fontSize = 16f),
+                line("Centered Title Line Two", 160f, 452f, 120.2f, fontSize = 16f),
+                line(
+                    "Body line one spanning the full text column width",
+                    72f,
+                    540f,
+                    160f,
+                    fontSize = 9f
+                ),
+                line(
+                    "Body line two spanning the full text column width",
+                    72f,
+                    540f,
+                    169.9626f,
+                    fontSize = 9f
+                ),
+                line("Body single line after flow", 72f, 300f, 200f, fontSize = 10f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(3, paragraphs.size)
+        assertEquals(DocxAlignment.CENTER, paragraphs[0].alignment)
+        assertEquals(404, paragraphs[0].lineSpacingTwips)
+        assertEquals(DocxAlignment.JUSTIFY, paragraphs[1].alignment)
+        assertEquals(199, paragraphs[1].lineSpacingTwips)
+        // Ratio comes only from the 9pt left body (199 / 180), not the centered
+        // 16pt title (404 / 320): 1.1056 * 10 * 20 -> 221 twips.
+        assertEquals(221, paragraphs[2].lineSpacingTwips)
+    }
+
+    @Test
+    fun twoLineExplicitBodyParagraphWithFullFirstLineIsJustify() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Full width first line spanning the whole body column", 72f, 540f, 200f),
+                line("short last line", 72f, 300f, 212f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(1, paragraphs.size)
+        assertEquals(DocxAlignment.JUSTIFY, paragraphs[0].alignment)
+    }
+
+    @Test
+    fun justifiedParagraphAllowsRightEdgeWithinNearEdgeTolerance() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("First justified body line reaching the right edge", 72f, 540f, 200f),
+                line("Second justified body line also full width", 72f, 537.5f, 212f),
+                line("Third justified body line slightly narrower", 72f, 538f, 224f),
+                line("short last line", 72f, 280f, 236f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(1, paragraphs.size)
+        assertEquals(DocxAlignment.JUSTIFY, paragraphs[0].alignment)
+    }
+
+    @Test
+    fun numberedSingleLineRowUsesSiblingCommonTabStop() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Tag", 54f, 80f, 100f, fontSize = 9f),
+                line("Value", 92.5f, 150f, 100f, fontSize = 9f),
+                line("3  Interacting with the table row", 54f, 220f, 112f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+        assertEquals(2, paragraphs.size)
+        val row = paragraphs[1]
+        assertEquals("3\tInteracting with the table row", paragraphText(row))
+        assertEquals(listOf(770), row.tabStopsTwips)
+        assertTrue("row should split digits and tab into runs", row.runs.size >= 2)
+    }
+
+    @Test
+    fun continuationAfterTabbedRowIsForcedLeft() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Tag", 54f, 80f, 100f, fontSize = 9f),
+                line("Value", 120f, 300f, 100f, fontSize = 9f),
+                line("continuation", 250f, 362f, 112f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+        val continuation = paragraphs.firstOrNull { paragraphText(it) == "continuation" }
+        assertNotNull("continuation paragraph missing", continuation)
+        assertEquals(DocxAlignment.LEFT, continuation!!.alignment)
+    }
+
+    @Test
+    fun fallbackPitchRatioAppliesWhenFlowHasNoMultilineRatio() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Row one", 72f, 200f, 100f),
+                line("Row two", 72f, 200f, 112.85f),
+                line("Row three", 72f, 200f, 125.7f),
+                line("Row four", 72f, 200f, 138.55f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f,
+            fallbackPitchRatio = 1.168f
+        )
+        assertTrue(paragraphs.isNotEmpty())
+        assertEquals(257, paragraphs[0].lineSpacingTwips)
+    }
+
+    @Test
+    fun boldSingleLineDoesNotUseSourcePitchRatio() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Body line one spanning the full text column width",
+                    72f,
+                    540f,
+                    100f,
+                    fontSize = 11f
+                ),
+                line(
+                    "Body line two spanning the full text column width",
+                    72f,
+                    540f,
+                    112.85f,
+                    fontSize = 11f
+                ),
+                line(
+                    "Body line three spanning the full text column width",
+                    72f,
+                    540f,
+                    125.7f,
+                    fontSize = 11f
+                ),
+                line("Heading", 72f, 150f, 200f, fontSize = 11f, bold = true),
+                line("Bold Note", 72f, 150f, 230f, fontSize = 9f, bold = true),
+                line("Regular Caption", 72f, 200f, 260f, fontSize = 10.5f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(4, paragraphs.size)
+        assertEquals(257, paragraphs[0].lineSpacingTwips)
+        assertEquals("bold 11pt heading keeps auto spacing", 0, paragraphs[1].lineSpacingTwips)
+        assertEquals("bold 9pt note keeps fallback pitch", 199, paragraphs[2].lineSpacingTwips)
+        assertEquals("regular 10.5pt keeps ratio pitch", 245, paragraphs[3].lineSpacingTwips)
     }
 
     @Test

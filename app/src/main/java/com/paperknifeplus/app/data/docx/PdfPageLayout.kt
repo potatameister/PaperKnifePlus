@@ -105,10 +105,14 @@ object PdfPageLayout {
     private const val TEXT_DESCENT_FACTOR = 0.2242f
     private const val TEXT_ASCENT_FACTOR = 0.7758f
     private const val LINE_PITCH_FALLBACK_FACTOR = 1.107f
+    private const val PAGE_PITCH_MIN_PT = 3f
+    private const val PAGE_PITCH_MAX_PT = 30f
+    private const val PAGE_PITCH_MIN_SAMPLES = 3
     private const val SCALED_FIGURE_BOTTOM_PAD_PT = 0.5f
     private const val MAX_CHUNK_RECT_SPACE_TWIPS = 12000
     private const val RULE_MERGE_MAX_CENTER_DIFF_PT = 1f
     private const val RULE_MERGE_MAX_X_GAP_PT = 2f
+    private const val RULE_MIN_INDENT_TWIPS = 160
     private const val RIGHT_COLUMN_SOURCE_LEADING_MIN_PT = 1f
     private const val TEXT_BOUNDARY_MIN_GAP_PT = 8f
     private const val TEXT_BOUNDARY_MAX_GAP_PT = 100f
@@ -338,6 +342,7 @@ object PdfPageLayout {
         } else {
             buildTwoColumnGroups(segments, split, contentLeft, contentRight, built.bands)
         }
+        val pagePitchRatio = computePagePitchRatio(segments, split)
 
         val paragraphs = ArrayList<DocxParagraph>()
         for (group in groups) {
@@ -348,7 +353,8 @@ object PdfPageLayout {
                     pageWidthPt,
                     pageHeightPt,
                     group.leftBound,
-                    group.rightBound
+                    group.rightBound,
+                    fallbackPitchRatio = pagePitchRatio
                 )
             )
         }
@@ -410,6 +416,7 @@ object PdfPageLayout {
         val contentRight = segments.maxOf { it.right }
         val split = built.split
         val bands = built.bands
+        val pagePitchRatio = computePagePitchRatio(segments, split)
         if (split == null) {
             val blocks = buildSingleColumnBlocks(
                 segments,
@@ -418,7 +425,8 @@ object PdfPageLayout {
                 contentLeft,
                 contentRight,
                 pageWidthPt,
-                pageHeightPt
+                pageHeightPt,
+                pagePitchRatio
             )
             return if (preserveColumns && blocks.isNotEmpty()) {
                 listOf(singleColumnStartBlock()) + blocks
@@ -438,7 +446,8 @@ object PdfPageLayout {
                 spaceTwips,
                 bands,
                 pageWidthPt,
-                pageHeightPt
+                pageHeightPt,
+                pagePitchRatio
             )
         }
         val layout = buildTwoColumnLayout(
@@ -455,7 +464,8 @@ object PdfPageLayout {
             contentRight,
             spaceTwips,
             pageWidthPt,
-            pageHeightPt
+            pageHeightPt,
+            pagePitchRatio
         )
     }
 
@@ -473,7 +483,8 @@ object PdfPageLayout {
         contentLeft: Float,
         contentRight: Float,
         pageWidthPt: Float,
-        pageHeightPt: Float
+        pageHeightPt: Float,
+        fallbackPitchRatio: Float? = null
     ): List<DocxBlock> {
         val items = ArrayList<FlowItem>(segments.size + figures.size + rules.size)
         for (segment in segments) items.add(FlowItem.Text(segment))
@@ -489,7 +500,8 @@ object PdfPageLayout {
             pageWidthPt,
             pageHeightPt,
             maxImageWidthPt,
-            columnRightEdgePt = columnRightEdgePt
+            columnRightEdgePt = columnRightEdgePt,
+            fallbackPitchRatio = fallbackPitchRatio
         ).blocks
     }
 
@@ -721,7 +733,8 @@ object PdfPageLayout {
         spaceTwips: Int,
         bands: List<ClosedFloatingPointRange<Float>>,
         pageWidthPt: Float,
-        pageHeightPt: Float
+        pageHeightPt: Float,
+        fallbackPitchRatio: Float? = null
     ): List<DocxBlock> {
         val layout = buildTwoColumnLayout(segments, figures, rules, split, bands)
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
@@ -738,7 +751,8 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt,
                 colWidthPt,
-                incomingSpan
+                incomingSpan,
+                fallbackPitchRatio = fallbackPitchRatio
             )
             val col1 = buildFlowBlocksWithResult(
                 layout.bands[band][1],
@@ -747,7 +761,8 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt,
                 colWidthPt,
-                incomingSpan
+                incomingSpan,
+                fallbackPitchRatio = fallbackPitchRatio
             )
             if (col0.blocks.isNotEmpty() || col1.blocks.isNotEmpty()) {
                 blocks.addAll(col0.blocks)
@@ -766,7 +781,8 @@ object PdfPageLayout {
                     contentRight,
                     pageWidthPt,
                     pageHeightPt,
-                    lastGroupSpan
+                    lastGroupSpan,
+                    fallbackPitchRatio
                 )
                 if (spanResult.blocks.isNotEmpty()) {
                     blocks.addAll(spanResult.blocks)
@@ -785,7 +801,8 @@ object PdfPageLayout {
         contentRight: Float,
         spaceTwips: Int,
         pageWidthPt: Float,
-        pageHeightPt: Float
+        pageHeightPt: Float,
+        fallbackPitchRatio: Float? = null
     ): List<DocxBlock> {
         val blocks = ArrayList<DocxBlock>()
         var currentColumns: Int? = null
@@ -815,7 +832,8 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt,
                 colWidthPt,
-                incomingSpan
+                incomingSpan,
+                fallbackPitchRatio = fallbackPitchRatio
             )
             val col1 = buildFlowBlocksWithResult(
                 layout.bands[band][1],
@@ -824,7 +842,8 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt,
                 colWidthPt,
-                incomingSpan
+                incomingSpan,
+                fallbackPitchRatio = fallbackPitchRatio
             )
             if (col0.blocks.isNotEmpty() || col1.blocks.isNotEmpty()) {
                 ensureColumns(2)
@@ -854,7 +873,8 @@ object PdfPageLayout {
                     contentRight,
                     pageWidthPt,
                     pageHeightPt,
-                    lastGroupSpan
+                    lastGroupSpan,
+                    fallbackPitchRatio
                 )
                 if (spanResult.blocks.isNotEmpty()) {
                     ensureColumns(1)
@@ -876,7 +896,8 @@ object PdfPageLayout {
         maxImageWidthPt: Float,
         incomingSpan: ChunkSpan? = null,
         columnRightEdgePt: Float? = null,
-        ruleIndentBounds: Pair<Float, Float>? = contentLeft to contentRight
+        ruleIndentBounds: Pair<Float, Float>? = contentLeft to contentRight,
+        fallbackPitchRatio: Float? = null
     ): FlowBuildResult {
         if (items.isEmpty()) return FlowBuildResult(emptyList(), null)
         val sorted = items.sortedWith(
@@ -907,7 +928,8 @@ object PdfPageLayout {
                 pageHeightPt,
                 contentLeft,
                 contentRight,
-                columnRightEdgePt
+                columnRightEdgePt,
+                fallbackPitchRatio
             )
             if (paragraphs.isEmpty()) return
             val chunkBlocks = paragraphs.map { DocxBlock.Paragraph(it) }
@@ -989,7 +1011,8 @@ object PdfPageLayout {
         contentRight: Float,
         pageWidthPt: Float,
         pageHeightPt: Float,
-        incomingSpan: ChunkSpan? = null
+        incomingSpan: ChunkSpan? = null,
+        fallbackPitchRatio: Float? = null
     ): FlowBuildResult {
         val contentWidth = (contentRight - contentLeft).coerceAtLeast(1f)
         return when (span) {
@@ -1003,7 +1026,8 @@ object PdfPageLayout {
                     pageWidthPt,
                     pageHeightPt,
                     contentWidth,
-                    incomingSpan
+                    incomingSpan,
+                    fallbackPitchRatio = fallbackPitchRatio
                 )
             }
             is SpanItem.FigureItem -> {
@@ -1094,6 +1118,48 @@ object PdfPageLayout {
         return trimmed.isNotEmpty() && CAPTION_REGEX.containsMatchIn(trimmed)
     }
 
+    private fun computePagePitchRatio(
+        segments: List<Segment>,
+        split: Float?
+    ): Float? {
+        val ratios = ArrayList<Float>()
+        fun collectColumn(column: List<Segment>) {
+            if (column.size < 2) return
+            val sorted = column.sortedWith(
+                compareBy<Segment> { it.baseline }.thenBy { it.left }
+            )
+            for (index in 1 until sorted.size) {
+                val previous = sorted[index - 1]
+                val current = sorted[index]
+                val diff = current.baseline - previous.baseline
+                if (!diff.isFinite() ||
+                    diff < PAGE_PITCH_MIN_PT ||
+                    diff > PAGE_PITCH_MAX_PT
+                ) {
+                    continue
+                }
+                val maxFont = max(previous.fontSize, current.fontSize)
+                if (!maxFont.isFinite() || maxFont <= 0f) continue
+                val ratio = diff / maxFont
+                if (ratio.isFinite() && ratio > 0f) ratios.add(ratio)
+            }
+        }
+        if (split == null) {
+            collectColumn(segments)
+        } else {
+            collectColumn(segments.filter { it.centerX < split })
+            collectColumn(segments.filter { it.centerX >= split })
+        }
+        if (ratios.size < PAGE_PITCH_MIN_SAMPLES) return null
+        ratios.sort()
+        val mid = ratios.size / 2
+        return if (ratios.size % 2 == 1) {
+            ratios[mid]
+        } else {
+            (ratios[mid - 1] + ratios[mid]) / 2f
+        }.takeIf { it.isFinite() && it > 0f }
+    }
+
     private fun computeColumnSpaceTwips(
         segments: List<Segment>,
         split: Float,
@@ -1128,14 +1194,24 @@ object PdfPageLayout {
         if (leftRights.isEmpty() || rightLefts.isEmpty()) return null
         leftRights.sort()
         rightLefts.sort()
-        val leftRight = quantileValue(leftRights, 0.85f)
-        val rightLeft = quantileValue(rightLefts, 0.15f)
+        val leftRight = upperEdgeQuantileValue(leftRights, 0.97f)
+        val rightLeft = lowerEdgeQuantileValue(rightLefts, 0.03f)
         val rawGutter = rightLeft - leftRight
-        return if (rawGutter.isFinite()) rawGutter.coerceIn(12f, 48f) else null
+        return if (rawGutter.isFinite()) rawGutter.coerceIn(6f, 48f) else null
     }
 
-    private fun quantileValue(sorted: List<Float>, fraction: Float): Float {
-        val index = ((sorted.size - 1) * fraction).roundToInt()
+    private fun upperEdgeQuantileValue(sorted: List<Float>, fraction: Float): Float {
+        if (sorted.isEmpty()) return Float.NaN
+        if (sorted.size == 1) return sorted[0]
+        val drop = max(1, floor(sorted.size * (1f - fraction)).toInt())
+        val index = (sorted.size - 1 - drop).coerceIn(0, sorted.lastIndex)
+        return sorted[index]
+    }
+
+    private fun lowerEdgeQuantileValue(sorted: List<Float>, fraction: Float): Float {
+        if (sorted.isEmpty()) return Float.NaN
+        if (sorted.size <= 2) return sorted[0]
+        val index = max(1, floor(sorted.size * fraction).toInt())
             .coerceIn(0, sorted.lastIndex)
         return sorted[index]
     }
@@ -1159,6 +1235,8 @@ object PdfPageLayout {
                 indentRight = ((contentRight - rule.rect.right) * 20f)
                     .roundToInt()
                     .coerceAtLeast(0)
+                if (indentLeft < RULE_MIN_INDENT_TWIPS) indentLeft = 0
+                if (indentRight < RULE_MIN_INDENT_TWIPS) indentRight = 0
                 val contentWidthTwips = ((contentRight - contentLeft) * 20f)
                     .roundToInt()
                     .coerceAtLeast(0)

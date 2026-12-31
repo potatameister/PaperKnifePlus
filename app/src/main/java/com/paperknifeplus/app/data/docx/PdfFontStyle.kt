@@ -136,15 +136,36 @@ object PdfFontStyle {
 
     /**
      * Character spacing compensation in twips for the substituted DOCX font.
-     * Times New Roman is wider than the source serif metrics it replaces (and
-     * LiberationSerif metrics), so tighten body text by -6 twips (-0.3pt/char)
-     * to keep long lines within the column. Large (title/heading) text uses
-     * -2 twips so its measured ink width matches the source; other families
-     * keep default spacing.
+     *
+     * When the source font name is known, the calibration depends on the
+     * source serif metrics:
+     * - Cambria: Times New Roman is narrower than Cambria at body sizes, so
+     *   widen with +5 twips up to 12pt.
+     * - Plain Adobe Times (Times-Roman/Bold/Italic, without "New Roman"): the
+     *   substituted Times New Roman matches source widths at body sizes, so
+     *   use 0 twips.
+     * - Times New Roman source or unknown/fallback: tighten body text by -6
+     *   twips (-0.3pt/char) and large text by -2 twips (existing behavior).
+     *
+     * When [sourceFontName] is null the legacy family-based behavior is kept.
      */
-    fun characterSpacingTwips(fontFamily: String?, sizePt: Float? = null): Int {
+    fun characterSpacingTwips(
+        fontFamily: String?,
+        sizePt: Float? = null,
+        sourceFontName: String? = null
+    ): Int {
         if (fontFamily != "Times New Roman" && fontFamily != "Times") return 0
-        return if (sizePt != null && sizePt > 12f) -2 else -6
+        val large = sizePt != null && sizePt > 12f
+        val source = normalizeName(sourceFontName)
+        if (source.isNotEmpty()) {
+            if (source.contains("cambria")) {
+                return if (large) -2 else 5
+            }
+            if (source.contains("times") && !source.contains("newroman")) {
+                return if (large) -2 else 0
+            }
+        }
+        return if (large) -2 else -6
     }
 
     /**

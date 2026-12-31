@@ -173,7 +173,7 @@ object PdfToDocx {
                 groupedMargins[currentPageKey] ?: margins,
                 marginComputation
             )
-            val pageSetup = buildPageSetup(widthPt, heightPt, pageMargins)
+            val pageWords = collectPageWords(document, pageIndex + 1)
             val extraction = try {
                 PdfFigures.extract(
                     document,
@@ -216,9 +216,34 @@ object PdfToDocx {
                     }
                 }
             }
+            var effectivePageMargins = pageMargins
+            if (decorativeBoxes.isNotEmpty()) {
+                val fallbackTopPt = pageMargins.topTwips / TWIPS_PER_POINT.toFloat()
+                val baseTop = calibratedTopMarginPt(
+                    pageWords,
+                    heightPt,
+                    fallbackTopPt,
+                    emptyList()
+                )
+                val excludedTop = calibratedTopMarginPt(
+                    pageWords,
+                    heightPt,
+                    fallbackTopPt,
+                    decorativeBoxes
+                )
+                if (excludedTop.isFinite() && abs(excludedTop - baseTop) > 0.5f) {
+                    val pageHeightTwips = (heightPt * TWIPS_PER_POINT).roundToInt().coerceAtLeast(1)
+                    val maxVertical = (pageHeightTwips - MIN_MARGIN_TWIPS)
+                        .coerceAtLeast(MIN_MARGIN_TWIPS)
+                    effectivePageMargins = pageMargins.copy(
+                        topTwips = (excludedTop * TWIPS_PER_POINT).roundToInt()
+                            .coerceIn(MIN_MARGIN_TWIPS, maxVertical)
+                    )
+                }
+            }
+            val pageSetup = buildPageSetup(widthPt, heightPt, effectivePageMargins)
             val textBlocks = extractBlocks(
-                document,
-                pageIndex + 1,
+                pageWords,
                 widthPt,
                 heightPt,
                 figureBlocks,
@@ -243,7 +268,7 @@ object PdfToDocx {
             }
             val anchoredBlocks = anchorSparsePageFigures(blocks, contentRegions)
             val decorativeBlocks = decorativeRegions.map { region ->
-                anchoredBlockForRegion(region)
+                anchoredBlockForRegion(region, fullSourceRect = true)
             }
             val finalBlocks = anchoredBlocks + decorativeBlocks
             pages.add(DocxPage(blocks = finalBlocks, pageSetup = pageSetup))
@@ -616,7 +641,8 @@ object PdfToDocx {
     private fun calibratedTopMarginPt(
         words: List<PdfWord>,
         pageHeightPt: Float,
-        fallbackTopPt: Float
+        fallbackTopPt: Float,
+        exclusionRects: List<PdfRectBox> = emptyList()
     ): Float {
         if (!pageHeightPt.isFinite() || pageHeightPt <= 0f) return fallbackTopPt
         val footerCutoff = pageHeightPt - PER_PAGE_FOOTER_BAND_PT
@@ -628,6 +654,7 @@ object PdfToDocx {
             if (!baseline.isFinite()) continue
             val wTop = word.topY
             if (wTop.isFinite() && wTop >= footerCutoff) continue
+            if (isWordInsideAnyRect(word, exclusionRects)) continue
             if (baseline < minBaseline) minBaseline = baseline
             found = true
         }
@@ -639,6 +666,7 @@ object PdfToDocx {
             if (!baseline.isFinite()) continue
             val wTop = word.topY
             if (wTop.isFinite() && wTop >= footerCutoff) continue
+            if (isWordInsideAnyRect(word, exclusionRects)) continue
             if (abs(baseline - minBaseline) > 1f) continue
             val size = word.fontSizePt
             if (size.isFinite() && size > font) font = size
@@ -646,6 +674,34 @@ object PdfToDocx {
         if (!font.isFinite() || font <= 0f) return fallbackTopPt
         val rawTop = minBaseline - 0.8f * (font * 1.107f)
         return if (rawTop.isFinite()) rawTop else fallbackTopPt
+    }
+
+    private fun isWordInsideAnyRect(word: PdfWord, rects: List<PdfRectBox>): Boolean {
+        if (rects.isEmpty()) return false
+        val left = word.leftPt
+        val right = word.rightPt
+        val top = word.topY
+        val bottom = word.bottomY
+        if (!left.isFinite() || !right.isFinite() ||
+            !top.isFinite() || !bottom.isFinite()
+        ) {
+            return false
+        }
+        val centerX = (left + right) / 2f
+        val centerY = (top + bottom) / 2f
+        for (rect in rects) {
+            if (!rect.left.isFinite() || !rect.top.isFinite() ||
+                !rect.right.isFinite() || !rect.bottom.isFinite()
+            ) {
+                continue
+            }
+            if (centerX >= rect.left - 1f && centerX <= rect.right + 1f &&
+                centerY >= rect.top - 1f && centerY <= rect.bottom + 1f
+            ) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun horizontalContentBounds(
@@ -774,8 +830,35 @@ object PdfToDocx {
         return kept + anchored
     }
 
-    private fun anchoredBlockForRegion(region: PdfFigureRegion): DocxBlock.Image {
+    private fun anchoredBlockForRegion(
+        region: PdfFigureRegion,
+        fullSourceRect: Boolean = false
+    ): DocxBlock.Image {
         val image = region.image
+        if (fullSourceRect) {
+            val rectWidth = region.rect.width()
+            val rectHeight = region.rect.height()
+            val widthEmu = if (rectWidth.isFinite() && rectWidth > 0f) {
+                (rectWidth * EMU_PER_POINT.toFloat()).roundToLong().coerceAtLeast(1L)
+            } else {
+                image.widthEmu
+            }
+            val heightEmu = if (rectHeight.isFinite() && rectHeight > 0f) {
+                (rectHeight * EMU_PER_POINT.toFloat()).roundToLong().coerceAtLeast(1L)
+            } else {
+                image.heightEmu
+            }
+            return DocxBlock.Image(
+                image.copy(
+                    widthEmu = widthEmu,
+                    heightEmu = heightEmu,
+                    anchorXTwips = (region.rect.left * TWIPS_PER_POINT).roundToInt(),
+                    anchorYTwips = (region.rect.top * TWIPS_PER_POINT).roundToInt(),
+                    keepNext = false,
+                    spaceBeforeTwips = 0
+                )
+            )
+        }
         val widthPt = image.widthEmu / 12700f
         val heightPt = image.heightEmu / 12700f
         val padX = (widthPt - region.rect.width()) / 2f
@@ -792,15 +875,7 @@ object PdfToDocx {
         )
     }
 
-    private fun extractBlocks(
-        document: PDDocument,
-        pageNumber: Int,
-        pageWidthPt: Float,
-        pageHeightPt: Float,
-        figures: List<PdfFigureBox>,
-        rules: List<PdfRuleBox> = emptyList(),
-        exclusionRects: List<PdfRectBox> = emptyList()
-    ): List<DocxBlock> {
+    private fun collectPageWords(document: PDDocument, pageNumber: Int): List<PdfWord> {
         val collector = WordCollector()
         collector.sortByPosition = true
         collector.startPage = pageNumber
@@ -810,8 +885,19 @@ object PdfToDocx {
         } catch (e: Exception) {
             // Keep whatever words were collected before the failure.
         }
+        return collector.words
+    }
+
+    private fun extractBlocks(
+        words: List<PdfWord>,
+        pageWidthPt: Float,
+        pageHeightPt: Float,
+        figures: List<PdfFigureBox>,
+        rules: List<PdfRuleBox> = emptyList(),
+        exclusionRects: List<PdfRectBox> = emptyList()
+    ): List<DocxBlock> {
         return PdfPageLayout.buildBlocks(
-            collector.words,
+            words,
             figures,
             pageWidthPt,
             pageHeightPt,
@@ -1027,7 +1113,7 @@ object PdfToDocx {
                 } catch (e: Exception) {
                     null
                 }
-                if (unicode.isNullOrBlank()) return null
+                if (unicode == null) return null
                 val fontName = try {
                     position.font?.name
                 } catch (e: Exception) {
@@ -1074,8 +1160,13 @@ object PdfToDocx {
                 chunks.add(chunkPositions to chunkText.toString())
             }
             if (chunks.size <= 1) return null
-            if (combined.toString() != word) return null
-            return chunks
+            val combinedText = combined.toString()
+            if (combinedText != word && combinedText.trim() != word) return null
+            val normalized = chunks
+                .map { (positions, chunk) -> positions to chunk.trim() }
+                .filter { it.second.isNotBlank() }
+            if (normalized.size <= 1) return null
+            return normalized
         }
 
         private fun addWord(
@@ -1303,7 +1394,7 @@ object PdfToDocx {
                 sizePt ?: 0f
             )
         } else {
-            PdfFontStyle.characterSpacingTwips(fontFamily, sizePt)
+            PdfFontStyle.characterSpacingTwips(fontFamily, sizePt, fontName)
         }
         return RunStyle(
             bold = bold,
