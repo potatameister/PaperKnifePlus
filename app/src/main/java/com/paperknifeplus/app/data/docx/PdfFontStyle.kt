@@ -140,14 +140,20 @@ object PdfFontStyle {
      * When the source font name is known, the calibration depends on the
      * source serif metrics:
      * - Cambria: Times New Roman is narrower than Cambria at body sizes, so
-     *   widen with +5 twips up to 12pt.
-     * - Plain Adobe Times (Times-Roman/Bold/Italic, without "New Roman"): the
+     *   widen regular/bold with +2 twips up to 12pt; Cambria italic already
+     *   matches Times New Roman widths, so use 0 twips.
+     * - Times New Roman or plain Adobe Times (Times-Roman/Bold/Italic): the
      *   substituted Times New Roman matches source widths at body sizes, so
-     *   use 0 twips.
-     * - Times New Roman source or unknown/fallback: tighten body text by -6
-     *   twips (-0.3pt/char) and large text by -2 twips (existing behavior).
+     *   use 0 twips, and large text by -2 twips.
+     * - Names without a recognisable serif marker (for example NimbusRom):
+     *   fall back to -6 twips body / -2 twips large. This keeps Nimbus-based
+     *   sources (TraceMonkey) on their existing calibration.
      *
-     * When [sourceFontName] is null the legacy family-based behavior is kept.
+     * Source font matching ignores case, spaces and hyphens so names such as
+     * "Times New Roman" or "TimesNewRomanPSMT" resolve to the same calibration.
+     *
+     * When [sourceFontName] is null the legacy family-based behavior is kept
+     * (Times New Roman body text -6 twips, large text -2 twips).
      */
     fun characterSpacingTwips(
         fontFamily: String?,
@@ -158,10 +164,18 @@ object PdfFontStyle {
         val large = sizePt != null && sizePt > 12f
         val source = normalizeName(sourceFontName)
         if (source.isNotEmpty()) {
-            if (source.contains("cambria")) {
-                return if (large) -2 else 5
+            val compact = source.filter { it.isLetterOrDigit() }
+            if (compact.contains("cambria")) {
+                val italic = source.contains("italic") ||
+                    source.contains("oblique") ||
+                    isItalic(sourceFontName)
+                return when {
+                    italic -> 0
+                    large -> -2
+                    else -> 2
+                }
             }
-            if (source.contains("times") && !source.contains("newroman")) {
+            if (compact.contains("newroman") || compact.contains("times")) {
                 return if (large) -2 else 0
             }
         }

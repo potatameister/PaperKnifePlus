@@ -103,17 +103,35 @@ class PdfFontStyleTest {
 
     @Test
     fun characterSpacingTwipsUsesSourceFontNameCalibration() {
-        assertEquals(5, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Cambria"))
-        assertEquals(5, PdfFontStyle.characterSpacingTwips("Times New Roman", 8.2f, "ABCDEF+Cambria"))
+        assertEquals(2, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Cambria"))
+        assertEquals(2, PdfFontStyle.characterSpacingTwips("Times New Roman", 8.2f, "ABCDEF+Cambria"))
+        assertEquals(2, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Cambria-Bold"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Cambria-Italic"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 8.2f, "Cambria-BoldItalic"))
         assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 14f, "Cambria"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 12f, "Times-Roman"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 8.2f, "Times-Bold"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Times-Italic"))
         assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "Times-Roman"))
-        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "TimesNewRomanPSMT"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "TimesNewRomanPSMT"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 12f, "TimesNewRomanPSMT"))
         assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "TimesNewRomanPSMT"))
         assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman", 9f, "NimbusRomNo9L-Regu"))
+        assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "NimbusRomNo9L-Regu"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Arial", 11f, "Cambria"))
+    }
+
+    @Test
+    fun characterSpacingTwipsNormalizesSpacedAndHyphenatedSourceNames() {
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Times New Roman"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 12f, "Times New Roman"))
+        assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "Times New Roman"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "TimesNewRomanPSMT"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Times New Roman Bold"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Times-New-Roman"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Times-Roman"))
+        assertEquals(2, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "EMMOLK+Cambria"))
+        assertEquals(2, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "Cambria Math"))
     }
 
     @Test

@@ -135,7 +135,14 @@ object PdfTextLayout {
                 !isTabbedRowDraft(current) &&
                 current.alignment == DocxAlignment.CENTER
             ) {
-                drafts[index] = current.copy(alignment = DocxAlignment.LEFT)
+                val continuationIndent = previous.tabStopsTwips
+                    .lastOrNull { it > 0 }
+                    ?: current.indentLeftTwips
+                drafts[index] = current.copy(
+                    alignment = DocxAlignment.LEFT,
+                    indentLeftTwips = continuationIndent,
+                    firstLineIndentTwips = 0
+                )
             }
         }
 
@@ -423,7 +430,7 @@ object PdfTextLayout {
         }
         if (current.isMarkerStart) return true
         if (isNumberedTableRowStart(current.text) &&
-            isNumberedTableRowStart(previous.text)
+            !isSameBaselineRow(previous, current)
         ) {
             return true
         }

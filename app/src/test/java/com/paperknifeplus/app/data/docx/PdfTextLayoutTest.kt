@@ -1533,6 +1533,27 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun firstNumberedRowStartsNewParagraphAfterPlainText() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Intro paragraph text spanning the column", 72f, 540f, 100f, fontSize = 9f),
+                line("1  Item one in the table", 72f, 300f, 112f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(2, paragraphs.size)
+        assertEquals("Intro paragraph text spanning the column", paragraphText(paragraphs[0]))
+        assertEquals("1\tItem one in the table", paragraphText(paragraphs[1]))
+        assertTrue(
+            "numbered row should split digits and tab into runs",
+            paragraphs[1].runs.size >= 2
+        )
+    }
+
+    @Test
     fun continuationAfterTabbedRowIsForcedLeft() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(
@@ -1548,6 +1569,32 @@ class PdfTextLayoutTest {
         val continuation = paragraphs.firstOrNull { paragraphText(it) == "continuation" }
         assertNotNull("continuation paragraph missing", continuation)
         assertEquals(DocxAlignment.LEFT, continuation!!.alignment)
+        assertEquals(1320, continuation.indentLeftTwips)
+        assertEquals(0, continuation.firstLineIndentTwips)
+    }
+
+    @Test
+    fun continuationAfterTabbedRowKeepsTabStopIndent() {
+        for (stopTwips in listOf(3198, 1005)) {
+            val bodyLeft = 91.2f
+            val secondCellLeft = bodyLeft + stopTwips / 20f
+            val paragraphs = PdfTextLayout.buildParagraphs(
+                listOf(
+                    line("Variable", bodyLeft, 160f, 100f, fontSize = 9f),
+                    line("Definition", secondCellLeft, 360f, 100f, fontSize = 9f),
+                    line("continuation", secondCellLeft, 340f, 112f, fontSize = 9f)
+                ),
+                595f,
+                842f,
+                bodyLeft,
+                504.1f
+            )
+            val continuation = paragraphs.firstOrNull { paragraphText(it) == "continuation" }
+            assertNotNull("continuation paragraph missing for stop $stopTwips", continuation)
+            assertEquals(DocxAlignment.LEFT, continuation!!.alignment)
+            assertEquals(stopTwips, continuation.indentLeftTwips)
+            assertEquals(0, continuation.firstLineIndentTwips)
+        }
     }
 
     @Test

@@ -43,8 +43,8 @@ object PdfToDocx {
     private const val PER_PAGE_MARGIN_OVERRIDE_PT = 10f
     private const val PAGE_ONE_TOP_MARGIN_OVERRIDE_PT = 4f
     private const val PER_PAGE_FOOTER_BAND_PT = 40f
-    private const val DENSE_BOTTOM_MARGIN_MIN_PT = 14f
-    private const val DENSE_BOTTOM_MARGIN_MIN_TWIPS = 280
+    private const val DENSE_BOTTOM_MARGIN_MIN_PT = 8f
+    private const val DENSE_BOTTOM_MARGIN_MIN_TWIPS = 160
     private const val SPARSE_PAGE_MAX_TEXT_CHARS = 60
     private const val TWIPS_PER_POINT = 20
 
@@ -466,7 +466,8 @@ object PdfToDocx {
 
             // Dense groups gain ~11pt of usable height from the bottom so the
             // page content shifts down ~5pt to match the source baselines;
-            // sparse groups stay unchanged.
+            // the 8pt floor keeps the page-1 footer (baseline ~12.9pt) on the
+            // page. Sparse groups stay unchanged.
             val dense = !sparseWidth && !sparseHeight
             if (dense) {
                 bottomPt = maxOf(DENSE_BOTTOM_MARGIN_MIN_PT, bottomPt - 11f)
