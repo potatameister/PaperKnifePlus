@@ -541,6 +541,15 @@ object PdfTextLayout {
 
         val firstLine = group.first()
         val lastLine = group.last()
+        val measuredLineSpacing = computeLineSpacingTwips(group, alignment)
+        val lineSpacingTwips = if (hasTabRows && measuredLineSpacing <= 0) {
+            val maxFontSize = group.maxOf { it.fontSize }
+            (maxFontSize * 1.107f * 20f)
+                .roundToInt()
+                .coerceIn(120, 960)
+        } else {
+            measuredLineSpacing
+        }
         return ParagraphDraft(
             runs = runs,
             alignment = alignment,
@@ -551,7 +560,7 @@ object PdfTextLayout {
             firstFontSize = firstLine.fontSize,
             lastFontSize = lastLine.fontSize,
             dominantFontSize = dominantFontSize(runs, firstLine.fontSize),
-            lineSpacingTwips = computeLineSpacingTwips(group, alignment),
+            lineSpacingTwips = lineSpacingTwips,
             lineSpacingRule = DocxLineRule.EXACT,
             tabStopsTwips = tabStopsTwips
         )

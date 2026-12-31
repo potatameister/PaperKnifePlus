@@ -85,7 +85,7 @@ object PdfPageLayout {
     private const val TEXT_BOUNDARY_MAX_GAP_PT = 100f
     private const val TEXT_BOUNDARY_MIN_EXTRA_PT = 8f
     private const val MAX_TEXT_BOUNDARY_SPACE_TWIPS = 1440
-    private const val MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS = 140
+    private const val MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS = 360
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -170,7 +170,7 @@ object PdfPageLayout {
             val lastBaseline: Float,
             val firstFontSize: Float,
             val lastFontSize: Float,
-            val containsMonospace: Boolean
+            val isMonospace: Boolean
         ) : ChunkSpan()
 
         data class Rect(
@@ -955,23 +955,29 @@ object PdfPageLayout {
     }
 
     private fun gutterFromSegments(segments: List<Segment>, split: Float): Float? {
-        var leftRight = Float.NEGATIVE_INFINITY
-        var rightLeft = Float.POSITIVE_INFINITY
-        var hasLeft = false
-        var hasRight = false
+        val leftRights = ArrayList<Float>()
+        val rightLefts = ArrayList<Float>()
         for (segment in segments) {
             if (segment.left < split - 1f && segment.right > split + 1f) continue
             if (segment.centerX < split) {
-                if (!hasLeft || segment.right > leftRight) leftRight = segment.right
-                hasLeft = true
+                if (segment.right.isFinite()) leftRights.add(segment.right)
             } else {
-                if (!hasRight || segment.left < rightLeft) rightLeft = segment.left
-                hasRight = true
+                if (segment.left.isFinite()) rightLefts.add(segment.left)
             }
         }
-        if (!hasLeft || !hasRight) return null
+        if (leftRights.isEmpty() || rightLefts.isEmpty()) return null
+        leftRights.sort()
+        rightLefts.sort()
+        val leftRight = quantileValue(leftRights, 0.85f)
+        val rightLeft = quantileValue(rightLefts, 0.15f)
         val rawGutter = rightLeft - leftRight
         return if (rawGutter.isFinite()) rawGutter.coerceIn(12f, 48f) else null
+    }
+
+    private fun quantileValue(sorted: List<Float>, fraction: Float): Float {
+        val index = ((sorted.size - 1) * fraction).roundToInt()
+            .coerceIn(0, sorted.lastIndex)
+        return sorted[index]
     }
 
     private fun toRuleBlock(rule: Rule): DocxBlock.Rule {
@@ -1027,11 +1033,11 @@ object PdfPageLayout {
         previous: ChunkSpan.Text,
         next: ChunkSpan.Text
     ): Int {
-        if (previous.containsMonospace || next.containsMonospace) return 0
+        if (previous.isMonospace && next.isMonospace) return 0
         if (!previous.lastBaseline.isFinite() || !next.firstBaseline.isFinite()) return 0
         val gap = next.firstBaseline - previous.lastBaseline
         if (!gap.isFinite() || gap <= TEXT_BOUNDARY_MIN_GAP_PT ||
-            gap > TEXT_BOUNDARY_MAX_GAP_PT
+            gap >= TEXT_BOUNDARY_MAX_GAP_PT
         ) {
             return 0
         }
@@ -1118,9 +1124,20 @@ object PdfPageLayout {
         }
         val safeTop = if (top.isFinite()) top else firstBaseline - firstFontSize
         val safeBottom = if (bottom.isFinite()) bottom else lastBaseline
-        val containsMonospace = lines.any { line ->
-            line.runs.any { run -> isMonospaceRun(run) }
+        var monoChars = 0
+        var nonMonoChars = 0
+        for (line in lines) {
+            for (run in line.runs) {
+                val count = run.text.count { !it.isWhitespace() }
+                if (count == 0) continue
+                if (isMonospaceRun(run)) {
+                    monoChars += count
+                } else {
+                    nonMonoChars += count
+                }
+            }
         }
+        val isMonospace = monoChars > 0 && monoChars > nonMonoChars
         return ChunkSpan.Text(
             top = safeTop,
             bottom = safeBottom,
@@ -1128,7 +1145,7 @@ object PdfPageLayout {
             lastBaseline = lastBaseline,
             firstFontSize = firstFontSize,
             lastFontSize = lastFontSize,
-            containsMonospace = containsMonospace
+            isMonospace = isMonospace
         )
     }
 

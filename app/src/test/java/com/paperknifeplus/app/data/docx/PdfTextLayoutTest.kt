@@ -667,6 +667,37 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun tabbedRowLineSpacingFallsBackToFontPitch() {
+        val ninePoint = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Tag", 54f, 80f, 100f, fontSize = 9f),
+                line("Value", 150f, 200f, 100f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+        assertEquals(1, ninePoint.size)
+        assertEquals(199, ninePoint[0].lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, ninePoint[0].lineSpacingRule)
+
+        val eightPoint = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Tag", 54f, 80f, 100f, fontSize = 8f),
+                line("Value", 150f, 200f, 100f, fontSize = 8f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+        assertEquals(1, eightPoint.size)
+        assertEquals(177, eightPoint[0].lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, eightPoint[0].lineSpacingRule)
+    }
+
+    @Test
     fun tableCellsSameBaselineJoinWithTabs() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(

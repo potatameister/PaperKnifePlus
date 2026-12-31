@@ -1433,7 +1433,7 @@ class PdfPageLayoutTest {
         assertTrue(
             "right column leading gap should be capped: " +
                 "${rightFirstParagraph!!.spaceBeforeTwips}",
-            rightFirstParagraph.spaceBeforeTwips <= 140
+            rightFirstParagraph.spaceBeforeTwips <= 360
         )
         val rightText = rightPanel.joinToString("\n") { paragraphText(it) }
         var previousIndex = -1
@@ -1660,6 +1660,98 @@ class PdfPageLayoutTest {
             assertTrue("code line missing from span: $text", spanText.contains(text))
         }
         assertFalse("body text should not be in span", spanText.contains("Left one"))
+    }
+
+    @Test
+    fun captionAndMonospaceBoundarySpacingRestored() {
+        val words = mutableListOf<PdfWord>()
+        words.add(word("Figure 1. Sample", 54f, 200f, 100f, fontSize = 9f, fontFamily = "Times New Roman"))
+        words.add(word("primes", 202f, 240f, 100f, fontSize = 9f, fontFamily = "Courier New"))
+        words.add(word("caption continues across", 242f, 530f, 100f, fontSize = 9f, fontFamily = "Times New Roman"))
+        words.add(word("mov edx, ebx // code line", 54f, 400f, 130f, fontSize = 9f, fontFamily = "Courier New"))
+        words.add(word("add eax, 1 // next line", 54f, 400f, 160f, fontSize = 9f, fontFamily = "Courier New"))
+        words.add(word("Figure 2. Second", 54f, 200f, 190f, fontSize = 9f, fontFamily = "Times New Roman"))
+        words.add(word("(*)", 202f, 226f, 190f, fontSize = 9f, fontFamily = "Courier New"))
+        words.add(word("caption across columns", 228f, 520f, 190f, fontSize = 9f, fontFamily = "Times New Roman"))
+        for (index in 0 until 4) {
+            val baseline = 230f + index * 10f
+            words.add(word("Left body $index", 54f, 293f, baseline, fontSize = 9f, fontFamily = "Times New Roman"))
+            words.add(word("Right body $index", 317f, 556f, baseline, fontSize = 9f, fontFamily = "Times New Roman"))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        val captionOne = paragraphs.firstOrNull { paragraphText(it).contains("Figure 1.") }
+        val codeOne = paragraphs.firstOrNull { paragraphText(it).contains("mov edx") }
+        val codeTwo = paragraphs.firstOrNull { paragraphText(it).contains("add eax") }
+        val captionTwo = paragraphs.firstOrNull { paragraphText(it).contains("Figure 2.") }
+        val leftBody = paragraphs.firstOrNull { paragraphText(it).contains("Left body 0") }
+        assertTrue("caption one missing", captionOne != null)
+        assertTrue("code one missing", codeOne != null)
+        assertTrue("code two missing", codeTwo != null)
+        assertTrue("caption two missing", captionTwo != null)
+        assertTrue("left body missing", leftBody != null)
+        assertTrue(
+            "inline mono caption should still restore gap before mono code: ${codeOne!!.spaceBeforeTwips}",
+            codeOne.spaceBeforeTwips > 300
+        )
+        assertEquals(
+            "mono-to-mono code should not add boundary spacing",
+            0,
+            codeTwo!!.spaceBeforeTwips
+        )
+        assertTrue(
+            "inline mono caption should receive gap from mono code: ${captionTwo!!.spaceBeforeTwips}",
+            captionTwo.spaceBeforeTwips > 300
+        )
+        assertTrue(
+            "inline mono caption should still restore gap before body: ${leftBody!!.spaceBeforeTwips}",
+            leftBody.spaceBeforeTwips > 300
+        )
+    }
+
+    @Test
+    fun overlongColumnLineDoesNotShiftRightColumnIndent() {
+        val words = mutableListOf<PdfWord>()
+        for (index in 0 until 5) {
+            val baseline = 100f + index * 12f
+            val leftRight = if (index == 2) 304f else 293f
+            words.add(word("Left line $index", 54f, leftRight, baseline))
+            words.add(word("Right line $index", 317f, 556f, baseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val start = blocks.filterIsInstance<DocxBlock.ColumnsStart>()
+            .firstOrNull { it.columns.count == 2 }
+        assertTrue("two-column start missing", start != null)
+        assertTrue(
+            "column gutter should ignore overlong outlier: ${start!!.columns.spaceTwips}",
+            start.columns.spaceTwips in 460..500
+        )
+        val rightFirst = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Right line 0") }
+        assertTrue("right column paragraph missing", rightFirst != null)
+        assertEquals(
+            "right column content should not be indented away from column edge",
+            0,
+            rightFirst!!.indentLeftTwips
+        )
     }
 
     @Test
