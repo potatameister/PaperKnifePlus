@@ -38,7 +38,9 @@ object PdfToDocx {
     private const val DEFAULT_PORTRAIT_HEIGHT_TWIPS = 15840
     private const val DEFAULT_MARGIN_TWIPS = 1440
     private const val MIN_MARGIN_TWIPS = 360
-    private const val MARGIN_SAMPLE_PAGES = 6
+    private const val MARGIN_SAMPLE_PAGES = 40
+    private const val PER_PAGE_MARGIN_OVERRIDE_PT = 6.5f
+    private const val PER_PAGE_FOOTER_BAND_PT = 40f
     private const val SPARSE_PAGE_MAX_TEXT_CHARS = 60
     private const val TWIPS_PER_POINT = 20
 
@@ -55,11 +57,23 @@ object PdfToDocx {
         val heightPt: Int
     )
 
-    private data class MarginSides(
+    private data class MarginPoints(
         val leftPt: Float,
         val rightPt: Float,
         val topPt: Float,
         val bottomPt: Float
+    )
+
+    private data class SparseDimensions(
+        val width: Boolean,
+        val height: Boolean
+    )
+
+    private data class MarginComputation(
+        val groups: Map<PageKey, DocxMargins>,
+        val perPageMargins: Map<Int, MarginPoints>,
+        val sparseDimensions: Map<PageKey, SparseDimensions>,
+        val referenceMargins: Map<PageKey, MarginPoints>
     )
 
     fun convert(
@@ -106,7 +120,8 @@ object PdfToDocx {
         val pageWidthTwips = (displayWidthPt * 20f).roundToInt().coerceAtLeast(1)
         val pageHeightTwips = (displayHeightPt * 20f).roundToInt().coerceAtLeast(1)
 
-        val groupedMargins = computeGroupedMargins(document, pageCount)
+        val marginComputation = computeGroupedMargins(document, pageCount)
+        val groupedMargins = marginComputation.groups
         val firstPageKey = pageKey(displayWidthPt, displayHeightPt)
         val margins = groupedMargins[firstPageKey] ?: defaultMargins()
         // Keep at least a 1 inch usable width/height after applying the derived margins.
@@ -139,7 +154,15 @@ object PdfToDocx {
             val pageSize = displaySize(page)
             val widthPt = pageSize.first
             val heightPt = pageSize.second
-            val pageMargins = groupedMargins[pageKey(widthPt, heightPt)] ?: margins
+            val currentPageKey = pageKey(widthPt, heightPt)
+            val pageMargins = marginsForPage(
+                pageIndex,
+                widthPt,
+                heightPt,
+                currentPageKey,
+                groupedMargins[currentPageKey] ?: margins,
+                marginComputation
+            )
             val pageSetup = buildPageSetup(widthPt, heightPt, pageMargins)
             val extraction = try {
                 PdfFigures.extract(
@@ -271,9 +294,10 @@ object PdfToDocx {
     private fun computeGroupedMargins(
         document: PDDocument,
         pageCount: Int
-    ): Map<PageKey, DocxMargins> {
+    ): MarginComputation {
         val sampleCount = minOf(pageCount, MARGIN_SAMPLE_PAGES)
-        val samples = LinkedHashMap<PageKey, MutableList<MarginSides>>()
+        val samples = LinkedHashMap<PageKey, MutableList<MarginPoints>>()
+        val perPageMargins = LinkedHashMap<Int, MarginPoints>()
         for (pageIndex in 0 until sampleCount) {
             val page = try {
                 document.getPage(pageIndex)
@@ -299,15 +323,26 @@ object PdfToDocx {
             }
             val bounds = contentBounds(collector.words) ?: continue
             val key = pageKey(pageWidthPt, pageHeightPt)
-            val sides = MarginSides(
+            val sides = MarginPoints(
                 leftPt = bounds.leftPt,
                 rightPt = pageWidthPt - bounds.rightPt,
                 topPt = bounds.topPt,
                 bottomPt = pageHeightPt - bounds.bottomPt
             )
             samples.getOrPut(key) { ArrayList() }.add(sides)
+            val horizontal = horizontalContentBounds(collector.words, pageHeightPt)
+            val perPageLeft = horizontal?.first ?: bounds.leftPt
+            val perPageRight = horizontal?.second ?: bounds.rightPt
+            perPageMargins[pageIndex] = MarginPoints(
+                leftPt = perPageLeft,
+                rightPt = pageWidthPt - perPageRight,
+                topPt = bounds.topPt,
+                bottomPt = pageHeightPt - bounds.bottomPt
+            )
         }
         val result = LinkedHashMap<PageKey, DocxMargins>(samples.size)
+        val sparseDimensions = LinkedHashMap<PageKey, SparseDimensions>(samples.size)
+        val referenceMargins = LinkedHashMap<PageKey, MarginPoints>(samples.size)
         val minMarginPt = MIN_MARGIN_TWIPS.toFloat() / TWIPS_PER_POINT.toFloat()
         for ((key, sidesList) in samples) {
             val pageWidthTwips = (key.widthPt * TWIPS_PER_POINT).coerceAtLeast(1)
@@ -372,6 +407,16 @@ object PdfToDocx {
                     if (newBottomPt < bottomPt) bottomPt = newBottomPt
                 }
             }
+            referenceMargins[key] = MarginPoints(
+                leftPt = leftPt,
+                rightPt = rightPt,
+                topPt = topPt,
+                bottomPt = bottomPt
+            )
+            sparseDimensions[key] = SparseDimensions(
+                width = sparseWidth,
+                height = sparseHeight
+            )
 
             // Dense groups gain ~7pt of usable height from the bottom so the
             // page content shifts down ~5pt to match the source baselines;
@@ -394,7 +439,80 @@ object PdfToDocx {
                     .coerceIn(MIN_MARGIN_TWIPS, maxHorizontal)
             )
         }
-        return result
+        return MarginComputation(
+            groups = result,
+            perPageMargins = perPageMargins,
+            sparseDimensions = sparseDimensions,
+            referenceMargins = referenceMargins
+        )
+    }
+
+    private fun marginsForPage(
+        pageIndex: Int,
+        widthPt: Float,
+        heightPt: Float,
+        key: PageKey,
+        groupMargins: DocxMargins,
+        computation: MarginComputation
+    ): DocxMargins {
+        val pageMargins = computation.perPageMargins[pageIndex]
+            ?: return groupMargins
+        val reference = computation.referenceMargins[key]
+            ?: return groupMargins
+        val sparse = computation.sparseDimensions[key]
+            ?: SparseDimensions(width = false, height = false)
+        val pageWidthTwips = (widthPt * TWIPS_PER_POINT.toFloat()).roundToInt()
+            .coerceAtLeast(1)
+        val pageHeightTwips = (heightPt * TWIPS_PER_POINT.toFloat()).roundToInt()
+            .coerceAtLeast(1)
+        val maxHorizontal = (pageWidthTwips - MIN_MARGIN_TWIPS)
+            .coerceAtLeast(MIN_MARGIN_TWIPS)
+        val maxVertical = (pageHeightTwips - MIN_MARGIN_TWIPS)
+            .coerceAtLeast(MIN_MARGIN_TWIPS)
+        return DocxMargins(
+            topTwips = overrideSide(
+                pageMargins.topPt,
+                reference.topPt,
+                groupMargins.topTwips,
+                sparse.height,
+                maxVertical
+            ),
+            rightTwips = overrideSide(
+                pageMargins.rightPt,
+                reference.rightPt,
+                groupMargins.rightTwips,
+                sparse.width,
+                maxHorizontal
+            ),
+            bottomTwips = overrideSide(
+                pageMargins.bottomPt,
+                reference.bottomPt,
+                groupMargins.bottomTwips,
+                sparse.height,
+                maxVertical
+            ),
+            leftTwips = overrideSide(
+                pageMargins.leftPt,
+                reference.leftPt,
+                groupMargins.leftTwips,
+                sparse.width,
+                maxHorizontal
+            )
+        )
+    }
+
+    private fun overrideSide(
+        pagePt: Float,
+        referencePt: Float,
+        groupTwips: Int,
+        sparse: Boolean,
+        maxTwips: Int
+    ): Int {
+        if (sparse) return groupTwips
+        if (!pagePt.isFinite() || !referencePt.isFinite()) return groupTwips
+        if (abs(pagePt - referencePt) <= PER_PAGE_MARGIN_OVERRIDE_PT) return groupTwips
+        return (pagePt * TWIPS_PER_POINT.toFloat()).roundToInt()
+            .coerceIn(MIN_MARGIN_TWIPS, maxTwips)
     }
 
     private fun pageKey(widthPt: Float, heightPt: Float): PageKey {
@@ -451,6 +569,30 @@ object PdfToDocx {
         }
         if (!found) return null
         return ContentBounds(left, right, top, bottom)
+    }
+
+    private fun horizontalContentBounds(
+        words: List<PdfWord>,
+        pageHeightPt: Float
+    ): Pair<Float, Float>? {
+        if (!pageHeightPt.isFinite() || pageHeightPt <= 0f) return null
+        val footerCutoff = pageHeightPt - PER_PAGE_FOOTER_BAND_PT
+        var left = Float.POSITIVE_INFINITY
+        var right = Float.NEGATIVE_INFINITY
+        var found = false
+        for (word in words) {
+            if (word.run.text.isBlank()) continue
+            val wLeft = word.leftPt
+            val wRight = word.rightPt
+            if (!wLeft.isFinite() || !wRight.isFinite()) continue
+            val wTop = word.topY
+            if (wTop.isFinite() && wTop >= footerCutoff) continue
+            found = true
+            if (wLeft < left) left = wLeft
+            if (wRight > right) right = wRight
+        }
+        if (!found) return null
+        return left to right
     }
 
     private fun medianPoints(
@@ -684,6 +826,20 @@ object PdfToDocx {
         override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
             val word = text?.replace("\r", "")?.replace("\n", "")?.trim() ?: return
             if (word.isEmpty()) return
+            val segments = splitWordByHorizontalGaps(word, textPositions)
+            if (segments != null) {
+                for (segment in segments) {
+                    addWordWithFontSplitting(segment.second, segment.first)
+                }
+                return
+            }
+            addWordWithFontSplitting(word, textPositions)
+        }
+
+        private fun addWordWithFontSplitting(
+            word: String,
+            textPositions: MutableList<TextPosition>?
+        ) {
             val chunks = splitWordByFontFamily(word, textPositions)
             if (chunks != null) {
                 for (chunk in chunks) {
@@ -696,6 +852,81 @@ object PdfToDocx {
                 val style = styleFromPositions(textPositions)
                 addWord(word, textPositions, style)
             }
+        }
+
+        private fun splitWordByHorizontalGaps(
+            word: String,
+            textPositions: MutableList<TextPosition>?
+        ): List<Pair<MutableList<TextPosition>, String>>? {
+            if (textPositions == null || textPositions.size < 2) return null
+            var maxFontSize = 0f
+            for (position in textPositions) {
+                val size = effectivePositionSize(position)
+                if (size.isFinite() && size > maxFontSize) maxFontSize = size
+            }
+            val threshold = maxOf(8f, 1.2f * maxFontSize)
+            val segments = ArrayList<Pair<MutableList<TextPosition>, String>>()
+            var currentPositions = ArrayList<TextPosition>()
+            var currentText = StringBuilder()
+            var lastXEnd: Float? = null
+            for (position in textPositions) {
+                val unicode = try {
+                    position.unicode
+                } catch (e: Exception) {
+                    null
+                }
+                if (unicode == null) return null
+                val blank = unicode.isBlank()
+                val x0 = try {
+                    position.xDirAdj
+                } catch (e: Exception) {
+                    Float.NaN
+                }
+                val width = try {
+                    position.widthDirAdj
+                } catch (e: Exception) {
+                    Float.NaN
+                }
+                val x1 = if (x0.isFinite() && width.isFinite() && width >= 0f) {
+                    x0 + width
+                } else {
+                    x0
+                }
+                if (!blank && x0.isFinite()) {
+                    val previousEnd = lastXEnd
+                    if (previousEnd != null && previousEnd.isFinite() &&
+                        x0 - previousEnd > threshold &&
+                        currentPositions.isNotEmpty()
+                    ) {
+                        segments.add(currentPositions to currentText.toString())
+                        currentPositions = ArrayList()
+                        currentText = StringBuilder()
+                    }
+                }
+                if (x1.isFinite()) {
+                    val previousEnd = lastXEnd
+                    lastXEnd = if (previousEnd == null || !previousEnd.isFinite()) {
+                        x1
+                    } else {
+                        maxOf(previousEnd, x1)
+                    }
+                }
+                currentPositions.add(position)
+                currentText.append(unicode)
+            }
+            if (currentPositions.isNotEmpty()) {
+                segments.add(currentPositions to currentText.toString())
+            }
+            if (segments.size <= 1) return null
+            val reconstructed = buildString {
+                for (segment in segments) append(segment.second)
+            }
+            if (reconstructed != word && reconstructed.trim() != word) return null
+            val normalized = segments.map { (positions, segmentText) ->
+                positions to segmentText.trim()
+            }.filter { it.second.isNotBlank() }
+            if (normalized.isEmpty()) return null
+            return normalized
         }
 
         private fun splitWordByFontFamily(

@@ -76,6 +76,8 @@ object PdfFigures {
     private const val SOLID_BOX_DIM_PT = 8f
     private const val MIN_CLUSTER_DIM_PT = 10f
     private const val MIN_CLUSTER_AREA_PT2 = 150f
+    private const val THIN_FILLED_BAND_MAX_HEIGHT_PT = 24f
+    private const val THIN_FILLED_BAND_ASPECT_RATIO = 8f
     private const val MAX_CLUSTERS_PER_PAGE = 30
     private const val MAX_RAW_BOXES = 2000
 
@@ -533,6 +535,7 @@ object PdfFigures {
             val width = cluster.maxX - cluster.minX
             val height = cluster.maxY - cluster.minY
             if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) continue
+            if (isThinFilledBand(cluster.hasImage, width, height)) continue
             if (!cluster.hasImage && !cluster.hasSolidBox) continue
             val area = width * height
             if (!area.isFinite() || area > maxArea) continue
@@ -545,6 +548,14 @@ object PdfFigures {
             (cluster.maxX - cluster.minX) * (cluster.maxY - cluster.minY)
         }
         return accepted.take(MAX_CLUSTERS_PER_PAGE)
+    }
+
+    internal fun isThinFilledBand(hasImage: Boolean, width: Float, height: Float): Boolean {
+        if (hasImage) return false
+        if (!width.isFinite() || !height.isFinite()) return false
+        if (height <= 0f || width <= 0f) return false
+        return height <= THIN_FILLED_BAND_MAX_HEIGHT_PT &&
+            width >= THIN_FILLED_BAND_ASPECT_RATIO * height
     }
 
     private fun buildDocxImage(

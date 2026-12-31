@@ -1228,6 +1228,14 @@ class DocxWriterTest {
         assertTrue(documentXml.contains("<wp:anchor"))
         assertTrue(
             documentXml.contains(
+                "<w:p><w:pPr>" +
+                    "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
+                    "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+                    "</w:pPr><w:r><w:drawing><wp:anchor"
+            )
+        )
+        assertTrue(
+            documentXml.contains(
                 "<wp:positionH relativeFrom=\"page\"><wp:posOffset>635000</wp:posOffset></wp:positionH>"
             )
         )

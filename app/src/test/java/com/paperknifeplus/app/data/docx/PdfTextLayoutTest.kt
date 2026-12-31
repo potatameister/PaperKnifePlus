@@ -299,6 +299,21 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun largeVerticalGapCapsSpaceAfterAt150Points() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Paragraph one", 72f, 540f, 100f),
+                line("Paragraph two", 72f, 540f, 300f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(3000, paragraphs[0].spaceAfterTwips)
+    }
+
+    @Test
     fun justifiedFirstLineIndentNotRightAligned() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(

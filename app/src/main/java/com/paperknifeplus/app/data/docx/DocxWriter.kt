@@ -758,7 +758,7 @@ object DocxWriter {
         val relativeHeight = 251659264L + id
         return buildString {
             append("<w:p><w:pPr>")
-            append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>")
+            append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>")
             append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
             append("</w:pPr><w:r><w:drawing>")
             append("<wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"")

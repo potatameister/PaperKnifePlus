@@ -36,7 +36,7 @@ object PdfTextLayout {
     private const val SINGLE_LINE_BODY_MAX_FONT_SIZE = 10.5f
     private const val MAX_INDENT_TWIPS = 2880
     private const val MIN_TAB_INDENT_TWIPS = -720
-    private const val MAX_SPACE_AFTER_TWIPS = 1440
+    private const val MAX_SPACE_AFTER_TWIPS = 3000
     private const val MIN_EXTRA_SPACE_PT = 1.5f
     private const val MONO_FONT_FAMILY = "Courier New"
     private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
