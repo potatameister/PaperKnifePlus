@@ -596,8 +596,66 @@ object PdfToDocx {
         override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
             val word = text?.replace("\r", "")?.replace("\n", "")?.trim() ?: return
             if (word.isEmpty()) return
-            val style = styleFromPositions(textPositions)
+            val chunks = splitWordByFontFamily(word, textPositions)
+            if (chunks != null) {
+                for (chunk in chunks) {
+                    val chunkText = chunk.second
+                    if (chunkText.isBlank()) continue
+                    val style = styleFromPositions(chunk.first)
+                    addWord(chunkText, chunk.first, style)
+                }
+            } else {
+                val style = styleFromPositions(textPositions)
+                addWord(word, textPositions, style)
+            }
+        }
 
+        private fun splitWordByFontFamily(
+            word: String,
+            textPositions: MutableList<TextPosition>?
+        ): List<Pair<MutableList<TextPosition>, String>>? {
+            if (textPositions == null || textPositions.isEmpty()) return null
+            val chunks = ArrayList<Pair<MutableList<TextPosition>, String>>()
+            var chunkPositions = ArrayList<TextPosition>()
+            var chunkText = StringBuilder()
+            var chunkFamily: String? = null
+            val combined = StringBuilder()
+            for (position in textPositions) {
+                val unicode = try {
+                    position.unicode
+                } catch (e: Exception) {
+                    null
+                }
+                if (unicode.isNullOrBlank()) return null
+                val fontName = try {
+                    position.font?.name
+                } catch (e: Exception) {
+                    null
+                }
+                val family = PdfFontStyle.mapFamily(fontName ?: "")
+                if (chunkFamily != null && family != chunkFamily) {
+                    chunks.add(chunkPositions to chunkText.toString())
+                    chunkPositions = ArrayList()
+                    chunkText = StringBuilder()
+                }
+                chunkFamily = family
+                chunkPositions.add(position)
+                chunkText.append(unicode)
+                combined.append(unicode)
+            }
+            if (chunkPositions.isNotEmpty()) {
+                chunks.add(chunkPositions to chunkText.toString())
+            }
+            if (chunks.size <= 1) return null
+            if (combined.toString() != word) return null
+            return chunks
+        }
+
+        private fun addWord(
+            word: String,
+            textPositions: MutableList<TextPosition>?,
+            style: RunStyle
+        ) {
             var left = Float.POSITIVE_INFINITY
             var right = Float.NEGATIVE_INFINITY
             var top = Float.POSITIVE_INFINITY

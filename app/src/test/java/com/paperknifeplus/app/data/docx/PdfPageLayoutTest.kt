@@ -319,6 +319,110 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun mixedMonoPunctuationListStaysMonospaceLayout() {
+        val words = listOf(
+            word("raytrace", 66.95f, 104.6f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word(",", 104.6f, 106.8f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("access-binary-trees", 109.7f, 199.12f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word(",", 201.32f, 203.52f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("crypto-md5", 206.42f, 253.48f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word(",", 253.48f, 255.68f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("and", 258.58f, 272.7f, 100f, fontSize = 9f, fontFamily = "Times New Roman")
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(words, emptyList(), pageWidth, pageHeight)
+        val paragraphs = blocks.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        assertEquals("mixed list row should stay one paragraph", 1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        val runs = paragraph.runs
+        val text = paragraphText(paragraph)
+        assertTrue("list text missing: $text", text.contains("raytrace"))
+        assertTrue("list text missing: $text", text.contains("access-binary-trees"))
+        assertTrue("list text missing: $text", text.contains("crypto-md5"))
+        assertTrue("list text missing: $text", text.contains("and"))
+
+        val families = runs.filter { it.text.isNotBlank() }.mapNotNull { it.fontFamily }
+        assertTrue("mono runs missing: $families", families.contains("Courier New"))
+        assertTrue("serif runs missing: $families", families.contains("Times New Roman"))
+
+        val commaRuns = runs.filter { it.text.contains(',') }
+        assertTrue("comma runs missing", commaRuns.isNotEmpty())
+        assertTrue(
+            "commas should stay Times New Roman",
+            commaRuns.all { it.fontFamily == "Times New Roman" }
+        )
+
+        val spaceRuns = runs.filter { run -> run.text.any { it == ' ' } }
+        assertTrue("expected joining spaces", spaceRuns.isNotEmpty())
+        assertTrue(
+            "spaces around serif commas should be Times New Roman, got " +
+                spaceRuns.map { "${it.text}|${it.fontFamily}" },
+            spaceRuns.all { it.fontFamily == "Times New Roman" }
+        )
+        val monoRuns = runs.filter { it.fontFamily == "Courier New" }
+        assertTrue(
+            "narrow gaps should not add Courier spaces, got " +
+                monoRuns.map { "${it.text}|${it.fontFamily}" },
+            monoRuns.none { run -> run.text.any { it.isWhitespace() } }
+        )
+    }
+
+    @Test
+    fun characterWeightedMonospaceMajorityRoutesListRowToMono() {
+        val words = listOf(
+            word("abcd", 50f, 68.8f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word(",", 68.8f, 70.8f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("efgh", 73.7f, 92.5f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word(",", 92.5f, 94.5f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("ijkl", 97.4f, 116.2f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word(",", 116.2f, 118.2f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("x", 121.1f, 125.0f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("y", 133.5f, 138.0f, 100f, fontSize = 9f, fontFamily = "Times New Roman")
+        )
+
+        val paragraphs = PdfPageLayout.buildParagraphs(words, emptyList(), pageWidth, pageHeight)
+        assertEquals("expected one list paragraph", 1, paragraphs.size)
+        assertEquals("abcd, efgh, ijkl, x  y", paragraphText(paragraphs[0]))
+    }
+
+    @Test
+    fun longSerifWordWithShortMonoWordStaysNonMono() {
+        val longSerif = "abcdefghijklmnopqrstuvwxyz0123"
+        val words = listOf(
+            word(longSerif, 50f, 170f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("for", 178.5f, 192.6f, 100f, fontSize = 9f, fontFamily = "Courier New")
+        )
+
+        val paragraphs = PdfPageLayout.buildParagraphs(words, emptyList(), pageWidth, pageHeight)
+        assertEquals("expected one paragraph", 1, paragraphs.size)
+        assertEquals("$longSerif for", paragraphText(paragraphs[0]))
+    }
+
+    @Test
+    fun nonMonoRowNarrowGapBeforeMonoWordUsesSerifSpace() {
+        val words = listOf(
+            word("value", 50f, 78f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+            word("for", 80f, 94.1f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+            word("loop", 98f, 121f, 100f, fontSize = 9f, fontFamily = "Times New Roman")
+        )
+
+        val paragraphs = PdfPageLayout.buildParagraphs(words, emptyList(), pageWidth, pageHeight)
+        assertEquals("expected one paragraph", 1, paragraphs.size)
+        assertEquals("value for loop", paragraphText(paragraphs[0]))
+        val runs = paragraphs[0].runs
+        assertTrue("mono word run missing", runs.any {
+            it.text == "for" && it.fontFamily == "Courier New"
+        })
+        val space = runs.firstOrNull { it.text == " " }
+        assertTrue("standalone narrow space run missing: $runs", space != null)
+        assertEquals("Times New Roman", space!!.fontFamily)
+        assertEquals(
+            PdfFontStyle.characterSpacingTwips("Times New Roman"),
+            space.charSpacingTwips
+        )
+    }
+
+    @Test
     fun twoColumnMonospaceRowsStaySeparate() {
         val words = mutableListOf<PdfWord>()
         for (index in 0 until 4) {

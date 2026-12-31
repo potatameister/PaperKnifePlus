@@ -60,6 +60,9 @@ object PdfPageLayout {
     private const val RULE_FIGURE_OVERLAP_FRACTION = 0.5f
     private const val CLOSING_PUNCTUATION = ".,;:!?%)]}"
     private const val MONO_FONT_FAMILY = "Courier New"
+    private const val SERIF_FONT_FAMILY = "Times New Roman"
+    private const val NARROW_MONO_SPACE_GAP_FACTOR = 0.75f
+    private const val NARROW_MONO_SPACE_GAP_PT = 2.6f
     private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
     private const val MONO_MEASURED_MIN_CHAR_FACTOR = 0.25f
     private const val MONO_MEASURED_MAX_CHAR_FACTOR = 1.0f
@@ -1556,8 +1559,18 @@ object PdfPageLayout {
 
     private fun isMonospaceMajority(words: List<Word>): Boolean {
         if (words.isEmpty()) return false
-        val monoCount = words.count { isMonospaceRun(it.run) }
-        return monoCount > 0 && (monoCount == words.size || monoCount * 2 > words.size)
+        var monoChars = 0
+        var nonMonoChars = 0
+        for (word in words) {
+            val count = word.run.text.count { !it.isWhitespace() }
+            if (count == 0) continue
+            if (isMonospaceRun(word.run)) {
+                monoChars += count
+            } else {
+                nonMonoChars += count
+            }
+        }
+        return monoChars > 0 && monoChars > nonMonoChars
     }
 
     private fun appendGapSegments(words: List<Word>, segments: MutableList<Segment>) {
@@ -1607,7 +1620,15 @@ object PdfPageLayout {
                     !nextChar.isWhitespace() &&
                     nextChar !in CLOSING_PUNCTUATION
                 ) {
-                    appendStyledText(runs, " ", run)
+                    val gap = word.left - words[index - 1].right
+                    val spaceStyle = if (isMonospaceRun(run) &&
+                        gap < NARROW_MONO_SPACE_GAP_PT
+                    ) {
+                        narrowSerifSpaceStyle(run)
+                    } else {
+                        run
+                    }
+                    appendStyledText(runs, " ", spaceStyle)
                     textBuilder.append(' ')
                 }
             }
@@ -1683,7 +1704,12 @@ object PdfPageLayout {
                 }
                 if (spaces > 0) {
                     val spaceText = " ".repeat(spaces)
-                    appendStyledText(runs, spaceText, prevStyle)
+                    val spaceStyle = if (gap < NARROW_MONO_SPACE_GAP_FACTOR * charWidth) {
+                        narrowSerifSpaceStyle(prevStyle)
+                    } else {
+                        prevStyle
+                    }
+                    appendStyledText(runs, spaceText, spaceStyle)
                     textBuilder.append(spaceText)
                 }
             }
@@ -1746,6 +1772,14 @@ object PdfPageLayout {
 
     private fun isMonospaceRun(run: DocxRun): Boolean {
         return run.fontFamily?.trim() == MONO_FONT_FAMILY
+    }
+
+    private fun narrowSerifSpaceStyle(style: DocxRun): DocxRun {
+        if (!isMonospaceRun(style)) return style
+        return style.copy(
+            fontFamily = SERIF_FONT_FAMILY,
+            charSpacingTwips = PdfFontStyle.characterSpacingTwips(SERIF_FONT_FAMILY)
+        )
     }
 
     private fun appendStyledText(target: MutableList<DocxRun>, text: String, style: DocxRun) {
