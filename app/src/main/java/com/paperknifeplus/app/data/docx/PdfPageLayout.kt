@@ -102,10 +102,49 @@ object PdfPageLayout {
     private const val MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS = 0
     private const val SPAN_HEADING_MIN_SPACE_BEFORE_TWIPS = 1000
     private const val SPAN_HEADING_MAX_LEADING_SPACE_TWIPS = 80
+    private const val DECORATIVE_MARGIN_SIDE_FRACTION = 0.85f
+    private const val DECORATIVE_MARGIN_LEFT_FRACTION = 0.15f
+    private const val DECORATIVE_MARGIN_TOP_FRACTION = 0.12f
+    private const val DECORATIVE_MARGIN_MAX_MIN_DIM_PT = 130f
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
     )
+
+    /**
+     * True when [rect] is a small figure fully inside an outer margin band
+     * (right, left, bottom or top), such as a repeated logo or decorative
+     * strip. These are anchored instead of flowed with page content.
+     */
+    fun isDecorativeMarginFigure(
+        rect: PdfRectBox,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): Boolean {
+        if (!pageWidthPt.isFinite() || !pageHeightPt.isFinite() ||
+            pageWidthPt <= 0f || pageHeightPt <= 0f
+        ) {
+            return false
+        }
+        val left = rect.left
+        val top = rect.top
+        val right = rect.right
+        val bottom = rect.bottom
+        if (!left.isFinite() || !top.isFinite() ||
+            !right.isFinite() || !bottom.isFinite()
+        ) {
+            return false
+        }
+        val width = right - left
+        val height = bottom - top
+        if (width <= 0f || height <= 0f) return false
+        if (min(width, height) > DECORATIVE_MARGIN_MAX_MIN_DIM_PT) return false
+        val inRightBand = left >= pageWidthPt * DECORATIVE_MARGIN_SIDE_FRACTION
+        val inLeftBand = right <= pageWidthPt * DECORATIVE_MARGIN_LEFT_FRACTION
+        val inBottomBand = top >= pageHeightPt * DECORATIVE_MARGIN_SIDE_FRACTION
+        val inTopBand = bottom <= pageHeightPt * DECORATIVE_MARGIN_TOP_FRACTION
+        return inRightBand || inLeftBand || inBottomBand || inTopBand
+    }
 
     private data class Word(
         val run: DocxRun,

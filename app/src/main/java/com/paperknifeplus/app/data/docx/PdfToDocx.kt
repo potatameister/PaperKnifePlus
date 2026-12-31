@@ -9,11 +9,13 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.font.PDSimpleFont
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import java.io.ByteArrayOutputStream
+import java.lang.reflect.Field
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -154,9 +156,16 @@ object PdfToDocx {
                 PdfGraphicsExtraction(emptyList(), emptyList())
             }
             val figureRegions = extraction.figures
-            val figureBlocks = figureRegions.mapNotNull { region ->
-                toPdfRectBox(region.rect)?.let { rect ->
-                    PdfFigureBox(rect, region.image)
+            val decorativeRegions = ArrayList<PdfFigureRegion>()
+            val contentRegions = ArrayList<PdfFigureRegion>()
+            val figureBlocks = ArrayList<PdfFigureBox>()
+            for (region in figureRegions) {
+                val rect = toPdfRectBox(region.rect) ?: continue
+                if (PdfPageLayout.isDecorativeMarginFigure(rect, widthPt, heightPt)) {
+                    decorativeRegions.add(region)
+                } else {
+                    contentRegions.add(region)
+                    figureBlocks.add(PdfFigureBox(rect, region.image))
                 }
             }
             val ruleBoxes = extraction.rules.mapNotNull { rule ->
@@ -196,7 +205,11 @@ object PdfToDocx {
             } else {
                 textBlocks
             }
-            val finalBlocks = anchorSparsePageFigures(blocks, figureRegions)
+            val anchoredBlocks = anchorSparsePageFigures(blocks, contentRegions)
+            val decorativeBlocks = decorativeRegions.map { region ->
+                anchoredBlockForRegion(region)
+            }
+            val finalBlocks = anchoredBlocks + decorativeBlocks
             pages.add(DocxPage(blocks = finalBlocks, pageSetup = pageSetup))
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
@@ -537,23 +550,27 @@ object PdfToDocx {
         if (hasColumns || textChars > SPARSE_PAGE_MAX_TEXT_CHARS) return blocks
         val kept = blocks.filterNot { it is DocxBlock.Image }
         val anchored = figureRegions.map { region ->
-            val image = region.image
-            val widthPt = image.widthEmu / 12700f
-            val heightPt = image.heightEmu / 12700f
-            val padX = (widthPt - region.rect.width()) / 2f
-            val padY = (heightPt - region.rect.height()) / 2f
-            val xTwips = ((region.rect.left - padX) * TWIPS_PER_POINT).roundToInt()
-            val yTwips = ((region.rect.top - padY) * TWIPS_PER_POINT).roundToInt()
-            DocxBlock.Image(
-                image.copy(
-                    anchorXTwips = xTwips,
-                    anchorYTwips = yTwips,
-                    keepNext = false,
-                    spaceBeforeTwips = 0
-                )
-            )
+            anchoredBlockForRegion(region)
         }
         return kept + anchored
+    }
+
+    private fun anchoredBlockForRegion(region: PdfFigureRegion): DocxBlock.Image {
+        val image = region.image
+        val widthPt = image.widthEmu / 12700f
+        val heightPt = image.heightEmu / 12700f
+        val padX = (widthPt - region.rect.width()) / 2f
+        val padY = (heightPt - region.rect.height()) / 2f
+        val xTwips = ((region.rect.left - padX) * TWIPS_PER_POINT).roundToInt()
+        val yTwips = ((region.rect.top - padY) * TWIPS_PER_POINT).roundToInt()
+        return DocxBlock.Image(
+            image.copy(
+                anchorXTwips = xTwips,
+                anchorYTwips = yTwips,
+                keepNext = false,
+                spaceBeforeTwips = 0
+            )
+        )
     }
 
     private fun extractBlocks(
@@ -593,6 +610,76 @@ object PdfToDocx {
 
         private var lastRight: Float? = null
         private var lastBaseline: Float? = null
+
+        override fun processTextPosition(position: TextPosition) {
+            try {
+                applyGlyphNameMapping(position)
+            } catch (e: Exception) {
+                // Keep PDFBox's original unicode when glyph lookup fails.
+            }
+            super.processTextPosition(position)
+        }
+
+        private fun applyGlyphNameMapping(position: TextPosition) {
+            val font = position.font as? PDSimpleFont ?: return
+            val codes = try {
+                position.characterCodes
+            } catch (e: Exception) {
+                null
+            }
+            val code = codes?.firstOrNull()?.toInt()?.and(0xFF) ?: return
+            val glyphName = try {
+                font.encoding?.getName(code)
+            } catch (e: Exception) {
+                null
+            }
+            val mapped = GlyphNameUnicode.map(glyphName) ?: return
+            val currentUnicode = try {
+                position.unicode
+            } catch (e: Exception) {
+                null
+            }
+            if (!shouldApplyGlyphMapping(font.name, currentUnicode)) return
+            setPositionUnicode(position, mapped)
+        }
+
+        private fun shouldApplyGlyphMapping(
+            fontName: String?,
+            currentUnicode: String?
+        ): Boolean {
+            val base = fontName ?: ""
+            if (base.contains("cambria", ignoreCase = true) ||
+                base.contains("calibri", ignoreCase = true)
+            ) {
+                return true
+            }
+            if (currentUnicode.isNullOrBlank()) return true
+            if (currentUnicode.length == 1 && currentUnicode[0].code < 0x20) return true
+            return false
+        }
+
+        private fun setPositionUnicode(position: TextPosition, value: String) {
+            val field = unicodeField ?: return
+            try {
+                field.set(position, value)
+            } catch (e: ReflectiveOperationException) {
+                // Reflection unavailable; keep the original unicode.
+            } catch (e: RuntimeException) {
+                // Field access blocked; keep the original unicode.
+            }
+        }
+
+        private companion object {
+            private val unicodeField: Field? = try {
+                TextPosition::class.java.getDeclaredField("unicode").apply {
+                    isAccessible = true
+                }
+            } catch (e: ReflectiveOperationException) {
+                null
+            } catch (e: RuntimeException) {
+                null
+            }
+        }
 
         override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
             val word = text?.replace("\r", "")?.replace("\n", "")?.trim() ?: return

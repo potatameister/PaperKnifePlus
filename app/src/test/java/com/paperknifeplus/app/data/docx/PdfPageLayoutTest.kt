@@ -2383,6 +2383,51 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun decorativeMarginFigureRightMarginLogoIsAnchored() {
+        val rect = PdfRectBox(left = 552.7f, top = 170f, right = 582f, bottom = 286f)
+        assertTrue(
+            "right-margin logo should be decorative",
+            PdfPageLayout.isDecorativeMarginFigure(rect, 595f, 842f)
+        )
+    }
+
+    @Test
+    fun decorativeMarginFigureBottomFooterLogoIsAnchored() {
+        val rect = PdfRectBox(left = 70.9f, top = 815f, right = 124.2f, bottom = 825f)
+        assertTrue(
+            "bottom footer logo should be decorative",
+            PdfPageLayout.isDecorativeMarginFigure(rect, 595f, 842f)
+        )
+    }
+
+    @Test
+    fun decorativeMarginFigureBodyFigureIsNotDecorative() {
+        val rect = PdfRectBox(left = 100f, top = 200f, right = 400f, bottom = 500f)
+        assertFalse(
+            "body figure should not be decorative",
+            PdfPageLayout.isDecorativeMarginFigure(rect, 595f, 842f)
+        )
+    }
+
+    @Test
+    fun decorativeMarginFigureFullWidthCrossingMarginIsNotDecorative() {
+        val rect = PdfRectBox(left = 40f, top = 170f, right = 600f, bottom = 286f)
+        assertFalse(
+            "full-width figure crossing margin should not be decorative",
+            PdfPageLayout.isDecorativeMarginFigure(rect, 595f, 842f)
+        )
+    }
+
+    @Test
+    fun decorativeMarginFigureLargeMarginImageIsNotDecorative() {
+        val rect = PdfRectBox(left = 540f, top = 150f, right = 720f, bottom = 320f)
+        assertFalse(
+            "large margin image should not be decorative",
+            PdfPageLayout.isDecorativeMarginFigure(rect, 595f, 842f)
+        )
+    }
+
+    @Test
     fun smallRaisedBulletMarkerGetsPosition() {
         val words = listOf(
             word("\u2022", 54f, 57f, baseline = 96.0f, fontSize = 8f),
