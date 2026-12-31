@@ -140,14 +140,14 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.CENTER, paragraphs[0].alignment)
         assertEquals(404, paragraphs[0].lineSpacingTwips)
         assertEquals(262, paragraphs[1].lineSpacingTwips)
-        assertEquals(155, paragraphs[2].lineSpacingTwips)
+        assertEquals(190, paragraphs[2].lineSpacingTwips)
         assertTrue(
             "title spaceAfter should be base gap only: ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 458) <= 15
         )
         assertTrue(
             "authors spaceAfter should be base gap only: ${paragraphs[1].spaceAfterTwips}",
-            abs(paragraphs[1].spaceAfterTwips - 102) <= 15
+            abs(paragraphs[1].spaceAfterTwips - 65) <= 15
         )
     }
 
@@ -299,18 +299,18 @@ class PdfTextLayoutTest {
     }
 
     @Test
-    fun largeVerticalGapCapsSpaceAfterAt150Points() {
+    fun largeVerticalGapCapsSpaceAfterAt600Points() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(
                 line("Paragraph one", 72f, 540f, 100f),
-                line("Paragraph two", 72f, 540f, 300f)
+                line("Paragraph two", 72f, 540f, 900f)
             ),
             pageWidth,
             pageHeight
         )
 
         assertEquals(2, paragraphs.size)
-        assertEquals(3000, paragraphs[0].spaceAfterTwips)
+        assertEquals(12000, paragraphs[0].spaceAfterTwips)
     }
 
     @Test
@@ -1399,5 +1399,80 @@ class PdfTextLayoutTest {
             556f
         ).single()
         assertEquals("\u2022  The VM", paragraphText(mergedParagraph))
+    }
+
+    @Test
+    fun singleLineAndTabbedRowsUseFlowSourcePitchRatio() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Body line one spanning the full text column width",
+                    72f,
+                    540f,
+                    100f,
+                    fontSize = 11f
+                ),
+                line(
+                    "Body line two spanning the full text column width",
+                    72f,
+                    540f,
+                    112.85f,
+                    fontSize = 11f
+                ),
+                line(
+                    "Body line three spanning the full text column width",
+                    72f,
+                    540f,
+                    125.7f,
+                    fontSize = 11f
+                ),
+                line("Single line caption", 72f, 200f, 200f, fontSize = 11f),
+                line("Tag", 54f, 80f, 300f, fontSize = 10.5f),
+                line("Value", 150f, 200f, 300f, fontSize = 10.5f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+        assertEquals(3, paragraphs.size)
+        assertEquals(257, paragraphs[0].lineSpacingTwips)
+        assertEquals(257, paragraphs[1].lineSpacingTwips)
+        assertEquals(245, paragraphs[2].lineSpacingTwips)
+    }
+
+    @Test
+    fun continuationIndentAllowsMoreThan2880Twips() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "First line starts at the body margin and spans the column",
+                    72f,
+                    540f,
+                    100f,
+                    fontSize = 9f
+                ),
+                line(
+                    "continuation line indented far to the right",
+                    242f,
+                    540f,
+                    110f,
+                    fontSize = 9f
+                ),
+                line(
+                    "continued indented line ending short",
+                    242f,
+                    500f,
+                    120f,
+                    fontSize = 9f
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            contentLeftPt = 72f,
+            contentRightPt = 540f
+        )
+        assertEquals(1, paragraphs.size)
+        assertEquals(3400, paragraphs[0].indentLeftTwips)
     }
 }

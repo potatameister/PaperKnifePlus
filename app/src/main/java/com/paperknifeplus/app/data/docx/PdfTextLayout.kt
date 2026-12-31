@@ -33,10 +33,11 @@ object PdfTextLayout {
     // 10pt -> 200, 11pt -> 220, 8pt -> 160) so substituted font metrics match
     // the PDF line grid.
     private const val LINE_SPACING_FIT_FACTOR = 1.0f
-    private const val SINGLE_LINE_BODY_MAX_FONT_SIZE = 10.5f
-    private const val MAX_INDENT_TWIPS = 2880
+    private const val SINGLE_LINE_BODY_MAX_FONT_SIZE = 11.5f
+    private const val SINGLE_LINE_FALLBACK_PITCH_FACTOR = 1.107f
+    private const val MAX_INDENT_TWIPS = 3600
     private const val MIN_TAB_INDENT_TWIPS = -720
-    private const val MAX_SPACE_AFTER_TWIPS = 3000
+    private const val MAX_SPACE_AFTER_TWIPS = 12000
     private const val MIN_EXTRA_SPACE_PT = 1.5f
     private const val MONO_FONT_FAMILY = "Courier New"
     private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
@@ -105,8 +106,9 @@ object PdfTextLayout {
 
         val body = computeBody(sanitized, pageWidthPt, contentLeftPt, contentRightPt)
         val groups = groupLines(sanitized, body, columnRightEdgePt)
+        val sourcePitchRatio = computeSourcePitchRatio(groups)
         val drafts = groups
-            .map { buildParagraphDraft(it, body) }
+            .map { buildParagraphDraft(it, body, sourcePitchRatio) }
             .toMutableList()
 
         for (index in 0 until drafts.size - 1) {
@@ -499,7 +501,33 @@ object PdfTextLayout {
         return trimmed.isNotEmpty() && CAPTION_REGEX.containsMatchIn(trimmed)
     }
 
-    private fun buildParagraphDraft(group: List<Line>, body: BodyBounds): ParagraphDraft {
+    private fun computeSourcePitchRatio(groups: List<List<Line>>): Float? {
+        val ratios = ArrayList<Float>()
+        for (group in groups) {
+            if (group.size < 2) continue
+            val maxFontSize = group.maxOf { it.fontSize }
+            if (!maxFontSize.isFinite() || maxFontSize <= 0f) continue
+            val spacing = computeMeasuredLineSpacingTwips(group)
+            if (spacing <= 0) continue
+            val ratio = spacing / (maxFontSize * 20f)
+            if (ratio.isFinite() && ratio > 0f) ratios.add(ratio)
+        }
+        if (ratios.isEmpty()) return null
+        ratios.sort()
+        val mid = ratios.size / 2
+        val median = if (ratios.size % 2 == 1) {
+            ratios[mid]
+        } else {
+            (ratios[mid - 1] + ratios[mid]) / 2f
+        }
+        return if (median.isFinite() && median > 0f) median else null
+    }
+
+    private fun buildParagraphDraft(
+        group: List<Line>,
+        body: BodyBounds,
+        sourcePitchRatio: Float?
+    ): ParagraphDraft {
         val runs = mutableListOf<DocxRun>()
         val isMonoGroup = group.all { isMonospaceLine(it) }
         val hasTabRows = !isMonoGroup && (1 until group.size).any { index ->
@@ -612,14 +640,13 @@ object PdfTextLayout {
 
         val firstLine = group.first()
         val lastLine = group.last()
-        val measuredLineSpacing = computeLineSpacingTwips(group)
-        val lineSpacingTwips = if (hasTabRows && measuredLineSpacing <= 0) {
-            val maxFontSize = group.maxOf { it.fontSize }
-            (maxFontSize * 1.107f * 20f)
-                .roundToInt()
-                .coerceIn(120, 960)
-        } else {
-            measuredLineSpacing
+        val measuredLineSpacing = computeMeasuredLineSpacingTwips(group)
+        val maxFontSize = group.maxOf { it.fontSize }
+        val lineSpacingTwips = when {
+            measuredLineSpacing > 0 -> measuredLineSpacing
+            group.size == 1 -> singleLineSpacingTwips(maxFontSize, sourcePitchRatio)
+            hasTabRows -> tabbedRowSpacingTwips(maxFontSize, sourcePitchRatio)
+            else -> 0
         }
         val widenedRuns = widenBulletMarkerSpace(runs)
         val effectiveRuns = if (group.size == 1 && isSingleLineCaptionText(firstLine.text)) {
@@ -651,19 +678,37 @@ object PdfTextLayout {
         )
     }
 
-    private fun computeLineSpacingTwips(group: List<Line>): Int {
-        if (group.size < 2) {
-            // Single-line body fragments/captions need explicit exact spacing so
-            // Word does not fall back to its larger default single-line pitch.
-            // Larger single-line headings/titles keep default spacing.
-            val maxFontSize = group.maxOf { it.fontSize }
-            if (maxFontSize <= SINGLE_LINE_BODY_MAX_FONT_SIZE) {
-                return (maxFontSize * 1.107f * 20f * LINE_SPACING_FIT_FACTOR)
+    private fun singleLineSpacingTwips(maxFontSize: Float, sourcePitchRatio: Float?): Int {
+        if (maxFontSize <= SINGLE_LINE_BODY_MAX_FONT_SIZE) {
+            if (sourcePitchRatio != null && sourcePitchRatio.isFinite() && sourcePitchRatio > 0f) {
+                return (sourcePitchRatio * maxFontSize * 20f * LINE_SPACING_FIT_FACTOR)
                     .roundToInt()
                     .coerceIn(120, 960)
             }
-            return 0
+            return (maxFontSize * SINGLE_LINE_FALLBACK_PITCH_FACTOR * 20f * LINE_SPACING_FIT_FACTOR)
+                .roundToInt()
+                .coerceIn(120, 960)
         }
+        return 0
+    }
+
+    private fun tabbedRowSpacingTwips(maxFontSize: Float, sourcePitchRatio: Float?): Int {
+        if (maxFontSize <= SINGLE_LINE_BODY_MAX_FONT_SIZE &&
+            sourcePitchRatio != null &&
+            sourcePitchRatio.isFinite() &&
+            sourcePitchRatio > 0f
+        ) {
+            return (sourcePitchRatio * maxFontSize * 20f * LINE_SPACING_FIT_FACTOR)
+                .roundToInt()
+                .coerceIn(120, 960)
+        }
+        return (maxFontSize * SINGLE_LINE_FALLBACK_PITCH_FACTOR * 20f * LINE_SPACING_FIT_FACTOR)
+            .roundToInt()
+            .coerceIn(120, 960)
+    }
+
+    private fun computeMeasuredLineSpacingTwips(group: List<Line>): Int {
+        if (group.size < 2) return 0
         val diffs = ArrayList<Float>(group.size - 1)
         for (index in 1 until group.size) {
             val previous = group[index - 1]

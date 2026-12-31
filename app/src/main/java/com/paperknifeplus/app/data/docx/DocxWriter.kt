@@ -605,7 +605,7 @@ object DocxWriter {
         val indentLeft = rule.indentLeftTwips.coerceAtLeast(0)
         val indentRight = rule.indentRightTwips.coerceAtLeast(0)
         val before = if (rule.compact) 0 else rule.spaceBeforeTwips.coerceAtLeast(0)
-        val line = if (rule.compact) 1 else 20
+        val line = 1
         return buildString {
             append("<w:p><w:pPr>")
             append("<w:pBdr><w:bottom w:val=\"single\" w:sz=\"").append(lineSize)

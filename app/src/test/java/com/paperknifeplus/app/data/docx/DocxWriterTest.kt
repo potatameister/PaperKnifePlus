@@ -493,7 +493,7 @@ class DocxWriterTest {
         val beforeIndex = documentXml.indexOf("Before")
         val pBdrIndex = documentXml.indexOf("<w:pBdr>")
         val spacingIndex = documentXml.indexOf(
-            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>"
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>"
         )
         val afterIndex = documentXml.indexOf("After")
         assertTrue("Before paragraph missing", beforeIndex >= 0)
@@ -555,7 +555,7 @@ class DocxWriterTest {
         val ruleXml = "<w:p><w:pPr><w:pBdr>" +
             "<w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"0\" w:color=\"auto\"/>" +
             "</w:pBdr>" +
-            "<w:spacing w:before=\"360\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:spacing w:before=\"360\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
             "<w:ind w:left=\"120\" w:right=\"240\"/>" +
             "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
             "</w:pPr></w:p>"
@@ -1621,7 +1621,7 @@ class DocxWriterTest {
         val defaultXml = "<w:p><w:pPr><w:pBdr>" +
             "<w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"0\" w:color=\"auto\"/>" +
             "</w:pBdr>" +
-            "<w:spacing w:before=\"120\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:spacing w:before=\"120\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
             "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
             "</w:pPr></w:p>"
         assertTrue(

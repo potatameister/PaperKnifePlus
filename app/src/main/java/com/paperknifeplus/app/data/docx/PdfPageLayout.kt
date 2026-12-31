@@ -79,6 +79,7 @@ object PdfPageLayout {
     // further from the baseline than the normal row tolerance.
     private const val SCRIPT_ROW_GAP_FACTOR = 0.5f
     private const val ROW_COLUMN_PARTITION_GAP_PT = 6f
+    private const val SPACE_INSERT_MIN_GAP_PT = 0.2f
     private const val COLUMN_SPLIT_EXCLUSION_PT = 3f
     private const val COLUMN_CANDIDATE_MIN_BOTH_ROWS_FRACTION = 0.25f
     private const val COLUMN_CANDIDATE_MIN_PEAK_BALANCE = 0.4f
@@ -99,10 +100,16 @@ object PdfPageLayout {
     private const val MIN_COLUMN_IMAGE_WIDTH_PT = 72f
     private const val EMU_PER_POINT = 12700.0
     private const val CHUNK_RECT_MIN_GAP_PT = 1f
-    private const val CHUNK_RECT_MAX_GAP_PT = 60f
+    private const val CHUNK_RECT_MAX_GAP_PT = 400f
     private const val RECT_BOUNDARY_BIAS_PT = 2.5f
+    private const val TEXT_DESCENT_FACTOR = 0.2242f
+    private const val TEXT_ASCENT_FACTOR = 0.7758f
+    private const val LINE_PITCH_FALLBACK_FACTOR = 1.107f
     private const val SCALED_FIGURE_BOTTOM_PAD_PT = 0.5f
-    private const val MAX_CHUNK_RECT_SPACE_TWIPS = 720
+    private const val MAX_CHUNK_RECT_SPACE_TWIPS = 12000
+    private const val RULE_MERGE_MAX_CENTER_DIFF_PT = 1f
+    private const val RULE_MERGE_MAX_X_GAP_PT = 2f
+    private const val RIGHT_COLUMN_SOURCE_LEADING_MIN_PT = 1f
     private const val TEXT_BOUNDARY_MIN_GAP_PT = 8f
     private const val TEXT_BOUNDARY_MAX_GAP_PT = 100f
     private const val TEXT_BOUNDARY_MIN_EXTRA_PT = 8f
@@ -240,6 +247,7 @@ object PdfPageLayout {
             val lastBaseline: Float,
             val firstFontSize: Float,
             val lastFontSize: Float,
+            val linePitchPt: Float,
             val isMonospace: Boolean
         ) : ChunkSpan()
 
@@ -353,16 +361,23 @@ object PdfPageLayout {
         pageWidthPt: Float,
         pageHeightPt: Float,
         rules: List<PdfRuleBox> = emptyList(),
-        preserveColumns: Boolean = false
+        preserveColumns: Boolean = false,
+        exclusionRects: List<PdfRectBox> = emptyList()
     ): List<DocxBlock> {
         val sanitizedWords = sanitizeWords(words)
         val sanitizedFigures = sanitizeFigureBoxes(figures)
         val figureRects = sanitizedFigures.map { it.rect }
+        val exclusionRectsSanitized = sanitizeFigures(exclusionRects)
+        val textExclusionRects = if (exclusionRectsSanitized.isEmpty()) {
+            figureRects
+        } else {
+            figureRects + exclusionRectsSanitized
+        }
         val sanitizedRules = sanitizeRules(rules, figureRects)
-        val kept = if (figureRects.isEmpty()) {
+        val kept = if (textExclusionRects.isEmpty()) {
             sanitizedWords
         } else {
-            sanitizedWords.filter { word -> !isInsideAnyFigure(word, figureRects) }
+            sanitizedWords.filter { word -> !isInsideAnyFigure(word, textExclusionRects) }
         }
         val built = if (kept.isEmpty()) {
             BuiltSegments(emptyList(), null, emptyList())
@@ -381,7 +396,8 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageWidthPt,
                 pageHeightPt,
-                pageWidthPt
+                pageWidthPt,
+                ruleIndentBounds = null
             ).blocks
             return if (preserveColumns && finalizedBlocks.isNotEmpty()) {
                 listOf(singleColumnStartBlock()) + finalizedBlocks
@@ -815,10 +831,17 @@ object PdfPageLayout {
                 blocks.addAll(col0.blocks)
                 if (col1.blocks.isNotEmpty()) {
                     blocks.add(DocxBlock.ColumnBreak)
+                    val sourceLeadingTwips = sourceColumnLeadingTwips(
+                        layout.bands[band][0],
+                        layout.bands[band][1],
+                        col0.blocks,
+                        col1.blocks
+                    )
                     blocks.addAll(
                         adjustRightColumnLeadingSpace(
                             col0.blocks,
-                            col1.blocks
+                            col1.blocks,
+                            sourceLeadingTwips
                         )
                     )
                 }
@@ -852,7 +875,8 @@ object PdfPageLayout {
         pageHeightPt: Float,
         maxImageWidthPt: Float,
         incomingSpan: ChunkSpan? = null,
-        columnRightEdgePt: Float? = null
+        columnRightEdgePt: Float? = null,
+        ruleIndentBounds: Pair<Float, Float>? = contentLeft to contentRight
     ): FlowBuildResult {
         if (items.isEmpty()) return FlowBuildResult(emptyList(), null)
         val sorted = items.sortedWith(
@@ -910,7 +934,7 @@ object PdfPageLayout {
                 }
                 is FlowItem.RuleItem -> {
                     flushText()
-                    val block = toRuleBlock(item.rule)
+                    val block = toRuleBlock(item.rule, ruleIndentBounds)
                     emitChunk(
                         listOf(block),
                         ChunkSpan.Rect(item.rule.rect.top, item.rule.rect.bottom)
@@ -999,7 +1023,7 @@ object PdfPageLayout {
             }
             is SpanItem.RuleItem -> {
                 val spanBox = ChunkSpan.Rect(span.rule.rect.top, span.rule.rect.bottom)
-                val block = toRuleBlock(span.rule)
+                val block = toRuleBlock(span.rule, contentLeft to contentRight)
                 FlowBuildResult(
                     applyIncomingSpanSpacing(listOf(block), incomingSpan, spanBox),
                     spanBox
@@ -1116,14 +1140,45 @@ object PdfPageLayout {
         return sorted[index]
     }
 
-    private fun toRuleBlock(rule: Rule): DocxBlock.Rule {
+    private fun toRuleBlock(
+        rule: Rule,
+        indentBounds: Pair<Float, Float>? = null
+    ): DocxBlock.Rule {
+        var indentLeft = 0
+        var indentRight = 0
+        if (indentBounds != null) {
+            val contentLeft = indentBounds.first
+            val contentRight = indentBounds.second
+            if (contentLeft.isFinite() && contentRight.isFinite() &&
+                contentRight > contentLeft &&
+                rule.rect.left.isFinite() && rule.rect.right.isFinite()
+            ) {
+                indentLeft = ((rule.rect.left - contentLeft) * 20f)
+                    .roundToInt()
+                    .coerceAtLeast(0)
+                indentRight = ((contentRight - rule.rect.right) * 20f)
+                    .roundToInt()
+                    .coerceAtLeast(0)
+                val contentWidthTwips = ((contentRight - contentLeft) * 20f)
+                    .roundToInt()
+                    .coerceAtLeast(0)
+                if (indentLeft + indentRight > contentWidthTwips) {
+                    if (indentLeft >= contentWidthTwips) {
+                        indentLeft = contentWidthTwips
+                        indentRight = 0
+                    } else {
+                        indentRight = contentWidthTwips - indentLeft
+                    }
+                }
+            }
+        }
         return DocxBlock.Rule(
             thicknessPt = rule.thicknessPt.coerceIn(
                 RULE_MIN_THICKNESS_PT,
                 RULE_MAX_THICKNESS_PT
             ),
-            indentLeftTwips = 0,
-            indentRightTwips = 0
+            indentLeftTwips = indentLeft,
+            indentRightTwips = indentRight
         )
     }
 
@@ -1156,9 +1211,25 @@ object PdfPageLayout {
             return textBoundarySpacingTwips(previous, next)
         }
         if (!previous.bottom.isFinite() || !next.top.isFinite()) return 0
+        if (previous is ChunkSpan.Text && next is ChunkSpan.Rect) {
+            if (!previous.lastBaseline.isFinite() || !previous.linePitchPt.isFinite()) return 0
+            val gap = next.top - previous.lastBaseline -
+                TEXT_DESCENT_FACTOR * previous.linePitchPt
+            if (!gap.isFinite()) return 0
+            return (max(0f, gap) * 20f).roundToInt()
+                .coerceIn(0, MAX_CHUNK_RECT_SPACE_TWIPS)
+        }
+        if (previous is ChunkSpan.Rect && next is ChunkSpan.Text) {
+            if (!next.firstBaseline.isFinite() || !next.linePitchPt.isFinite()) return 0
+            val gap = next.firstBaseline - previous.bottom -
+                TEXT_ASCENT_FACTOR * next.linePitchPt
+            if (!gap.isFinite()) return 0
+            return (max(0f, gap) * 20f).roundToInt()
+                .coerceIn(0, MAX_CHUNK_RECT_SPACE_TWIPS)
+        }
         val rawGap = next.top - previous.bottom
         if (!rawGap.isFinite() || rawGap <= CHUNK_RECT_MIN_GAP_PT) return 0
-        if (rawGap > CHUNK_RECT_MAX_GAP_PT) return 0
+        if (rawGap > CHUNK_RECT_MAX_GAP_PT) return MAX_CHUNK_RECT_SPACE_TWIPS
         // Rect boundaries include a little inherent vertical padding in the
         // source geometry; subtract it before converting the gap to spacing.
         val gap = max(0f, rawGap - RECT_BOUNDARY_BIAS_PT)
@@ -1222,13 +1293,44 @@ object PdfPageLayout {
 
     private fun adjustRightColumnLeadingSpace(
         col0Blocks: List<DocxBlock>,
-        col1Blocks: List<DocxBlock>
+        col1Blocks: List<DocxBlock>,
+        sourceLeadingTwips: Int = 0
     ): List<DocxBlock> {
         val headingGapTwips = headingColumnLeadingSpaceTwips(col0Blocks, col1Blocks)
         if (headingGapTwips > 0) {
             return setFirstBlockSpaceBefore(col1Blocks, headingGapTwips)
         }
+        if (sourceLeadingTwips > 0) {
+            return setFirstBlockSpaceBefore(col1Blocks, sourceLeadingTwips)
+        }
         return capLeadingSpaceBefore(col1Blocks, MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS)
+    }
+
+    private fun sourceColumnLeadingTwips(
+        col0Items: List<FlowItem>,
+        col1Items: List<FlowItem>,
+        col0Blocks: List<DocxBlock>,
+        col1Blocks: List<DocxBlock>
+    ): Int {
+        if (col0Blocks.firstOrNull() !is DocxBlock.Paragraph) return 0
+        if (col1Blocks.firstOrNull() !is DocxBlock.Paragraph) return 0
+        val col0Baseline = firstTextBaseline(col0Items) ?: return 0
+        val col1Baseline = firstTextBaseline(col1Items) ?: return 0
+        val diff = col1Baseline - col0Baseline
+        if (!diff.isFinite() || diff <= RIGHT_COLUMN_SOURCE_LEADING_MIN_PT) return 0
+        return (diff * 20f).roundToInt().coerceAtLeast(0)
+    }
+
+    private fun firstTextBaseline(items: List<FlowItem>): Float? {
+        val sorted = items.sortedWith(
+            compareBy<FlowItem> { it.top }.thenBy { it.left }
+        )
+        for (item in sorted) {
+            if (item !is FlowItem.Text) continue
+            val baseline = item.segment.baseline
+            if (baseline.isFinite()) return baseline
+        }
+        return null
     }
 
     private fun headingColumnLeadingSpaceTwips(
@@ -1333,8 +1435,43 @@ object PdfPageLayout {
             lastBaseline = lastBaseline,
             firstFontSize = firstFontSize,
             lastFontSize = lastFontSize,
+            linePitchPt = estimateLinePitch(lines, firstFontSize, lastFontSize),
             isMonospace = isMonospace
         )
+    }
+
+    private fun estimateLinePitch(
+        lines: List<PdfTextLine>,
+        firstFontSize: Float,
+        lastFontSize: Float
+    ): Float {
+        if (lines.size >= 2) {
+            val diffs = ArrayList<Float>(lines.size - 1)
+            for (index in 1 until lines.size) {
+                val previous = lines[index - 1]
+                val current = lines[index]
+                val prevFont = safeFontSize(previous.fontSizePt)
+                val curFont = safeFontSize(current.fontSizePt)
+                val prevBaseline = safeBaseline(previous, prevFont)
+                val curBaseline = safeBaseline(current, curFont)
+                val diff = curBaseline - prevBaseline
+                if (!diff.isFinite() || diff <= 0f) continue
+                if (diff <= max(1.5f, 0.35f * max(prevFont, curFont))) continue
+                diffs.add(diff)
+            }
+            if (diffs.isNotEmpty()) {
+                diffs.sort()
+                val mid = diffs.size / 2
+                val median = if (diffs.size % 2 == 1) {
+                    diffs[mid]
+                } else {
+                    (diffs[mid - 1] + diffs[mid]) / 2f
+                }
+                if (median.isFinite() && median > 0f) return median
+            }
+        }
+        val fallbackFont = max(firstFontSize, lastFontSize)
+        return fallbackFont * LINE_PITCH_FALLBACK_FACTOR
     }
 
     private fun safeFontSize(value: Float): Float {
@@ -1466,7 +1603,48 @@ object PdfPageLayout {
             if (isRuleCoveredByFigure(rect, figures)) continue
             result.add(Rule(rect, thickness))
         }
-        return result
+        return mergeCollinearRules(result)
+    }
+
+    private fun mergeCollinearRules(rules: List<Rule>): List<Rule> {
+        if (rules.size < 2) {
+            return rules.sortedWith(compareBy<Rule> { it.rect.top }.thenBy { it.rect.left })
+        }
+        val merged = ArrayList<Rule>(rules.size)
+        for (rule in rules) {
+            var current = rule
+            var index = 0
+            while (index < merged.size) {
+                val other = merged[index]
+                if (shouldMergeRules(current, other)) {
+                    current = mergeRulePair(current, other)
+                    merged.removeAt(index)
+                    index = 0
+                } else {
+                    index++
+                }
+            }
+            merged.add(current)
+        }
+        return merged.sortedWith(compareBy<Rule> { it.rect.top }.thenBy { it.rect.left })
+    }
+
+    private fun shouldMergeRules(a: Rule, b: Rule): Boolean {
+        val aCenter = (a.rect.top + a.rect.bottom) * 0.5f
+        val bCenter = (b.rect.top + b.rect.bottom) * 0.5f
+        if (!aCenter.isFinite() || !bCenter.isFinite()) return false
+        if (abs(aCenter - bCenter) > RULE_MERGE_MAX_CENTER_DIFF_PT) return false
+        val overlapOrGap = max(a.rect.left, b.rect.left) - min(a.rect.right, b.rect.right)
+        return overlapOrGap <= RULE_MERGE_MAX_X_GAP_PT
+    }
+
+    private fun mergeRulePair(a: Rule, b: Rule): Rule {
+        val left = min(a.rect.left, b.rect.left)
+        val right = max(a.rect.right, b.rect.right)
+        val top = min(a.rect.top, b.rect.top)
+        val bottom = max(a.rect.bottom, b.rect.bottom)
+        val thickness = max(a.thicknessPt, b.thicknessPt)
+        return Rule(Rect(left, top, right, bottom), thickness)
     }
 
     private fun isRuleCoveredByFigure(rule: Rect, figures: List<Rect>): Boolean {
@@ -1821,11 +1999,12 @@ object PdfPageLayout {
             if (index > 0 && textBuilder.isNotEmpty() && runText.isNotEmpty()) {
                 val prevChar = textBuilder.last()
                 val nextChar = runText.first()
-                if (!prevChar.isWhitespace() &&
+                val gap = word.left - words[index - 1].right
+                if (gap > SPACE_INSERT_MIN_GAP_PT &&
+                    !prevChar.isWhitespace() &&
                     !nextChar.isWhitespace() &&
                     nextChar !in CLOSING_PUNCTUATION
                 ) {
-                    val gap = word.left - words[index - 1].right
                     val gluedSuperscript = run.positionHalfPoints != null &&
                         gap < VERT_ALIGN_GLUE_GAP_PT
                     if (!gluedSuperscript) {

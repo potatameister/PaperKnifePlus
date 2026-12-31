@@ -1451,15 +1451,15 @@ class PdfPageLayoutTest {
         assertEquals("expected one image block", 1, images.size)
         assertTrue(
             "first rule spacing out of range: ${rules[0].spaceBeforeTwips}",
-            kotlin.math.abs(rules[0].spaceBeforeTwips - 166) <= 40
+            kotlin.math.abs(rules[0].spaceBeforeTwips - 153) <= 6
         )
         assertTrue(
             "second rule spacing out of range: ${rules[1].spaceBeforeTwips}",
-            kotlin.math.abs(rules[1].spaceBeforeTwips - 166) <= 40
+            kotlin.math.abs(rules[1].spaceBeforeTwips - 166) <= 6
         )
         assertTrue(
             "image spacing out of range: ${images[0].image.spaceBeforeTwips}",
-            kotlin.math.abs(images[0].image.spaceBeforeTwips - 322) <= 40
+            kotlin.math.abs(images[0].image.spaceBeforeTwips - 309) <= 6
         )
 
         val paragraphs = blocks
@@ -1471,11 +1471,11 @@ class PdfPageLayoutTest {
         assertTrue("caption two paragraph missing", captionTwo != null)
         assertTrue(
             "caption one spacing out of range: ${captionOne!!.spaceBeforeTwips}",
-            kotlin.math.abs(captionOne.spaceBeforeTwips - 26) <= 40
+            kotlin.math.abs(captionOne.spaceBeforeTwips - 59) <= 6
         )
         assertTrue(
             "caption two spacing out of range: ${captionTwo!!.spaceBeforeTwips}",
-            kotlin.math.abs(captionTwo.spaceBeforeTwips - 20) <= 40
+            kotlin.math.abs(captionTwo.spaceBeforeTwips - 98) <= 6
         )
 
         fun paragraphIndex(text: String): Int {
@@ -2531,6 +2531,123 @@ class PdfPageLayoutTest {
         assertTrue(
             "non-marker small text must stay normal: ${nonMarkerRuns.map { it.positionHalfPoints }}",
             nonMarkerRuns.all { it.positionHalfPoints == null }
+        )
+    }
+
+    @Test
+    fun mergesCollinearAndDuplicateRulesIntoOne() {
+        val words = listOf(
+            word("Above text", 100f, 300f, 80f),
+            word("Below text", 100f, 300f, 310f)
+        )
+        val rules = listOf(
+            PdfRuleBox(
+                rect = PdfRectBox(left = 100f, top = 190f, right = 300f, bottom = 190.6f),
+                thicknessPt = 0.6f
+            ),
+            PdfRuleBox(
+                rect = PdfRectBox(left = 300.5f, top = 190.1f, right = 500f, bottom = 190.7f),
+                thicknessPt = 0.6f
+            ),
+            PdfRuleBox(
+                rect = PdfRectBox(left = 100f, top = 190.05f, right = 500f, bottom = 190.65f),
+                thicknessPt = 0.6f
+            )
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            rules
+        )
+        val ruleBlocks = blocks.filterIsInstance<DocxBlock.Rule>()
+        assertEquals("collinear duplicate rules should merge into one", 1, ruleBlocks.size)
+        assertTrue(
+            "merged rule thickness should be preserved",
+            kotlin.math.abs(ruleBlocks[0].thicknessPt - 0.6f) <= 0.001f
+        )
+    }
+
+    @Test
+    fun ruleIndentsMatchSourceHorizontalExtent() {
+        val words = listOf(
+            word("Above text", 72f, 524f, 80f),
+            word("Below text", 72f, 524f, 310f)
+        )
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 100f, top = 190f, right = 500f, bottom = 191f),
+            thicknessPt = 0.6f
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            listOf(rule)
+        )
+        val ruleBlock = blocks.filterIsInstance<DocxBlock.Rule>().single()
+        assertEquals(560, ruleBlock.indentLeftTwips)
+        assertEquals(480, ruleBlock.indentRightTwips)
+    }
+
+    @Test
+    fun exclusionRectsDropWordsInsideDecorativeMargins() {
+        val banner = PdfRectBox(left = 80f, top = 20f, right = 520f, bottom = 60f)
+        val words = listOf(
+            word("Working Papers", 100f, 200f, 50f),
+            word("Document Title", 150f, 460f, 120f, fontSize = 18f),
+            word("Body text here", 72f, 300f, 200f)
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = false,
+            exclusionRects = listOf(banner)
+        )
+        val text = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertFalse("banner words should be dropped", text.contains("Working Papers"))
+        assertTrue("document title should remain", text.contains("Document Title"))
+        assertTrue("body text should remain", text.contains("Body text here"))
+    }
+
+    @Test
+    fun preserveColumnsAppliesRightColumnSourceBaselineLeading() {
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        val words = mutableListOf<PdfWord>()
+        for (index in 0 until 4) {
+            val leftBaseline = 100f + index * 12f
+            val rightBaseline = leftBaseline + 3f
+            words.add(word(leftLabels[index], 54f, 293f, leftBaseline))
+            words.add(word(rightLabels[index], 317f, 556f, rightBaseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("column break missing", breakIndex >= 0)
+        val rightFirst = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Right one") }
+        assertTrue("right column first paragraph missing", rightFirst != null)
+        assertEquals(
+            "right column leading should match 3pt source baseline offset",
+            60,
+            rightFirst!!.spaceBeforeTwips
         )
     }
 }

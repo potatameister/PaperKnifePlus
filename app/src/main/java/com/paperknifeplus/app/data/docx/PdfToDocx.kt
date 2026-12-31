@@ -41,6 +41,7 @@ object PdfToDocx {
     private const val MARGIN_SAMPLE_PAGES = 6
     private const val PER_PAGE_MARGIN_SAMPLE_PAGES = 40
     private const val PER_PAGE_MARGIN_OVERRIDE_PT = 10f
+    private const val PAGE_ONE_TOP_MARGIN_OVERRIDE_PT = 4f
     private const val PER_PAGE_FOOTER_BAND_PT = 40f
     private const val DENSE_BOTTOM_MARGIN_MIN_PT = 14f
     private const val DENSE_BOTTOM_MARGIN_MIN_TWIPS = 280
@@ -53,6 +54,12 @@ object PdfToDocx {
         val sizePt: Float?,
         val fontFamily: String,
         val charSpacingTwips: Int = 0
+    )
+
+    private data class PositionStyleKey(
+        val fontName: String,
+        val bold: Boolean,
+        val italic: Boolean
     )
 
     private data class PageKey(
@@ -185,10 +192,12 @@ object PdfToDocx {
             val decorativeRegions = ArrayList<PdfFigureRegion>()
             val contentRegions = ArrayList<PdfFigureRegion>()
             val figureBlocks = ArrayList<PdfFigureBox>()
+            val decorativeBoxes = ArrayList<PdfRectBox>()
             for (region in figureRegions) {
                 val rect = toPdfRectBox(region.rect) ?: continue
                 if (PdfPageLayout.isDecorativeMarginFigure(rect, widthPt, heightPt)) {
                     decorativeRegions.add(region)
+                    decorativeBoxes.add(rect)
                 } else {
                     contentRegions.add(region)
                     figureBlocks.add(PdfFigureBox(rect, region.image))
@@ -213,7 +222,8 @@ object PdfToDocx {
                 widthPt,
                 heightPt,
                 figureBlocks,
-                ruleBoxes
+                ruleBoxes,
+                decorativeBoxes
             )
             val blocks = if (figureRegions.isEmpty()) {
                 val legacyImages = try {
@@ -495,13 +505,19 @@ object PdfToDocx {
         val groupTopPt = groupMargins.topTwips / TWIPS_PER_POINT.toFloat()
         val groupRightPt = groupMargins.rightTwips / TWIPS_PER_POINT.toFloat()
         val groupLeftPt = groupMargins.leftTwips / TWIPS_PER_POINT.toFloat()
+        val topOverrideThreshold = if (pageIndex == 0) {
+            PAGE_ONE_TOP_MARGIN_OVERRIDE_PT
+        } else {
+            PER_PAGE_MARGIN_OVERRIDE_PT
+        }
         return DocxMargins(
             topTwips = overrideSide(
                 pageMargins.topPt,
                 groupTopPt,
                 groupMargins.topTwips,
                 allowVertical,
-                maxVertical
+                maxVertical,
+                topOverrideThreshold
             ),
             rightTwips = overrideSide(
                 pageMargins.rightPt,
@@ -526,11 +542,12 @@ object PdfToDocx {
         groupPt: Float,
         groupTwips: Int,
         allowOverride: Boolean,
-        maxTwips: Int
+        maxTwips: Int,
+        thresholdPt: Float = PER_PAGE_MARGIN_OVERRIDE_PT
     ): Int {
         if (!allowOverride) return groupTwips
         if (!pagePt.isFinite() || !groupPt.isFinite()) return groupTwips
-        if (abs(pagePt - groupPt) <= PER_PAGE_MARGIN_OVERRIDE_PT) return groupTwips
+        if (abs(pagePt - groupPt) <= thresholdPt) return groupTwips
         return (pagePt * TWIPS_PER_POINT.toFloat()).roundToInt()
             .coerceIn(MIN_MARGIN_TWIPS, maxTwips)
     }
@@ -781,7 +798,8 @@ object PdfToDocx {
         pageWidthPt: Float,
         pageHeightPt: Float,
         figures: List<PdfFigureBox>,
-        rules: List<PdfRuleBox> = emptyList()
+        rules: List<PdfRuleBox> = emptyList(),
+        exclusionRects: List<PdfRectBox> = emptyList()
     ): List<DocxBlock> {
         val collector = WordCollector()
         collector.sortByPosition = true
@@ -798,7 +816,8 @@ object PdfToDocx {
             pageWidthPt,
             pageHeightPt,
             rules,
-            preserveColumns = true
+            preserveColumns = true,
+            exclusionRects = exclusionRects
         )
     }
 
@@ -998,6 +1017,7 @@ object PdfToDocx {
             var chunkPositions = ArrayList<TextPosition>()
             var chunkText = StringBuilder()
             var chunkFamily: String? = null
+            var chunkStyleKey: PositionStyleKey? = null
             var chunkSize = 0f
             var chunkY = Float.NaN
             val combined = StringBuilder()
@@ -1014,6 +1034,7 @@ object PdfToDocx {
                     null
                 }
                 val family = PdfFontStyle.mapFamily(fontName ?: "")
+                val styleKey = positionStyleKey(position)
                 val size = effectivePositionSize(position)
                 val y = try {
                     position.yDirAdj
@@ -1022,20 +1043,23 @@ object PdfToDocx {
                 }
                 val hasChunk = chunkPositions.isNotEmpty()
                 val familyChanged = hasChunk && family != chunkFamily
+                val styleChanged = hasChunk && styleKey != chunkStyleKey
                 val sizeChanged = hasChunk && size > 0f && chunkSize > 0f &&
                     abs(size - chunkSize) / chunkSize > 0.15f
                 val baselineChanged = hasChunk && y.isFinite() && chunkY.isFinite() &&
                     abs(y - chunkY) >= 1.2f
-                if (familyChanged || sizeChanged || baselineChanged) {
+                if (familyChanged || styleChanged || sizeChanged || baselineChanged) {
                     chunks.add(chunkPositions to chunkText.toString())
                     chunkPositions = ArrayList()
                     chunkText = StringBuilder()
                     chunkFamily = null
+                    chunkStyleKey = null
                     chunkSize = 0f
                     chunkY = Float.NaN
                 }
                 if (chunkPositions.isEmpty()) {
                     chunkFamily = family
+                    chunkStyleKey = styleKey
                     chunkSize = size
                     chunkY = y
                 } else {
@@ -1192,6 +1216,37 @@ object PdfToDocx {
             lastRight = safeRight
             lastBaseline = safeBaseline
         }
+    }
+
+    private fun positionStyleKey(position: TextPosition): PositionStyleKey {
+        val font = try {
+            position.font
+        } catch (e: Exception) {
+            null
+        }
+        val fontName = try {
+            font?.name
+        } catch (e: Exception) {
+            null
+        }
+        var fontWeight = -1f
+        var italicAngle = 0f
+        try {
+            val descriptor = font?.fontDescriptor
+            if (descriptor != null) {
+                val weight = descriptor.fontWeight
+                if (weight.isFinite()) fontWeight = weight
+                val angle = descriptor.italicAngle
+                if (angle.isFinite()) italicAngle = angle
+            }
+        } catch (e: Exception) {
+            // Descriptor metadata is optional; fall back to name-based detection.
+        }
+        return PositionStyleKey(
+            fontName = PdfFontStyle.normalizeName(fontName),
+            bold = PdfFontStyle.isBold(fontName, fontWeight),
+            italic = PdfFontStyle.isItalic(fontName, italicAngle)
+        )
     }
 
     private fun styleFromPositions(textPositions: MutableList<TextPosition>?): RunStyle {
