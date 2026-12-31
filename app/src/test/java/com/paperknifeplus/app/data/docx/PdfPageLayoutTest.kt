@@ -1433,7 +1433,7 @@ class PdfPageLayoutTest {
         assertTrue(
             "right column leading gap should be capped: " +
                 "${rightFirstParagraph!!.spaceBeforeTwips}",
-            rightFirstParagraph.spaceBeforeTwips <= 360
+            rightFirstParagraph.spaceBeforeTwips <= 60
         )
         val rightText = rightPanel.joinToString("\n") { paragraphText(it) }
         var previousIndex = -1

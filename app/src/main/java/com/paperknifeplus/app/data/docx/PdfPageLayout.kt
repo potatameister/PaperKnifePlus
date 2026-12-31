@@ -85,7 +85,7 @@ object PdfPageLayout {
     private const val TEXT_BOUNDARY_MAX_GAP_PT = 100f
     private const val TEXT_BOUNDARY_MIN_EXTRA_PT = 8f
     private const val MAX_TEXT_BOUNDARY_SPACE_TWIPS = 1440
-    private const val MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS = 360
+    private const val MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS = 60
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
