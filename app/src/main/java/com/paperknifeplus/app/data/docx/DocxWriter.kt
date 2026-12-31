@@ -44,7 +44,8 @@ data class DocxImage(
     val keepNext: Boolean = false,
     val spaceBeforeTwips: Int = 0,
     val anchorXTwips: Int? = null,
-    val anchorYTwips: Int? = null
+    val anchorYTwips: Int? = null,
+    val indentLeftTwips: Int? = null
 )
 
 data class DocxColumns(
@@ -720,7 +721,13 @@ object DocxWriter {
             if (before > 0) {
                 append("<w:spacing w:before=\"").append(before).append("\" w:after=\"0\"/>")
             }
-            append("<w:jc w:val=\"center\"/></w:pPr><w:r><w:drawing>")
+            val indentLeft = entry.image.indentLeftTwips
+            if (indentLeft != null) {
+                append("<w:ind w:left=\"").append(indentLeft).append("\"/>")
+                append("<w:jc w:val=\"left\"/></w:pPr><w:r><w:drawing>")
+            } else {
+                append("<w:jc w:val=\"center\"/></w:pPr><w:r><w:drawing>")
+            }
             append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">")
             append("<wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")
             append("<wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>")

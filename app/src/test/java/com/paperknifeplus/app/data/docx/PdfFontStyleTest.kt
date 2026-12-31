@@ -291,4 +291,15 @@ class PdfFontStyleTest {
             0.0001f
         )
     }
+
+    @Test
+    fun halfPointRoundingRaisesSizesJustBelowHalfPoint() {
+        assertEquals(8.5f, PdfFontStyle.roundHalfPointSize(8.233f), 0.0001f)
+        assertEquals(8.5f, PdfFontStyle.roundHalfPointSize(8.2f), 0.0001f)
+        assertEquals(8f, PdfFontStyle.roundHalfPointSize(8.19f), 0.0001f)
+        assertEquals(11.5f, PdfFontStyle.roundHalfPointSize(11.668f), 0.0001f)
+        assertEquals(9f, PdfFontStyle.roundHalfPointSize(8.9664f), 0.0001f)
+        assertEquals(9f, PdfFontStyle.roundHalfPointSize(9f), 0.0001f)
+        assertEquals(0f, PdfFontStyle.roundHalfPointSize(Float.NaN), 0.0001f)
+    }
 }

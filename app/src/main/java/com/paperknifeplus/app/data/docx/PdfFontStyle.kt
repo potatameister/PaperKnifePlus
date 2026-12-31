@@ -1,6 +1,7 @@
 package com.paperknifeplus.app.data.docx
 
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -227,6 +228,25 @@ object PdfFontStyle {
         val truncated = positiveMagnitude(fontSizeInPt)
         if (truncated > 0f) return truncated
         return positiveMagnitude(fontSize)
+    }
+
+    /**
+     * Rounds a point size to the nearest half point for `w:sz`. Values whose
+     * doubled size sits in [0.4, 0.5) of a half-point step round up instead of
+     * down, so measured sizes like 8.233pt become 8.5pt rather than 8.0pt
+     * while board sizes like 11.668pt stay at 11.5pt.
+     */
+    fun roundHalfPointSize(sizePt: Float): Float {
+        if (!sizePt.isFinite() || sizePt <= 0f) return 0f
+        val doubled = sizePt * 2f
+        val lower = floor(doubled)
+        val fraction = doubled - lower
+        val rounded = if (fraction >= 0.4f - 0.0001f && fraction < 0.5f) {
+            lower.toInt() + 1
+        } else {
+            doubled.roundToInt()
+        }
+        return rounded / 2f
     }
 
     private fun positiveMagnitude(value: Float): Float {

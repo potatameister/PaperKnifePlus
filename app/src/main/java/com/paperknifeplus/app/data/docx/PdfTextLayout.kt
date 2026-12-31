@@ -39,6 +39,8 @@ object PdfTextLayout {
     private const val MAX_INDENT_TWIPS = 3600
     private const val MIN_TAB_INDENT_TWIPS = -720
     private const val CONTINUATION_STOP_TOLERANCE_PT = 4f
+    private const val SHORT_LINE_PARAGRAPH_GAP_PT = 22f
+    private const val FLUSH_RIGHT_EDGE_TOLERANCE_PT = 4f
     private const val MAX_SPACE_AFTER_TWIPS = 12000
     private const val MIN_EXTRA_SPACE_PT = 1.5f
     private const val MONO_FONT_FAMILY = "Courier New"
@@ -47,7 +49,7 @@ object PdfTextLayout {
     private const val MONO_MAX_PITCH_FACTOR = 2.2f
     private const val MONO_MIN_MAX_GAP_PT = 18f
     private const val HEADING_MAX_CHARS = 120
-    private val NUMBERED_START = Regex("""^(\d+|[a-zA-Z])[.)]\s""")
+    private val NUMBERED_START = Regex("""^(\d{1,2}|[a-zA-Z])[.)]\s""")
     private val REFERENCE_START = Regex("""^\[\d+\]\s""")
     private val NUMBERED_TABLE_ROW = Regex("""^(\d+)[ \t]{2,}(\S.*)$""")
     private val NUMBERED_TABLE_ROW_PREFIX = Regex("""^\d+[ \t]{2,}\S""")
@@ -404,7 +406,7 @@ object PdfTextLayout {
                 isNumberedRowMarkerCell(line.text)
             if (previousWasTabbedRowCell ||
                 currentStartsNumberedTabbedRow ||
-                startsNewParagraph(previous, line, body, columnRightEdgePt)
+                startsNewParagraph(previous, line, body, columnRightEdgePt, currentGroup)
             ) {
                 groups.add(mutableListOf(line))
             } else {
@@ -431,7 +433,8 @@ object PdfTextLayout {
         previous: Line,
         current: Line,
         body: BodyBounds,
-        columnRightEdgePt: Float?
+        columnRightEdgePt: Float?,
+        currentGroup: List<Line> = emptyList()
     ): Boolean {
         val previousMono = isMonospaceLine(previous)
         val currentMono = isMonospaceLine(current)
@@ -485,6 +488,11 @@ object PdfTextLayout {
         } else {
             body.right
         }
+        if (!endsHyphen &&
+            endsWithShortLineAfterFlushRightGroup(previous, currentGroup, columnRightEdge)
+        ) {
+            return true
+        }
         val shortThreshold = columnRightEdge - max(previous.fontSize * 2f, body.width * 0.12f)
         if (!endsHyphen && previous.right < shortThreshold) return true
 
@@ -500,6 +508,30 @@ object PdfTextLayout {
         }
 
         return false
+    }
+
+    private fun endsWithShortLineAfterFlushRightGroup(
+        previous: Line,
+        group: List<Line>,
+        rightEdge: Float
+    ): Boolean {
+        if (group.size < 2) return false
+        if (!previous.right.isFinite() || !rightEdge.isFinite()) return false
+        val shortGap = rightEdge - previous.right
+        if (shortGap <= SHORT_LINE_PARAGRAPH_GAP_PT) return false
+        var flushCount = 0
+        var maxFlushRight = Float.NEGATIVE_INFINITY
+        for (line in group) {
+            if (!line.right.isFinite()) continue
+            if (abs(line.right - rightEdge) <= FLUSH_RIGHT_EDGE_TOLERANCE_PT) {
+                flushCount++
+                if (line.right > maxFlushRight) maxFlushRight = line.right
+            }
+        }
+        if (flushCount < 2) return false
+        if (flushCount * 2 < group.size) return false
+        return maxFlushRight.isFinite() &&
+            previous.right < maxFlushRight - FLUSH_RIGHT_EDGE_TOLERANCE_PT
     }
 
     private fun isCenteredContinuation(

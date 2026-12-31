@@ -1778,4 +1778,68 @@ class PdfTextLayoutTest {
         assertEquals(1, paragraphs.size)
         assertEquals(3400, paragraphs[0].indentLeftTwips)
     }
+
+    @Test
+    fun yearWithParenthesisDoesNotSplitParagraph() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "With more than 700 citations to his original proposal for TAM,",
+                    72f,
+                    540f,
+                    100f
+                ),
+                line("1989) has been adapted and extended in many ways.", 72f, 360f, 112.5f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(1, paragraphs.size)
+        assertEquals(DocxAlignment.JUSTIFY, paragraphs[0].alignment)
+        assertTrue(paragraphText(paragraphs[0]).contains("1989) has been adapted"))
+    }
+
+    @Test
+    fun shortLineAfterFlushRightGroupSplitsAndJustifiesBothParagraphs() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("First full width line of paragraph one reaching the edge", 72f, 540f, 100f),
+                line("Second full width line of paragraph one reaching the edge", 72f, 540f, 112.5f),
+                line("Paragraph one ends with a short last line", 72f, 510f, 125f),
+                line("First full width line of paragraph two reaching the edge", 72f, 540f, 137.5f),
+                line("Second full width line of paragraph two reaching the edge", 72f, 540f, 150f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(2, paragraphs.size)
+        assertEquals(DocxAlignment.JUSTIFY, paragraphs[0].alignment)
+        assertEquals(DocxAlignment.JUSTIFY, paragraphs[1].alignment)
+        assertTrue(paragraphText(paragraphs[0]).contains("short last line"))
+        assertTrue(
+            paragraphText(paragraphs[1])
+                .startsWith("First full width line of paragraph two")
+        )
+    }
+
+    @Test
+    fun raggedLeftLinesDoNotSplitAfterShortLine() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Ragged abstract line one with uneven right edge", 72f, 540f, 100f),
+                line("Ragged abstract line two with uneven right edge", 72f, 525f, 112.5f),
+                line("Ragged abstract line three with uneven right edge", 72f, 505f, 125f),
+                line("Ragged abstract line four with uneven right edge", 72f, 515f, 137.5f)
+            ),
+            pageWidth,
+            pageHeight,
+            72f,
+            540f
+        )
+        assertEquals(1, paragraphs.size)
+    }
 }

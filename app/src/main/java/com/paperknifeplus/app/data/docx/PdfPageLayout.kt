@@ -105,6 +105,7 @@ object PdfPageLayout {
     private const val TEXT_DESCENT_FACTOR = 0.2242f
     private const val TEXT_ASCENT_FACTOR = 0.7758f
     private const val LINE_PITCH_FALLBACK_FACTOR = 1.107f
+    private const val LINE_PITCH_SAMPLE_MAX_FACTOR = 1.8f
     private const val PAGE_PITCH_MIN_PT = 3f
     private const val PAGE_PITCH_MAX_PT = 30f
     private const val PAGE_PITCH_MIN_SAMPLES = 3
@@ -941,7 +942,8 @@ object PdfPageLayout {
                 is FlowItem.Text -> pending.add(item.segment)
                 is FlowItem.FigureItem -> {
                     flushText()
-                    val block = scaleImageBlock(item.figure.image, maxImageWidthPt)
+                    val sourceImage = inlineFigureImage(item.figure, contentLeft)
+                    val block = scaleImageBlock(sourceImage, maxImageWidthPt)
                     emitChunk(
                         listOf(block),
                         ChunkSpan.Rect(
@@ -1031,7 +1033,10 @@ object PdfPageLayout {
                 )
             }
             is SpanItem.FigureItem -> {
-                val block = scaleImageBlock(span.figure.image, contentWidth)
+                val block = scaleImageBlock(
+                    inlineFigureImage(span.figure, contentLeft),
+                    contentWidth
+                )
                 val spanBox = ChunkSpan.Rect(
                     span.figure.rect.top,
                     figureChunkBottom(
@@ -1054,6 +1059,16 @@ object PdfPageLayout {
                 )
             }
         }
+    }
+
+    private fun inlineFigureImage(figure: Figure, contentLeft: Float): DocxImage {
+        val image = figure.image
+        if (image.anchorXTwips != null || image.anchorYTwips != null) {
+            return image.copy(indentLeftTwips = null)
+        }
+        if (!contentLeft.isFinite() || !figure.rect.left.isFinite()) return image
+        val indentTwips = ((figure.rect.left - contentLeft) * 20f).roundToInt()
+        return image.copy(indentLeftTwips = indentTwips)
     }
 
     private fun columnImageWidthPt(
@@ -1535,8 +1550,11 @@ object PdfPageLayout {
                 val curBaseline = safeBaseline(current, curFont)
                 val diff = curBaseline - prevBaseline
                 if (!diff.isFinite() || diff <= 0f) continue
-                if (diff <= max(1.5f, 0.35f * max(prevFont, curFont))) continue
-                diffs.add(diff)
+                val font = max(prevFont, curFont)
+                if (diff <= max(1.5f, 0.35f * font)) continue
+                val maxSample = font * LINE_PITCH_SAMPLE_MAX_FACTOR
+                if (diff > maxSample) continue
+                diffs.add(diff.coerceAtMost(maxSample))
             }
             if (diffs.isNotEmpty()) {
                 diffs.sort()

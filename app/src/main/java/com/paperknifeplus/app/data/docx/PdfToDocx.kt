@@ -856,7 +856,8 @@ object PdfToDocx {
                     anchorXTwips = (region.rect.left * TWIPS_PER_POINT).roundToInt(),
                     anchorYTwips = (region.rect.top * TWIPS_PER_POINT).roundToInt(),
                     keepNext = false,
-                    spaceBeforeTwips = 0
+                    spaceBeforeTwips = 0,
+                    indentLeftTwips = null
                 )
             )
         }
@@ -871,7 +872,8 @@ object PdfToDocx {
                 anchorXTwips = xTwips,
                 anchorYTwips = yTwips,
                 keepNext = false,
-                spaceBeforeTwips = 0
+                spaceBeforeTwips = 0,
+                indentLeftTwips = null
             )
         )
     }
@@ -1426,7 +1428,7 @@ object PdfToDocx {
         }
         if (!rawSize.isFinite() || rawSize <= 0f) return 0f
         val clamped = rawSize.coerceIn(4f, 96f)
-        return (clamped * 2f).roundToInt() / 2f
+        return PdfFontStyle.roundHalfPointSize(clamped)
     }
 
     private fun averageGlyphAdvance(textPositions: MutableList<TextPosition>?): Float {

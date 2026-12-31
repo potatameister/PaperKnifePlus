@@ -623,6 +623,59 @@ class DocxWriterTest {
     }
 
     @Test
+    fun writesInlineImageLeftIndentAndLeftAlignment() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val image = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 914400L,
+            heightEmu = 457200L,
+            keepNext = true,
+            spaceBeforeTwips = 120,
+            indentLeftTwips = 597
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(DocxBlock.Image(image))
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val drawingIndex = documentXml.indexOf("<w:drawing>")
+        assertTrue("drawing missing", drawingIndex >= 0)
+        val imageParagraphStart = documentXml.lastIndexOf("<w:p>", drawingIndex)
+        val imagePPrStart = documentXml.indexOf("<w:pPr>", imageParagraphStart)
+        val imagePPrEnd = documentXml.indexOf("</w:pPr>", imagePPrStart)
+        assertTrue("image pPr missing", imagePPrStart >= 0 && imagePPrEnd > imagePPrStart)
+        val imagePPr = documentXml.substring(imagePPrStart, imagePPrEnd)
+        val keepIndex = imagePPr.indexOf("<w:keepNext/>")
+        val spacingIndex = imagePPr.indexOf("<w:spacing w:before=\"120\" w:after=\"0\"/>")
+        val indIndex = imagePPr.indexOf("<w:ind w:left=\"597\"/>")
+        val jcIndex = imagePPr.indexOf("<w:jc w:val=\"left\"/>")
+        assertTrue("image spacing missing: $imagePPr", spacingIndex >= 0)
+        assertTrue("image indent missing: $imagePPr", indIndex >= 0)
+        assertTrue("image left jc missing: $imagePPr", jcIndex >= 0)
+        assertFalse("centered jc unexpected: $imagePPr", imagePPr.contains("w:val=\"center\""))
+        assertTrue("keepNext must precede spacing", keepIndex < spacingIndex)
+        assertTrue("spacing must precede indent", spacingIndex < indIndex)
+        assertTrue("indent must precede jc", indIndex < jcIndex)
+    }
+
+    @Test
     fun writesRunLineBreaksAndTabs() {
         val document = DocxDocument(
             pages = listOf(

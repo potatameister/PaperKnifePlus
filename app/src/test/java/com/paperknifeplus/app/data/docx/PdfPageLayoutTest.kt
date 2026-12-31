@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class PdfPageLayoutTest {
 
@@ -2744,5 +2745,79 @@ class PdfPageLayoutTest {
             60,
             rightFirst!!.spaceBeforeTwips
         )
+    }
+
+    @Test
+    fun linePitchIgnoresParagraphAndFooterGaps() {
+        val baselines = listOf(100f, 112.9f, 125.8f, 243.8f, 318.8f)
+        val words = baselines.mapIndexed { index, baseline ->
+            word("Line ${index + 1}", 50f, 290f, baseline, fontSize = 11f)
+        }
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (100f * 12700f).toLong(),
+            heightEmu = (60f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 70f, top = 400f, right = 180f, bottom = 460f),
+            image = image
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(words, listOf(figure), pageWidth, pageHeight)
+        val imageBlock = blocks.filterIsInstance<DocxBlock.Image>().single()
+        val expected = ((400f - 318.8f - 0.2242f * 12.9f) * 20f).roundToInt()
+        assertTrue(
+            "pitch should come from 12.9pt line diffs: ${imageBlock.image.spaceBeforeTwips} vs $expected",
+            kotlin.math.abs(imageBlock.image.spaceBeforeTwips - expected) <= 4
+        )
+    }
+
+    @Test
+    fun linePitchFallsBackToFontPitchForPageNumberAndFooter() {
+        val words = listOf(
+            word("1", 50f, 60f, 100f, fontSize = 10f),
+            word("Footer", 50f, 120f, 175f, fontSize = 10f)
+        )
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (100f * 12700f).toLong(),
+            heightEmu = (60f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 70f, top = 230f, right = 180f, bottom = 290f),
+            image = image
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(words, listOf(figure), pageWidth, pageHeight)
+        val imageBlock = blocks.filterIsInstance<DocxBlock.Image>().single()
+        val expected = ((230f - 175f - 0.2242f * 10f * 1.107f) * 20f).roundToInt()
+        assertTrue(
+            "75pt page number/footer gap should fall back to font pitch: " +
+                "${imageBlock.image.spaceBeforeTwips} vs $expected",
+            kotlin.math.abs(imageBlock.image.spaceBeforeTwips - expected) <= 4
+        )
+    }
+
+    @Test
+    fun inlineFigureIndentMatchesSourceLeftWhenScaled() {
+        val words = listOf(word("Body text", 72f, 524f, 100f, fontSize = 11f))
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (500f * 12700f).toLong(),
+            heightEmu = (200f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 100f, top = 150f, right = 600f, bottom = 350f),
+            image = image
+        )
+
+        val blocks = PdfPageLayout.buildBlocks(words, listOf(figure), pageWidth, pageHeight)
+        val imageBlock = blocks.filterIsInstance<DocxBlock.Image>().single()
+        assertEquals(((100f - 72f) * 20f).roundToInt(), imageBlock.image.indentLeftTwips)
+        assertEquals(((524f - 72f) * 12700f).toLong(), imageBlock.image.widthEmu)
+        assertTrue("figure should be scaled", imageBlock.image.widthEmu < image.widthEmu)
     }
 }
