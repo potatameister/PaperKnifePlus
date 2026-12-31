@@ -1368,6 +1368,89 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun preserveColumnsCapsRightColumnLeadingSpace() {
+        val words = mutableListOf<PdfWord>()
+        words.add(word("Document Title", 150f, 460f, 60f, fontSize = 18f))
+        words.add(word("Author Name", 100f, 500f, 90f, fontSize = 11f))
+        words.add(word("author@example.com", 100f, 500f, 120f, fontSize = 9f))
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 186f + index * 10f
+            words.add(
+                word(
+                    leftLabels[index],
+                    54f,
+                    293f,
+                    baseline,
+                    fontSize = 11f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+            words.add(
+                word(
+                    rightLabels[index],
+                    317f,
+                    556f,
+                    baseline,
+                    fontSize = 11f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("two-column start missing", twoColumnStart > 0)
+        assertTrue("column break missing", breakIndex > twoColumnStart)
+
+        val leftFirstParagraph = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Left one") }
+        val rightPanel = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        val rightFirstParagraph = rightPanel
+            .firstOrNull { paragraphText(it).contains("Right one") }
+        assertTrue("left column first paragraph missing", leftFirstParagraph != null)
+        assertTrue("right column first paragraph missing", rightFirstParagraph != null)
+        assertTrue(
+            "left column leading gap should remain large: " +
+                "${leftFirstParagraph!!.spaceBeforeTwips}",
+            leftFirstParagraph.spaceBeforeTwips > 500
+        )
+        assertTrue(
+            "right column leading gap should be capped: " +
+                "${rightFirstParagraph!!.spaceBeforeTwips}",
+            rightFirstParagraph.spaceBeforeTwips <= 140
+        )
+        val rightText = rightPanel.joinToString("\n") { paragraphText(it) }
+        var previousIndex = -1
+        for (label in rightLabels) {
+            val index = rightText.indexOf(label)
+            assertTrue("right column text missing: $label", index >= 0)
+            assertTrue("right column text out of order: $label", index > previousIndex)
+            previousIndex = index
+        }
+        val leftText = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        assertFalse("right column text leaked before break", leftText.contains("Right"))
+        assertFalse("left column text leaked after break", rightText.contains("Left"))
+    }
+
+    @Test
     fun smallTableGapSplitsCellsIntoTabbedRow() {
         val words = listOf(
             word("Tag", 54f, 80f, 100f, fontSize = 9f),

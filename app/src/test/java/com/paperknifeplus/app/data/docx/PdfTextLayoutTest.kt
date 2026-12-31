@@ -98,6 +98,21 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun singleLineCenteredCaptionNearRightEdgeIsCenterNotRight() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(line("Figure 13. Centered caption text", 161f, 446f, 100f)),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.CENTER, paragraph.alignment)
+    }
+
+    @Test
     fun fullWidthWrappedLinesAreJustified() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(

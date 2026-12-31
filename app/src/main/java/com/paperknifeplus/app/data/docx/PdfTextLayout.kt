@@ -686,12 +686,12 @@ object PdfTextLayout {
             val line = group[0]
             val center = (line.left + line.right) / 2f
             val leftInset = line.left - body.left
-            val rightNear = abs(body.right - line.right) <= tol
-            if (rightNear && leftInset > tol * 2f) return DocxAlignment.RIGHT
             val centerTol = max(3f, line.fontSize * 0.4f)
             if (abs(center - body.pageCenter) <= centerTol && leftInset > tol) {
                 return DocxAlignment.CENTER
             }
+            val rightNear = abs(body.right - line.right) <= tol
+            if (rightNear && leftInset > tol * 2f) return DocxAlignment.RIGHT
             return DocxAlignment.LEFT
         }
 

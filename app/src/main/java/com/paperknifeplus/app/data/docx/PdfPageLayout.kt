@@ -85,6 +85,7 @@ object PdfPageLayout {
     private const val TEXT_BOUNDARY_MAX_GAP_PT = 100f
     private const val TEXT_BOUNDARY_MIN_EXTRA_PT = 8f
     private const val MAX_TEXT_BOUNDARY_SPACE_TWIPS = 1440
+    private const val MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS = 140
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -664,7 +665,12 @@ object PdfPageLayout {
             )
             if (col0.blocks.isNotEmpty() || col1.blocks.isNotEmpty()) {
                 blocks.addAll(col0.blocks)
-                blocks.addAll(col1.blocks)
+                blocks.addAll(
+                    capLeadingSpaceBefore(
+                        col1.blocks,
+                        MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS
+                    )
+                )
                 lastGroupSpan = laterChunkSpan(col0.lastSpan, col1.lastSpan)
             }
             if (band < layout.spanItems.size) {
@@ -738,7 +744,12 @@ object PdfPageLayout {
                 blocks.addAll(col0.blocks)
                 if (col1.blocks.isNotEmpty()) {
                     blocks.add(DocxBlock.ColumnBreak)
-                    blocks.addAll(col1.blocks)
+                    blocks.addAll(
+                        capLeadingSpaceBefore(
+                            col1.blocks,
+                            MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS
+                        )
+                    )
                 }
                 lastGroupSpan = laterChunkSpan(col0.lastSpan, col1.lastSpan)
             }
@@ -1028,6 +1039,43 @@ object PdfPageLayout {
         val extra = gap - expected
         if (!extra.isFinite() || extra <= TEXT_BOUNDARY_MIN_EXTRA_PT) return 0
         return (extra * 20f).roundToInt().coerceAtMost(MAX_TEXT_BOUNDARY_SPACE_TWIPS)
+    }
+
+    private fun capLeadingSpaceBefore(blocks: List<DocxBlock>, maxTwips: Int): List<DocxBlock> {
+        if (blocks.isEmpty()) return blocks
+        val first = blocks[0]
+        val updated = when (first) {
+            is DocxBlock.Paragraph -> {
+                val paragraph = first.paragraph
+                if (paragraph.spaceBeforeTwips <= maxTwips) {
+                    first
+                } else {
+                    DocxBlock.Paragraph(
+                        paragraph.copy(spaceBeforeTwips = maxTwips)
+                    )
+                }
+            }
+            is DocxBlock.Image -> {
+                if (first.image.spaceBeforeTwips <= maxTwips) {
+                    first
+                } else {
+                    DocxBlock.Image(first.image.copy(spaceBeforeTwips = maxTwips))
+                }
+            }
+            is DocxBlock.Rule -> {
+                if (first.spaceBeforeTwips <= maxTwips) {
+                    first
+                } else {
+                    first.copy(spaceBeforeTwips = maxTwips)
+                }
+            }
+            else -> first
+        }
+        if (updated === first) return blocks
+        val result = ArrayList<DocxBlock>(blocks.size)
+        result.add(updated)
+        for (index in 1 until blocks.size) result.add(blocks[index])
+        return result
     }
 
     private fun applySpaceBefore(blocks: List<DocxBlock>, extraTwips: Int): List<DocxBlock> {
