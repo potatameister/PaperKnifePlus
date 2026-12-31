@@ -359,11 +359,11 @@ object PdfToDocx {
                 }
             }
 
-            // Dense groups gain ~7pt of usable height to align the first
-            // baseline with the source; sparse groups stay unchanged.
+            // Dense groups gain ~7pt of usable height from the bottom so the
+            // page content shifts down ~5pt to match the source baselines;
+            // sparse groups stay unchanged.
             if (!sparseWidth && !sparseHeight) {
-                topPt = maxOf(18f, topPt - 5f)
-                bottomPt = maxOf(18f, bottomPt - 2f)
+                bottomPt = maxOf(18f, bottomPt - 7f)
                 if (topPt + bottomPt > pageHeightPt - 18f) {
                     bottomPt = maxOf(18f, pageHeightPt - 18f - topPt)
                 }

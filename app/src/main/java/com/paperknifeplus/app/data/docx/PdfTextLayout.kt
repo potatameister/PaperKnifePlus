@@ -36,7 +36,7 @@ object PdfTextLayout {
     private const val MAX_INDENT_TWIPS = 2880
     private const val MIN_TAB_INDENT_TWIPS = -720
     private const val MAX_SPACE_AFTER_TWIPS = 1440
-    private const val MIN_EXTRA_SPACE_PT = 4f
+    private const val MIN_EXTRA_SPACE_PT = 1.5f
     private const val MONO_FONT_FAMILY = "Courier New"
     private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
     private const val MONO_MIN_FONT_SIZE = 4f
@@ -107,8 +107,18 @@ object PdfTextLayout {
             val current = drafts[index]
             val next = drafts[index + 1]
             val gap = next.firstBaseline - current.lastBaseline
-            val expected = max(current.lastFontSize, next.firstFontSize) * LINE_HEIGHT_FACTOR
-            val extra = gap - expected
+            val prevFont = current.lastFontSize
+            val nextFont = next.firstFontSize
+            val prevPitch = current.lineSpacingTwips / 20f
+            val nextPitch = next.lineSpacingTwips / 20f
+            val naturalPt = when {
+                prevPitch > 0f && nextPitch > 0f -> nextPitch
+                prevPitch > 0f && nextPitch <= 0f -> nextFont * 1.114f
+                prevPitch <= 0f && nextPitch > 0f ->
+                    nextPitch + max(0f, prevFont - nextFont) * 0.2f
+                else -> max(prevFont, nextFont) * LINE_HEIGHT_FACTOR
+            }
+            val extra = gap - naturalPt
             var spaceAfter = current.spaceAfterTwips
             if (extra > MIN_EXTRA_SPACE_PT) {
                 spaceAfter = (extra * 20f).roundToInt().coerceIn(0, MAX_SPACE_AFTER_TWIPS)

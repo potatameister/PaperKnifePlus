@@ -775,4 +775,92 @@ class PdfTextLayoutTest {
             abs(second.tabStopsTwips[1] - 3920) <= 80
         )
     }
+
+    @Test
+    fun headingToBodyGapUsesRenderedPitch() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Abstract", 72f, 150f, 100f, fontSize = 11f, bold = true),
+                line(
+                    "Body line one spanning the full text column width",
+                    72f,
+                    540f,
+                    113.95f,
+                    fontSize = 9f
+                ),
+                line("short body line two", 72f, 300f, 123.9126f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(2, paragraphs.size)
+        assertEquals("Abstract", paragraphText(paragraphs[0]))
+        assertEquals(197, paragraphs[1].lineSpacingTwips)
+        assertTrue(
+            "heading to body spaceAfter expected ~74, was ${paragraphs[0].spaceAfterTwips}",
+            abs(paragraphs[0].spaceAfterTwips - 74) <= 10
+        )
+    }
+
+    @Test
+    fun bodyToHeadingGapUsesHeadingHeight() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Body line one spanning the full text column width",
+                    72f,
+                    540f,
+                    100f,
+                    fontSize = 9f
+                ),
+                line("short body line two", 72f, 300f, 109.9626f, fontSize = 9f),
+                line("1. Introduction", 72f, 180f, 177.7026f, fontSize = 11f, bold = true)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(197, paragraphs[0].lineSpacingTwips)
+        assertEquals("1. Introduction", paragraphText(paragraphs[1]))
+        assertTrue(
+            "body to heading spaceAfter expected ~1110, was ${paragraphs[0].spaceAfterTwips}",
+            abs(paragraphs[0].spaceAfterTwips - 1110) <= 30
+        )
+    }
+
+    @Test
+    fun smallGapAboveThresholdKept() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Copyright line one spanning the column width",
+                    72f,
+                    540f,
+                    100f,
+                    fontSize = 8f
+                ),
+                line("permission line two", 72f, 300f, 107.98f, fontSize = 8f),
+                line(
+                    "PLDI line one spanning the column width",
+                    72f,
+                    540f,
+                    117.95f,
+                    fontSize = 8f
+                ),
+                line("PLDI line two", 72f, 500f, 125.93f, fontSize = 8f)
+            ),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(158, paragraphs[0].lineSpacingTwips)
+        assertEquals(158, paragraphs[1].lineSpacingTwips)
+        assertTrue(
+            "small gap spaceAfter expected ~41, was ${paragraphs[0].spaceAfterTwips}",
+            abs(paragraphs[0].spaceAfterTwips - 41) <= 8
+        )
+    }
 }
