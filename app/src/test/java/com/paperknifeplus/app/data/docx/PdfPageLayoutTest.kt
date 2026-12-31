@@ -2227,7 +2227,7 @@ class PdfPageLayoutTest {
         words.add(word("Document Title", 150f, 460f, 60f, fontSize = 18f))
         words.add(word("Author Name", 100f, 500f, 90f, fontSize = 11f))
         words.add(word("author@example.com", 100f, 500f, 120f, fontSize = 9f))
-        words.add(word("Abstract", 54f, 500f, 190f, fontSize = 11f))
+        words.add(word("Abstract", 54f, 120f, 190f, fontSize = 11f))
         val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
         val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
         for (index in 0 until 4) {
@@ -2265,19 +2265,29 @@ class PdfPageLayoutTest {
             .filterIsInstance<DocxBlock.Paragraph>()
             .map { it.paragraph }
             .firstOrNull { paragraphText(it).trim() == "Abstract" }
-        assertTrue("Abstract span heading missing", abstractParagraph != null)
+        assertTrue("Abstract heading missing", abstractParagraph != null)
         assertTrue(
             "Abstract heading should carry large spaceBefore: ${abstractParagraph!!.spaceBeforeTwips}",
             abstractParagraph.spaceBeforeTwips >= 1000
         )
         val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
         assertTrue("column break missing", breakIndex >= 0)
+        val leftFirst = blocks.subList(0, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).trim() == "Abstract" }
+        assertTrue("left column heading missing", leftFirst != null)
+        assertEquals(
+            "left column leading space should be unchanged",
+            abstractParagraph.spaceBeforeTwips,
+            leftFirst!!.spaceBeforeTwips
+        )
         val rightFirst = blocks.subList(breakIndex + 1, blocks.size)
             .filterIsInstance<DocxBlock.Paragraph>()
             .map { it.paragraph }
             .firstOrNull { paragraphText(it).contains("Right one") }
         assertTrue("right column first paragraph missing", rightFirst != null)
-        assertEquals(45, rightFirst!!.spaceBeforeTwips)
+        assertEquals(44, rightFirst!!.spaceBeforeTwips)
     }
 
     @Test

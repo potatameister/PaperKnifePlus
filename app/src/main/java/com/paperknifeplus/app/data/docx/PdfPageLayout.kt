@@ -656,7 +656,6 @@ object PdfPageLayout {
         val rightColumnLeft = contentRight - colWidthPt
         val blocks = ArrayList<DocxBlock>()
         var lastGroupSpan: ChunkSpan? = null
-        var lastSpanLastBlock: DocxBlock? = null
         for (band in layout.bands.indices) {
             val incomingSpan = lastGroupSpan
             val col0 = buildFlowBlocksWithResult(
@@ -681,8 +680,8 @@ object PdfPageLayout {
                 blocks.addAll(col0.blocks)
                 blocks.addAll(
                     adjustRightColumnLeadingSpace(
-                        col1.blocks,
-                        lastSpanLastBlock
+                        col0.blocks,
+                        col1.blocks
                     )
                 )
                 lastGroupSpan = laterChunkSpan(col0.lastSpan, col1.lastSpan)
@@ -699,7 +698,6 @@ object PdfPageLayout {
                 if (spanResult.blocks.isNotEmpty()) {
                     blocks.addAll(spanResult.blocks)
                     lastGroupSpan = spanResult.lastSpan ?: lastGroupSpan
-                    lastSpanLastBlock = spanResult.blocks.lastOrNull()
                 }
             }
         }
@@ -722,7 +720,6 @@ object PdfPageLayout {
         val leftColumnRight = contentLeft + colWidthPt
         val rightColumnLeft = contentRight - colWidthPt
         var lastGroupSpan: ChunkSpan? = null
-        var lastSpanLastBlock: DocxBlock? = null
 
         fun ensureColumns(count: Int) {
             if (currentColumns == count) return
@@ -763,8 +760,8 @@ object PdfPageLayout {
                     blocks.add(DocxBlock.ColumnBreak)
                     blocks.addAll(
                         adjustRightColumnLeadingSpace(
-                            col1.blocks,
-                            lastSpanLastBlock
+                            col0.blocks,
+                            col1.blocks
                         )
                     )
                 }
@@ -783,7 +780,6 @@ object PdfPageLayout {
                     ensureColumns(1)
                     blocks.addAll(spanResult.blocks)
                     lastGroupSpan = spanResult.lastSpan ?: lastGroupSpan
-                    lastSpanLastBlock = spanResult.blocks.lastOrNull()
                 }
             }
         }
@@ -1141,10 +1137,10 @@ object PdfPageLayout {
     }
 
     private fun adjustRightColumnLeadingSpace(
-        col1Blocks: List<DocxBlock>,
-        spanLastBlock: DocxBlock?
+        col0Blocks: List<DocxBlock>,
+        col1Blocks: List<DocxBlock>
     ): List<DocxBlock> {
-        val headingGapTwips = headingColumnLeadingSpaceTwips(spanLastBlock, col1Blocks)
+        val headingGapTwips = headingColumnLeadingSpaceTwips(col0Blocks, col1Blocks)
         if (headingGapTwips > 0) {
             return setFirstBlockSpaceBefore(col1Blocks, headingGapTwips)
         }
@@ -1152,20 +1148,21 @@ object PdfPageLayout {
     }
 
     private fun headingColumnLeadingSpaceTwips(
-        spanLastBlock: DocxBlock?,
+        col0Blocks: List<DocxBlock>,
         col1Blocks: List<DocxBlock>
     ): Int {
-        val spanParagraph = (spanLastBlock as? DocxBlock.Paragraph)?.paragraph ?: return 0
-        if (spanParagraph.spaceBeforeTwips < SPAN_HEADING_MIN_SPACE_BEFORE_TWIPS) return 0
+        val col0Paragraph = (col0Blocks.firstOrNull() as? DocxBlock.Paragraph)?.paragraph
+            ?: return 0
+        if (col0Paragraph.spaceBeforeTwips < SPAN_HEADING_MIN_SPACE_BEFORE_TWIPS) return 0
         val col1Paragraph = col1Blocks
             .firstOrNull { it is DocxBlock.Paragraph } as? DocxBlock.Paragraph ?: return 0
-        val prevSize = spanParagraph.runs
+        val prevSize = col0Paragraph.runs
             .firstOrNull { it.text.isNotBlank() }?.sizePt ?: return 0
         val nextSize = col1Paragraph.paragraph.runs
             .firstOrNull { it.text.isNotBlank() }?.sizePt ?: return 0
         if (!prevSize.isFinite() || !nextSize.isFinite() || nextSize <= 0f) return 0
         if (prevSize <= nextSize + 0.5f) return 0
-        val gapPt = (prevSize * 1.104f) - (nextSize * 1.107f * 0.995f)
+        val gapPt = (prevSize * 1.104f) - (nextSize * 1.107f)
         return (gapPt * 20f).roundToInt()
             .coerceIn(0, SPAN_HEADING_MAX_LEADING_SPACE_TWIPS)
     }

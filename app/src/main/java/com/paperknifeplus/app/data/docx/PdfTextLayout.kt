@@ -29,10 +29,10 @@ object PdfTextLayout {
     private const val DEFAULT_FONT_SIZE = 11f
     private const val LINE_HEIGHT_FACTOR = 1.2f
     private const val PARAGRAPH_GAP_FACTOR = 1.4f
-    // Slight fit factor gives a fraction of a point of slack per line (9.9626pt
-    // pitch -> 198 twips, 10pt -> 199, 11pt -> 219) so substituted font metrics
-    // do not spill columns/pages while keeping uniform line gaps.
-    private const val LINE_SPACING_FIT_FACTOR = 0.995f
+    // Keep the raw source line pitch in twips (9.9626pt pitch -> 199 twips,
+    // 10pt -> 200, 11pt -> 220, 8pt -> 160) so substituted font metrics match
+    // the PDF line grid.
+    private const val LINE_SPACING_FIT_FACTOR = 1.0f
     private const val SINGLE_LINE_BODY_MAX_FONT_SIZE = 10.5f
     private const val MAX_INDENT_TWIPS = 2880
     private const val MIN_TAB_INDENT_TWIPS = -720
@@ -322,6 +322,14 @@ object PdfTextLayout {
                 groups.last().add(line)
                 continue
             }
+            val currentGroup = groups.last()
+            val tabbedReferenceEntry = currentGroup.size >= 2 &&
+                isReferenceStart(currentGroup[0].text) &&
+                isSameBaseline(currentGroup[0], currentGroup[1])
+            if (tabbedReferenceEntry && !isReferenceStart(line.text)) {
+                currentGroup.add(line)
+                continue
+            }
             val previousWasTabbedRowCell = !previousMono && !currentMono &&
                 index >= 2 && isSameBaselineRow(lines[index - 2], previous)
             if (previousWasTabbedRowCell ||
@@ -499,11 +507,10 @@ object PdfTextLayout {
         } else {
             computeAlignment(group, body)
         }
-        val tabOffsetsTwips = mutableListOf<Int>()
+        val tabStopPositionsTwips = mutableListOf<Int>()
         if (isMonoGroup) {
             buildMonospaceGroupRuns(runs, group)
         } else {
-            val groupMinLeft = group.minOf { it.left }
             for ((index, line) in group.withIndex()) {
                 if (index > 0) {
                     val previousLine = group[index - 1]
@@ -511,8 +518,8 @@ object PdfTextLayout {
                         val lineStyle = line.runs.firstOrNull { it.text.isNotEmpty() }
                             ?: line.runs.first()
                         appendTextWithStyle(runs, "\t", lineStyle)
-                        val offset = ((line.left - groupMinLeft) * 20f).roundToInt()
-                        if (offset >= 0) tabOffsetsTwips.add(offset)
+                        val stop = ((line.left - body.left) * 20f).roundToInt()
+                        if (stop >= 0) tabStopPositionsTwips.add(stop)
                     } else {
                         // Preserve the PDF line break rather than reflowing wrapped
                         // lines into a space-joined run of text.
@@ -538,11 +545,24 @@ object PdfTextLayout {
                 firstLineIndentTwips = 0
             }
         } else if (hasTabRows) {
-            val groupMinLeft = group.minOf { it.left }
-            indentLeftTwips = ((groupMinLeft - body.left) * 20f)
-                .roundToInt()
-                .coerceIn(MIN_TAB_INDENT_TWIPS, MAX_INDENT_TWIPS)
-            firstLineIndentTwips = 0
+            val groupFirstLine = group.first()
+            val continuationLines = group.dropWhile { isSameBaseline(groupFirstLine, it) }
+            if (isReferenceStart(groupFirstLine.text) && continuationLines.isNotEmpty()) {
+                val continuationLeft = continuationLines.minOf { it.left }
+                val baseIndent = max(0f, continuationLeft - body.left)
+                indentLeftTwips = (baseIndent * 20f).roundToInt()
+                    .coerceIn(0, MAX_INDENT_TWIPS)
+                var firstTwips = ((groupFirstLine.left - continuationLeft) * 20f).roundToInt()
+                    .coerceIn(-MAX_INDENT_TWIPS, MAX_INDENT_TWIPS)
+                if (firstTwips < 0) firstTwips = max(firstTwips, -indentLeftTwips)
+                firstLineIndentTwips = firstTwips
+            } else {
+                val groupMinLeft = group.minOf { it.left }
+                indentLeftTwips = ((groupMinLeft - body.left) * 20f)
+                    .roundToInt()
+                    .coerceIn(MIN_TAB_INDENT_TWIPS, MAX_INDENT_TWIPS)
+                firstLineIndentTwips = 0
+            }
         } else if (alignment == DocxAlignment.LEFT || alignment == DocxAlignment.JUSTIFY) {
             val first = group.first()
             val continuationLeft = if (group.size > 1) {
@@ -559,8 +579,7 @@ object PdfTextLayout {
         }
 
         val tabStopsTwips = if (hasTabRows) {
-            val computedStops = tabOffsetsTwips.asSequence()
-                .map { indentLeftTwips + it }
+            val computedStops = tabStopPositionsTwips.asSequence()
                 .filter { it > 0 }
                 .map { it.coerceAtMost(31680) }
                 .distinct()
@@ -568,7 +587,8 @@ object PdfTextLayout {
                 .toMutableList()
             if (computedStops.isNotEmpty()) {
                 val columnWidthTwips = ((body.right - body.left) * 20f).roundToInt()
-                val lastSegment = group.last()
+                val firstRow = group.takeWhile { isSameBaseline(group.first(), it) }
+                val lastSegment = firstRow.last()
                 val lastWidthTwips = ((lastSegment.right - lastSegment.left) * 20f).roundToInt()
                 val maxLastStop = columnWidthTwips - lastWidthTwips - 2
                 if (maxLastStop > 0 && computedStops.last() > maxLastStop) {
@@ -658,8 +678,8 @@ object PdfTextLayout {
             (diffs[mid - 1] + diffs[mid]) / 2f
         }
         if (!pitch.isFinite() || pitch <= 0f) return 0
-        // Keep source line pitch (pt * 20 twips) with a small fit factor so
-        // tables and captions do not drift away from the source layout.
+        // Keep the raw source line pitch (pt * 20 twips) so tables and
+        // captions stay on the source layout grid.
         return (pitch * 20f * LINE_SPACING_FIT_FACTOR)
             .roundToInt()
             .coerceIn(120, 960)

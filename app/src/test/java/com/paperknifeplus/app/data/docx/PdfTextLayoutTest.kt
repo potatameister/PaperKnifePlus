@@ -138,9 +138,9 @@ class PdfTextLayoutTest {
 
         assertEquals(3, paragraphs.size)
         assertEquals(DocxAlignment.CENTER, paragraphs[0].alignment)
-        assertEquals(402, paragraphs[0].lineSpacingTwips)
-        assertEquals(260, paragraphs[1].lineSpacingTwips)
-        assertEquals(154, paragraphs[2].lineSpacingTwips)
+        assertEquals(404, paragraphs[0].lineSpacingTwips)
+        assertEquals(262, paragraphs[1].lineSpacingTwips)
+        assertEquals(155, paragraphs[2].lineSpacingTwips)
         assertTrue(
             "title spaceAfter should be base gap only: ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 458) <= 15
@@ -319,7 +319,7 @@ class PdfTextLayoutTest {
             "First line starts indented\nsecond continuation line\nlast short line",
             paragraphText(paragraph)
         )
-        assertEquals(199, paragraph.lineSpacingTwips)
+        assertEquals(200, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -355,15 +355,14 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        // 11pt source pitch * 0.995 fit factor = 218.9 twips, rounded to 219.
-        assertEquals(219, paragraph.lineSpacingTwips)
+        // 11pt source pitch = 220 twips.
+        assertEquals(220, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
     @Test
-    fun lineSpacingPreservesSourcePitchAs198Twips() {
-        // Two-column source pitch 9.9626pt * 0.995 fit factor = 198.26 twips,
-        // rounded to 198.
+    fun lineSpacingPreservesSourcePitchAs199Twips() {
+        // Two-column source pitch 9.9626pt * 20 = 199 twips.
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(
                 line("Full width line one", 72f, 540f, 100f, fontSize = 9f),
@@ -376,7 +375,7 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        assertEquals(198, paragraph.lineSpacingTwips)
+        assertEquals(199, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -395,7 +394,7 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.LEFT, paragraph.alignment)
         assertEquals("int x = 0;\nreturn x;", paragraphText(paragraph))
-        assertEquals(199, paragraph.lineSpacingTwips)
+        assertEquals(200, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
         assertTrue(paragraph.runs.all { it.fontFamily == "Courier New" })
     }
@@ -679,8 +678,8 @@ class PdfTextLayoutTest {
             target.firstLineIndentTwips in 235..245
         )
         assertTrue(
-            "line spacing expected 199, was ${target.lineSpacingTwips}",
-            target.lineSpacingTwips == 199
+            "line spacing expected 200, was ${target.lineSpacingTwips}",
+            target.lineSpacingTwips == 200
         )
     }
 
@@ -876,7 +875,7 @@ class PdfTextLayoutTest {
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
         assertEquals(80, paragraph.indentLeftTwips)
-        assertEquals(198, paragraph.lineSpacingTwips)
+        assertEquals(199, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
 
         val title = PdfTextLayout.buildParagraphs(
@@ -957,7 +956,7 @@ class PdfTextLayoutTest {
 
         assertEquals(2, paragraphs.size)
         assertEquals("Abstract", paragraphText(paragraphs[0]))
-        assertEquals(198, paragraphs[1].lineSpacingTwips)
+        assertEquals(199, paragraphs[1].lineSpacingTwips)
         assertTrue(
             "heading to body spaceAfter expected ~74, was ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 74) <= 10
@@ -983,7 +982,7 @@ class PdfTextLayoutTest {
         )
 
         assertEquals(2, paragraphs.size)
-        assertEquals(198, paragraphs[0].lineSpacingTwips)
+        assertEquals(199, paragraphs[0].lineSpacingTwips)
         assertEquals("1. Introduction", paragraphText(paragraphs[1]))
         assertTrue(
             "body to heading spaceAfter expected ~1110, was ${paragraphs[0].spaceAfterTwips}",
@@ -1041,6 +1040,88 @@ class PdfTextLayoutTest {
         )
         val next = paragraphs[1]
         assertTrue(paragraphText(next).startsWith("[3]"))
+        assertEquals(DocxAlignment.LEFT, next.alignment)
+    }
+
+    @Test
+    fun tabbedReferenceEntryKeepsContinuationWithHangingIndent() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "[4] SpiderMonkey",
+                    57.985f,
+                    151f,
+                    196.78f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                ),
+                line(
+                    "(JavaScript-C)",
+                    152.55f,
+                    232f,
+                    196.78f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                ),
+                line(
+                    "Engine",
+                    233.26f,
+                    289f,
+                    196.78f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                ),
+                line(
+                    "-",
+                    290.449f,
+                    293.103f,
+                    196.78f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                ),
+                line(
+                    "http://www.mozilla.org/js/spidermonkey/",
+                    70.765f,
+                    203.85f,
+                    205.75f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                ),
+                line(
+                    "[5] Rhino",
+                    57.985f,
+                    250f,
+                    217.45f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            293.1f
+        )
+
+        assertEquals(2, paragraphs.size)
+        val ref = paragraphs[0]
+        assertEquals(DocxAlignment.LEFT, ref.alignment)
+        assertEquals(335, ref.indentLeftTwips)
+        assertEquals(-256, ref.firstLineIndentTwips)
+        assertEquals(179, ref.lineSpacingTwips)
+        assertTrue(
+            "expected three tab stops near 1971/3585/4725, was ${ref.tabStopsTwips}",
+            ref.tabStopsTwips.size == 3 &&
+                abs(ref.tabStopsTwips[0] - 1971) <= 2 &&
+                abs(ref.tabStopsTwips[1] - 3585) <= 2 &&
+                abs(ref.tabStopsTwips[2] - 4725) <= 5
+        )
+        assertEquals(
+            "[4] SpiderMonkey\t(JavaScript-C)\tEngine\t-\n" +
+                "http://www.mozilla.org/js/spidermonkey/",
+            paragraphText(ref)
+        )
+        val next = paragraphs[1]
+        assertEquals("[5] Rhino", paragraphText(next))
         assertEquals(DocxAlignment.LEFT, next.alignment)
     }
 
@@ -1226,8 +1307,8 @@ class PdfTextLayoutTest {
         )
 
         assertEquals(2, paragraphs.size)
-        assertEquals(159, paragraphs[0].lineSpacingTwips)
-        assertEquals(159, paragraphs[1].lineSpacingTwips)
+        assertEquals(160, paragraphs[0].lineSpacingTwips)
+        assertEquals(160, paragraphs[1].lineSpacingTwips)
         assertTrue(
             "small gap spaceAfter expected ~41, was ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 41) <= 8
