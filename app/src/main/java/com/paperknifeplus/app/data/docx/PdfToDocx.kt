@@ -339,10 +339,15 @@ object PdfToDocx {
             val horizontal = horizontalContentBounds(collector.words, pageHeightPt)
             val perPageLeft = horizontal?.first ?: bounds.leftPt
             val perPageRight = horizontal?.second ?: bounds.rightPt
+            val perPageTop = calibratedTopMarginPt(
+                collector.words,
+                pageHeightPt,
+                bounds.topPt
+            )
             perPageMargins[pageIndex] = MarginPoints(
                 leftPt = perPageLeft,
                 rightPt = pageWidthPt - perPageRight,
-                topPt = bounds.topPt,
+                topPt = perPageTop,
                 bottomPt = pageHeightPt - bounds.bottomPt
             )
         }
@@ -584,6 +589,46 @@ object PdfToDocx {
         }
         if (!found) return null
         return ContentBounds(left, right, top, bottom)
+    }
+
+    /**
+     * Calibrate the raw top margin from the topmost non-footer baseline using
+     * the exact-line offset Word applies to the first line: the baseline sits
+     * 0.8 * (fontSize * 1.107) below the text frame's top edge.
+     */
+    private fun calibratedTopMarginPt(
+        words: List<PdfWord>,
+        pageHeightPt: Float,
+        fallbackTopPt: Float
+    ): Float {
+        if (!pageHeightPt.isFinite() || pageHeightPt <= 0f) return fallbackTopPt
+        val footerCutoff = pageHeightPt - PER_PAGE_FOOTER_BAND_PT
+        var minBaseline = Float.POSITIVE_INFINITY
+        var found = false
+        for (word in words) {
+            if (word.run.text.isBlank()) continue
+            val baseline = word.baselineY
+            if (!baseline.isFinite()) continue
+            val wTop = word.topY
+            if (wTop.isFinite() && wTop >= footerCutoff) continue
+            if (baseline < minBaseline) minBaseline = baseline
+            found = true
+        }
+        if (!found || !minBaseline.isFinite()) return fallbackTopPt
+        var font = 0f
+        for (word in words) {
+            if (word.run.text.isBlank()) continue
+            val baseline = word.baselineY
+            if (!baseline.isFinite()) continue
+            val wTop = word.topY
+            if (wTop.isFinite() && wTop >= footerCutoff) continue
+            if (abs(baseline - minBaseline) > 1f) continue
+            val size = word.fontSizePt
+            if (size.isFinite() && size > font) font = size
+        }
+        if (!font.isFinite() || font <= 0f) return fallbackTopPt
+        val rawTop = minBaseline - 0.8f * (font * 1.107f)
+        return if (rawTop.isFinite()) rawTop else fallbackTopPt
     }
 
     private fun horizontalContentBounds(
@@ -1021,6 +1066,9 @@ object PdfToDocx {
             var hasGeometry = false
             var firstBaseline: Float? = null
             var nonBlankBaseline: Float? = null
+            var nonBlankLeft = Float.POSITIVE_INFINITY
+            var nonBlankRight = Float.NEGATIVE_INFINITY
+            var hasNonBlankGeometry = false
             var positionFontSize = 0f
             val styleSize = style.sizePt?.takeIf { it.isFinite() && it > 0f } ?: 0f
 
@@ -1053,11 +1101,24 @@ object PdfToDocx {
                         }
                         if (x0 < left) left = x0
                         if (x1 > right) right = x1
+                        val unicode = try {
+                            position.unicode
+                        } catch (e: Exception) {
+                            null
+                        }
+                        val nonBlank = !unicode.isNullOrBlank()
+                        if (nonBlank) {
+                            if (!hasNonBlankGeometry) {
+                                nonBlankLeft = x0
+                                hasNonBlankGeometry = true
+                            }
+                            nonBlankRight = x1
+                        }
                         val topCandidate = y - height
                         if (topCandidate < top) top = topCandidate
                         if (y > bottom) bottom = y
                         if (firstBaseline == null) firstBaseline = y
-                        if (nonBlankBaseline == null && !position.unicode.isNullOrBlank()) {
+                        if (nonBlankBaseline == null && nonBlank) {
                             nonBlankBaseline = y
                         }
                         if (effectivePosSize > positionFontSize) positionFontSize = effectivePosSize
@@ -1066,6 +1127,11 @@ object PdfToDocx {
                         // Skip malformed glyph geometry; keep collecting the word.
                     }
                 }
+            }
+
+            if (hasNonBlankGeometry && nonBlankLeft.isFinite() && nonBlankRight.isFinite()) {
+                left = nonBlankLeft
+                right = nonBlankRight
             }
 
             val fontSize = when {

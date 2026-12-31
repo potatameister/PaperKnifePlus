@@ -2392,6 +2392,15 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun decorativeMarginFigureTopLogoIsAnchored() {
+        val rect = PdfRectBox(left = 74.4f, top = 70.6f, right = 191.9f, bottom = 104.9f)
+        assertTrue(
+            "top-margin logo should be decorative",
+            PdfPageLayout.isDecorativeMarginFigure(rect, 595f, 842f)
+        )
+    }
+
+    @Test
     fun decorativeMarginFigureBottomFooterLogoIsAnchored() {
         val rect = PdfRectBox(left = 70.9f, top = 815f, right = 124.2f, bottom = 825f)
         assertTrue(
@@ -2424,6 +2433,70 @@ class PdfPageLayoutTest {
         assertFalse(
             "large margin image should not be decorative",
             PdfPageLayout.isDecorativeMarginFigure(rect, 595f, 842f)
+        )
+    }
+
+    @Test
+    fun columnCandidateRejectsTableLikePage() {
+        val segments = ArrayList<PdfPageLayout.ColumnCandidateSegment>()
+        for (index in 0 until 10) {
+            val baseline = 100f + index * 12f
+            // Narrow number column beside a wide description column.
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(50f, 60f, baseline, 9f)
+            )
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(200f, 550f, baseline, 9f)
+            )
+        }
+        assertFalse(
+            "unbalanced table columns should be rejected",
+            PdfPageLayout.isValidColumnCandidate(120f, segments, 10, 10)
+        )
+
+        val oneSidedRows = ArrayList<PdfPageLayout.ColumnCandidateSegment>()
+        for (index in 0 until 10) {
+            val baseline = 100f + index * 12f
+            oneSidedRows.add(
+                PdfPageLayout.ColumnCandidateSegment(50f, 250f, baseline, 9f)
+            )
+        }
+        assertFalse(
+            "rows without both columns should be rejected",
+            PdfPageLayout.isValidColumnCandidate(150f, oneSidedRows, 10, 10)
+        )
+
+        val crossing = ArrayList<PdfPageLayout.ColumnCandidateSegment>()
+        for (index in 0 until 8) {
+            val baseline = 100f + index * 12f
+            crossing.add(
+                PdfPageLayout.ColumnCandidateSegment(50f, 560f, baseline, 9f)
+            )
+        }
+        assertFalse(
+            "segments crossing the split should be rejected",
+            PdfPageLayout.isValidColumnCandidate(300f, crossing, 8, 8)
+        )
+    }
+
+    @Test
+    fun columnCandidateAcceptsBalancedTwoColumnPage() {
+        val segments = ArrayList<PdfPageLayout.ColumnCandidateSegment>()
+        segments.add(
+            PdfPageLayout.ColumnCandidateSegment(91f, 550f, 60f, 14f)
+        )
+        for (index in 0 until 10) {
+            val baseline = 100f + index * 12f
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(91f, 260f, baseline, 10f)
+            )
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(340f, 520f, baseline, 10f)
+            )
+        }
+        assertTrue(
+            "balanced two-column page should be accepted",
+            PdfPageLayout.isValidColumnCandidate(294.6f, segments, 70, 100)
         )
     }
 

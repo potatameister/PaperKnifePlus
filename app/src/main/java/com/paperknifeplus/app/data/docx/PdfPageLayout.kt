@@ -80,6 +80,14 @@ object PdfPageLayout {
     private const val SCRIPT_ROW_GAP_FACTOR = 0.5f
     private const val ROW_COLUMN_PARTITION_GAP_PT = 6f
     private const val COLUMN_SPLIT_EXCLUSION_PT = 3f
+    private const val COLUMN_CANDIDATE_MIN_BOTH_ROWS_FRACTION = 0.25f
+    private const val COLUMN_CANDIDATE_MIN_PEAK_BALANCE = 0.4f
+    private const val COLUMN_CANDIDATE_MAX_CROSS_FRACTION = 0.25f
+    private const val COLUMN_CANDIDATE_MIN_WIDTH_BALANCE = 0.55f
+    private const val COLUMN_CANDIDATE_BASELINE_TOLERANCE_PT = 2f
+    private const val COLUMN_CANDIDATE_BASELINE_FONT_FACTOR = 0.75f
+    private const val COLUMN_CANDIDATE_CROSS_MARGIN_PT = 1f
+    private const val COLUMN_CANDIDATE_ROW_EDGE_SLACK_PT = 0.5f
     private const val BAND_CLUSTER_GAP_FACTOR = 4.5f
     private const val BAND_CLUSTER_MIN_GAP_PT = 45f
     private const val BAND_EXPAND_LINE_HEIGHT_FACTOR = 2.0f
@@ -104,7 +112,7 @@ object PdfPageLayout {
     private const val SPAN_HEADING_MAX_LEADING_SPACE_TWIPS = 80
     private const val DECORATIVE_MARGIN_SIDE_FRACTION = 0.85f
     private const val DECORATIVE_MARGIN_LEFT_FRACTION = 0.15f
-    private const val DECORATIVE_MARGIN_TOP_FRACTION = 0.12f
+    private const val DECORATIVE_MARGIN_TOP_FRACTION = 0.13f
     private const val DECORATIVE_MARGIN_MAX_MIN_DIM_PT = 130f
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
@@ -158,6 +166,13 @@ object PdfPageLayout {
         val centerX: Float get() = (left + right) * 0.5f
         val centerY: Float get() = (top + bottom) * 0.5f
     }
+
+    internal data class ColumnCandidateSegment(
+        val left: Float,
+        val right: Float,
+        val baseline: Float,
+        val fontSize: Float
+    )
 
     private data class Segment(
         val runs: List<DocxRun>,
@@ -2161,7 +2176,135 @@ object PdfPageLayout {
 
         val split = contentLeft + (bestStart + bestEnd + 1) / 2f
         if (!split.isFinite() || split <= contentLeft || split >= contentRight) return null
+        val candidateSegments = segments.map {
+            ColumnCandidateSegment(
+                left = it.left,
+                right = it.right,
+                baseline = it.baseline,
+                fontSize = it.fontSize
+            )
+        }
+        if (!isValidColumnCandidate(split, candidateSegments, leftPeak, rightPeak)) {
+            return null
+        }
         return split
+    }
+
+    /**
+     * Rejects candidate column splits that actually describe a table: rows
+     * rarely contain content on both sides, many segments cross the split,
+     * column coverage peaks are unbalanced or column widths differ widely.
+     */
+    internal fun isValidColumnCandidate(
+        split: Float,
+        segments: List<ColumnCandidateSegment>,
+        leftPeak: Int,
+        rightPeak: Int
+    ): Boolean {
+        if (!split.isFinite() || segments.isEmpty()) return false
+        val peakMax = max(leftPeak, rightPeak).toFloat()
+        if (!peakMax.isFinite() || peakMax <= 0f) return false
+        val peakBalance = min(leftPeak, rightPeak).toFloat() / peakMax
+        if (peakBalance < COLUMN_CANDIDATE_MIN_PEAK_BALANCE) return false
+
+        val sortedIndices = segments.indices
+            .filter { segments[it].baseline.isFinite() }
+            .sortedBy { segments[it].baseline }
+        val rows = ArrayList<MutableList<Int>>()
+        var rowRefBaseline = Float.NaN
+        var rowMaxFont = 0f
+        for (index in sortedIndices) {
+            val segment = segments[index]
+            val font = if (segment.fontSize.isFinite() && segment.fontSize > 0f) {
+                segment.fontSize
+            } else {
+                DEFAULT_FONT_SIZE
+            }
+            val tolerance = max(
+                COLUMN_CANDIDATE_BASELINE_TOLERANCE_PT,
+                COLUMN_CANDIDATE_BASELINE_FONT_FACTOR * max(rowMaxFont, font)
+            )
+            if (rows.isEmpty() || abs(segment.baseline - rowRefBaseline) > tolerance) {
+                rows.add(mutableListOf(index))
+                rowRefBaseline = segment.baseline
+                rowMaxFont = font
+            } else {
+                rows.last().add(index)
+                if (font > rowMaxFont) rowMaxFont = font
+            }
+        }
+        var bothRows = 0
+        val soleRowCrossing = BooleanArray(segments.size)
+        for (row in rows) {
+            var hasLeft = false
+            var hasRight = false
+            for (index in row) {
+                val segment = segments[index]
+                if (segment.right <= split + COLUMN_CANDIDATE_ROW_EDGE_SLACK_PT) {
+                    hasLeft = true
+                }
+                if (segment.left >= split - COLUMN_CANDIDATE_ROW_EDGE_SLACK_PT) {
+                    hasRight = true
+                }
+            }
+            if (hasLeft && hasRight) bothRows++
+            if (row.size == 1) {
+                val segment = segments[row[0]]
+                if (segment.left < split - COLUMN_CANDIDATE_CROSS_MARGIN_PT &&
+                    segment.right > split + COLUMN_CANDIDATE_CROSS_MARGIN_PT
+                ) {
+                    // A lone segment crossing the split is a full-width spanning
+                    // line, not a table cell splitting across two columns.
+                    soleRowCrossing[row[0]] = true
+                }
+            }
+        }
+        val bothRowFraction = bothRows.toFloat() / max(1, rows.size)
+        if (bothRowFraction < COLUMN_CANDIDATE_MIN_BOTH_ROWS_FRACTION) return false
+
+        var crossSegments = 0
+        var leftMin = Float.POSITIVE_INFINITY
+        var leftMax = Float.NEGATIVE_INFINITY
+        var rightMin = Float.POSITIVE_INFINITY
+        var rightMax = Float.NEGATIVE_INFINITY
+        var hasLeftExtent = false
+        var hasRightExtent = false
+        for ((index, segment) in segments.withIndex()) {
+            val crosses = segment.left < split - COLUMN_CANDIDATE_CROSS_MARGIN_PT &&
+                segment.right > split + COLUMN_CANDIDATE_CROSS_MARGIN_PT
+            if (crosses) {
+                if (!soleRowCrossing[index]) crossSegments++
+                continue
+            }
+            if (segment.right <= split) {
+                if (!segment.left.isFinite() || !segment.right.isFinite()) continue
+                if (segment.left < leftMin) leftMin = segment.left
+                if (segment.right > leftMax) leftMax = segment.right
+                hasLeftExtent = true
+            } else if (segment.left >= split) {
+                if (!segment.left.isFinite() || !segment.right.isFinite()) continue
+                if (segment.left < rightMin) rightMin = segment.left
+                if (segment.right > rightMax) rightMax = segment.right
+                hasRightExtent = true
+            }
+        }
+        val crossFraction = crossSegments.toFloat() / max(1, segments.size)
+        if (crossFraction > COLUMN_CANDIDATE_MAX_CROSS_FRACTION) return false
+
+        val leftWidth = if (hasLeftExtent) leftMax - leftMin else null
+        val rightWidth = if (hasRightExtent) rightMax - rightMin else null
+        val widthBalance = if (leftWidth == null || rightWidth == null) {
+            1f
+        } else {
+            val maxWidth = max(leftWidth, rightWidth)
+            if (!maxWidth.isFinite() || maxWidth <= 0f) {
+                1f
+            } else {
+                min(leftWidth, rightWidth) / maxWidth
+            }
+        }
+        if (widthBalance < COLUMN_CANDIDATE_MIN_WIDTH_BALANCE) return false
+        return true
     }
 
     private fun buildTwoColumnGroups(
