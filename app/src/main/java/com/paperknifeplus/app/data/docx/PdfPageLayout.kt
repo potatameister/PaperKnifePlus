@@ -1991,8 +1991,7 @@ object PdfPageLayout {
             word.fontSize >= VERT_ALIGN_MAX_FONT_RATIO * refFontSize
         ) {
             if (abs(offset) < BULLET_MARKER_MIN_OFFSET_PT) return null
-            val raw = (offset * 2f).roundToInt()
-            return if (raw > 0) max(0, raw - 1) else min(0, raw + 1)
+            return (offset * 2f).roundToInt()
         }
         if (word.fontSize >= VERT_ALIGN_MAX_FONT_RATIO * refFontSize) return null
         val threshold = max(

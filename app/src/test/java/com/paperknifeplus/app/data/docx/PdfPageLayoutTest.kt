@@ -2397,7 +2397,7 @@ class PdfPageLayoutTest {
         val runs = paragraphs.flatMap { it.runs }
         val bulletRun = runs.firstOrNull { it.text.contains('\u2022') }
         assertTrue("bullet run missing: ${runs.map { it.text }}", bulletRun != null)
-        assertEquals(1, bulletRun!!.positionHalfPoints)
+        assertEquals(2, bulletRun!!.positionHalfPoints)
 
         val nonMarkerWords = listOf(
             word("x", 54f, 57f, baseline = 96.0f, fontSize = 8f),

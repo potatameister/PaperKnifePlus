@@ -52,6 +52,9 @@ object PdfTextLayout {
     )
     private val CAPTION_TRACKING_REGEX = Regex("""^(Figure|Table)\s+\d+[.:]""")
     private val BULLET_CHARS = setOf('\u2022', '\u25CF', '\u25AA', '\u25E6', '\u2023', '\u2013', '-', '*')
+    private val BULLET_MARKER_CHARS = setOf(
+        '\u2022', '\u00B7', '\u2023', '\u25E6', '\u25AA', '\u2043', '*'
+    )
 
     private data class Line(
         val runs: List<DocxRun>,
@@ -618,8 +621,9 @@ object PdfTextLayout {
         } else {
             measuredLineSpacing
         }
+        val widenedRuns = widenBulletMarkerSpace(runs)
         val effectiveRuns = if (group.size == 1 && isSingleLineCaptionText(firstLine.text)) {
-            runs.map { run ->
+            widenedRuns.map { run ->
                 if (run.fontFamily?.trim() == "Times New Roman" &&
                     run.charSpacingTwips != 0
                 ) {
@@ -629,7 +633,7 @@ object PdfTextLayout {
                 }
             }
         } else {
-            runs
+            widenedRuns
         }
         return ParagraphDraft(
             runs = effectiveRuns,
@@ -729,6 +733,40 @@ object PdfTextLayout {
         val maxWidth = maxFontSize * 1.0f
         if (maxWidth <= 0f) return fallback
         return median.coerceIn(minWidth, maxWidth)
+    }
+
+    private fun widenBulletMarkerSpace(runs: List<DocxRun>): List<DocxRun> {
+        val firstIndex = runs.indexOfFirst { it.text.isNotEmpty() }
+        if (firstIndex < 0) return runs
+        val first = runs[firstIndex]
+        val trimmedStart = first.text.trimStart()
+        val markerIndex = first.text.length - trimmedStart.length
+        if (trimmedStart.length >= 2 &&
+            trimmedStart[0] in BULLET_MARKER_CHARS &&
+            trimmedStart[1] == ' ' &&
+            (trimmedStart.length == 2 || trimmedStart[2] != ' ')
+        ) {
+            val remainder = trimmedStart.substring(2)
+            if (remainder.isEmpty()) return runs
+            if (isBulletMarkerText(remainder)) return runs
+            val updated = first.text.substring(0, markerIndex + 1) + " " +
+                first.text.substring(markerIndex + 1)
+            return runs.toMutableList().also { it[firstIndex] = first.copy(text = updated) }
+        }
+        if (!isBulletMarkerText(first.text)) return runs
+        var nextIndex = firstIndex + 1
+        while (nextIndex < runs.size && runs[nextIndex].text.isEmpty()) nextIndex++
+        if (nextIndex >= runs.size) return runs
+        val next = runs[nextIndex]
+        if (isBulletMarkerText(next.text)) return runs
+        if (!next.text.startsWith(" ") || next.text.startsWith("  ")) return runs
+        val updated = next.copy(text = "  " + next.text.substring(1))
+        return runs.toMutableList().also { it[nextIndex] = updated }
+    }
+
+    private fun isBulletMarkerText(text: String): Boolean {
+        val trimmed = text.trim()
+        return trimmed.length == 1 && trimmed[0] in BULLET_MARKER_CHARS
     }
 
     private fun appendTextWithStyle(target: MutableList<DocxRun>, text: String, style: DocxRun) {

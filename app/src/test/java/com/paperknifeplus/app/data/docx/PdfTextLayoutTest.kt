@@ -241,7 +241,7 @@ class PdfTextLayoutTest {
         assertNotNull(bullet.runs.firstOrNull())
         assertTrue(paragraphText(bullet).startsWith("\u2022"))
         assertEquals(
-            "\u2022 First item\ncontinuation of first item text",
+            "\u2022  First item\ncontinuation of first item text",
             paragraphText(bullet)
         )
         assertTrue(bullet.indentLeftTwips > 0)
@@ -271,7 +271,7 @@ class PdfTextLayoutTest {
         assertEquals(2, paragraphs.size)
         assertTrue(
             "first paragraph should be the short bullet",
-            paragraphText(paragraphs[0]).startsWith("\u2022 The loop body is short.")
+            paragraphText(paragraphs[0]).startsWith("\u2022  The loop body is short.")
         )
         assertTrue(
             "second paragraph should be the following indented text",
@@ -1313,5 +1313,76 @@ class PdfTextLayoutTest {
             "small gap spaceAfter expected ~41, was ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 41) <= 8
         )
+    }
+
+    @Test
+    fun bulletParagraphWidensSpaceAfterMarker() {
+        val bulletLine = PdfTextLine(
+            runs = listOf(
+                DocxRun(
+                    text = "\u2022",
+                    italic = true,
+                    sizePt = 9f,
+                    fontFamily = "Times New Roman"
+                ),
+                DocxRun(
+                    text = " The VM",
+                    sizePt = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            ),
+            leftPt = 54f,
+            rightPt = 200f,
+            baselineY = 100f,
+            topY = 91f,
+            bottomY = 100f,
+            fontSizePt = 9f,
+            text = "\u2022 The VM"
+        )
+        val bulletParagraph = PdfTextLayout.buildParagraphs(
+            listOf(bulletLine),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertEquals(
+            "second run should start with two spaces: " +
+                bulletParagraph.runs.map { it.text },
+            "  The VM",
+            bulletParagraph.runs[1].text
+        )
+        assertEquals("\u2022  The VM", paragraphText(bulletParagraph))
+
+        val regularLine = PdfTextLine(
+            runs = listOf(
+                DocxRun(text = "A", sizePt = 9f, fontFamily = "Times New Roman"),
+                DocxRun(text = " B", sizePt = 9f, fontFamily = "Times New Roman")
+            ),
+            leftPt = 54f,
+            rightPt = 200f,
+            baselineY = 100f,
+            topY = 91f,
+            bottomY = 100f,
+            fontSizePt = 9f,
+            text = "A B"
+        )
+        val regularParagraph = PdfTextLayout.buildParagraphs(
+            listOf(regularLine),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertEquals("A B", paragraphText(regularParagraph))
+
+        val mergedParagraph = PdfTextLayout.buildParagraphs(
+            listOf(line("\u2022 The VM", 54f, 200f, 100f, fontSize = 9f, fontFamily = "Times New Roman")),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertEquals("\u2022  The VM", paragraphText(mergedParagraph))
     }
 }
