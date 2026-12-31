@@ -1579,10 +1579,11 @@ class PdfPageLayoutTest {
                 "${leftFirstParagraph!!.spaceBeforeTwips}",
             leftFirstParagraph.spaceBeforeTwips in 1..1440
         )
-        assertTrue(
-            "right column cross-group gap should be restored and bounded: " +
+        assertEquals(
+            "right column should start at column top with no leading space: " +
                 "${rightFirstParagraph!!.spaceBeforeTwips}",
-            rightFirstParagraph.spaceBeforeTwips in 1..1440
+            0,
+            rightFirstParagraph.spaceBeforeTwips
         )
     }
 
@@ -1649,10 +1650,11 @@ class PdfPageLayoutTest {
                 "${leftFirstParagraph!!.spaceBeforeTwips}",
             leftFirstParagraph.spaceBeforeTwips > 500
         )
-        assertTrue(
-            "right column leading gap should be capped: " +
+        assertEquals(
+            "right column leading gap should be zero: " +
                 "${rightFirstParagraph!!.spaceBeforeTwips}",
-            rightFirstParagraph.spaceBeforeTwips <= 60
+            0,
+            rightFirstParagraph.spaceBeforeTwips
         )
         val rightText = rightPanel.joinToString("\n") { paragraphText(it) }
         var previousIndex = -1

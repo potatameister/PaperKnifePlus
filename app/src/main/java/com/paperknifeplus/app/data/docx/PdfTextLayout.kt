@@ -29,9 +29,9 @@ object PdfTextLayout {
     private const val DEFAULT_FONT_SIZE = 11f
     private const val LINE_HEIGHT_FACTOR = 1.2f
     private const val PARAGRAPH_GAP_FACTOR = 1.4f
-    // ~1% fit margin on computed line pitch: keeps near-source spacing while
-    // preventing column spill from substituted font metrics.
-    private const val LINE_SPACING_FIT_FACTOR = 0.99f
+    // Raw source pitch: exact source spacing avoids cumulative drift in tables
+    // and captions; substituted font metrics are tightened via char spacing.
+    private const val LINE_SPACING_FIT_FACTOR = 1.0f
     private const val SINGLE_LINE_BODY_MAX_FONT_SIZE = 10.5f
     private const val MAX_INDENT_TWIPS = 2880
     private const val MIN_TAB_INDENT_TWIPS = -720
@@ -595,8 +595,8 @@ object PdfTextLayout {
             (diffs[mid - 1] + diffs[mid]) / 2f
         }
         if (!pitch.isFinite() || pitch <= 0f) return 0
-        // Keep near-source line pitch (pt * 20 twips) with a ~1% fit margin so
-        // Word does not reflow lines into page/column overflow.
+        // Keep raw source line pitch (pt * 20 twips) so tables and captions do
+        // not drift away from the source layout.
         return (pitch * 20f * LINE_SPACING_FIT_FACTOR)
             .roundToInt()
             .coerceIn(120, 960)

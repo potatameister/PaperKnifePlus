@@ -780,7 +780,10 @@ object PdfToDocx {
                 italic = false,
                 sizePt = null,
                 fontFamily = fallbackFamily,
-                charSpacingTwips = PdfFontStyle.characterSpacingTwips(fallbackFamily)
+                charSpacingTwips = PdfFontStyle.characterSpacingTwips(
+                    fallbackFamily,
+                    sizePt = null
+                )
             )
         }
 
@@ -842,7 +845,7 @@ object PdfToDocx {
                 sizePt ?: 0f
             )
         } else {
-            PdfFontStyle.characterSpacingTwips(fontFamily)
+            PdfFontStyle.characterSpacingTwips(fontFamily, sizePt)
         }
         return RunStyle(
             bold = bold,

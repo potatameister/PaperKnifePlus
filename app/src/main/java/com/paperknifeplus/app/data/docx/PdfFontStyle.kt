@@ -137,11 +137,14 @@ object PdfFontStyle {
     /**
      * Character spacing compensation in twips for the substituted DOCX font.
      * Times New Roman is wider than the source serif metrics it replaces (and
-     * LiberationSerif metrics), so tighten by -6 twips (-0.3pt/char) to keep
-     * long lines within the column; other families keep default spacing.
+     * LiberationSerif metrics), so tighten body text by -6 twips (-0.3pt/char)
+     * to keep long lines within the column. Large (title/heading) text uses
+     * -2 twips so its measured ink width matches the source; other families
+     * keep default spacing.
      */
-    fun characterSpacingTwips(fontFamily: String?): Int {
-        return if (fontFamily == "Times New Roman") -6 else 0
+    fun characterSpacingTwips(fontFamily: String?, sizePt: Float? = null): Int {
+        if (fontFamily != "Times New Roman" && fontFamily != "Times") return 0
+        return if (sizePt != null && sizePt > 12f) -2 else -6
     }
 
     /**
