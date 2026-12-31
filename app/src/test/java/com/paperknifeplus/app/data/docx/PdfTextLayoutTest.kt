@@ -59,7 +59,7 @@ class PdfTextLayoutTest {
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.LEFT, paragraph.alignment)
-        assertEquals("Hello world this is a wrapped line", paragraphText(paragraph))
+        assertEquals("Hello world this is\na wrapped line", paragraphText(paragraph))
         assertEquals(0, paragraph.spaceBeforeTwips)
         assertEquals(0, paragraph.spaceAfterTwips)
         assertEquals(0, paragraph.indentLeftTwips)
@@ -128,7 +128,7 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.JUSTIFY, paragraph.alignment)
         assertEquals(
-            "Full width line one Full width line two short last line",
+            "Full width line one\nFull width line two\nshort last line",
             paragraphText(paragraph)
         )
     }
@@ -172,7 +172,7 @@ class PdfTextLayoutTest {
         assertNotNull(bullet.runs.firstOrNull())
         assertTrue(paragraphText(bullet).startsWith("\u2022"))
         assertEquals(
-            "\u2022 First item continuation of first item text",
+            "\u2022 First item\ncontinuation of first item text",
             paragraphText(bullet)
         )
         assertTrue(bullet.indentLeftTwips > 0)
@@ -246,7 +246,11 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.JUSTIFY, paragraph.alignment)
         assertEquals(0, paragraph.indentLeftTwips)
         assertEquals(240, paragraph.firstLineIndentTwips)
-        assertEquals(195, paragraph.lineSpacingTwips)
+        assertEquals(
+            "First line starts indented\nsecond continuation line\nlast short line",
+            paragraphText(paragraph)
+        )
+        assertEquals(200, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -282,14 +286,14 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        // 11pt pitch = 220 twips; tightening gives 214.5, rounded to 215.
-        assertEquals(215, paragraph.lineSpacingTwips)
+        // 11pt source pitch = 220 twips, preserved verbatim.
+        assertEquals(220, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
     @Test
-    fun lineSpacingTighteningMapsSourcePitchTo194Twips() {
-        // Two-column source pitch 9.9626pt = 199.252 twips; 0.975x -> 194.27.
+    fun lineSpacingPreservesSourcePitchAs199Twips() {
+        // Two-column source pitch 9.9626pt = 199.252 twips, rounded to 199.
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(
                 line("Full width line one", 72f, 540f, 100f, fontSize = 9f),
@@ -302,7 +306,7 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        assertEquals(194, paragraph.lineSpacingTwips)
+        assertEquals(199, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -321,7 +325,7 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.LEFT, paragraph.alignment)
         assertEquals("int x = 0;\nreturn x;", paragraphText(paragraph))
-        assertEquals(195, paragraph.lineSpacingTwips)
+        assertEquals(200, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
         assertTrue(paragraph.runs.all { it.fontFamily == "Courier New" })
     }
@@ -513,8 +517,8 @@ class PdfTextLayoutTest {
             target.firstLineIndentTwips in 235..245
         )
         assertTrue(
-            "line spacing expected 194/195, was ${target.lineSpacingTwips}",
-            target.lineSpacingTwips in 194..195
+            "line spacing expected 200, was ${target.lineSpacingTwips}",
+            target.lineSpacingTwips == 200
         )
     }
 
@@ -661,7 +665,7 @@ class PdfTextLayoutTest {
         )
         assertEquals("null column edge keeps existing merge behavior", 1, withoutEdge.size)
         assertEquals(
-            "First short line Second short line",
+            "First short line\nSecond short line",
             paragraphText(withoutEdge[0])
         )
     }

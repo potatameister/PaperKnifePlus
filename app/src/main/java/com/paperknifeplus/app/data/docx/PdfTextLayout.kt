@@ -28,16 +28,11 @@ object PdfTextLayout {
 
     private const val DEFAULT_FONT_SIZE = 11f
     private const val LINE_HEIGHT_FACTOR = 1.2f
-    // Slight global line-height tightening compensates for Word reflow adding
-    // 1-3 wrapped lines that otherwise overflow two-column pages (~15-23pt).
-    // Source pitch 9.9626pt (199 twips) maps to 194 twips.
-    private const val LINE_SPACING_TIGHTEN_FACTOR = 0.975f
     private const val PARAGRAPH_GAP_FACTOR = 1.4f
     private const val MAX_INDENT_TWIPS = 2880
     private const val MIN_TAB_INDENT_TWIPS = -720
     private const val MAX_SPACE_AFTER_TWIPS = 1440
     private const val MIN_EXTRA_SPACE_PT = 4f
-    private const val CLOSING_PUNCTUATION = ".,;:!?)]}"
     private const val MONO_FONT_FAMILY = "Courier New"
     private const val MONO_CHAR_WIDTH_FACTOR = 0.6f
     private const val MONO_MIN_FONT_SIZE = 4f
@@ -475,8 +470,6 @@ object PdfTextLayout {
         if (isMonoGroup) {
             buildMonospaceGroupRuns(runs, group)
         } else {
-            val preserveLineBreaks = !hasTabRows &&
-                (alignment == DocxAlignment.CENTER || alignment == DocxAlignment.RIGHT)
             val groupMinLeft = group.minOf { it.left }
             for ((index, line) in group.withIndex()) {
                 if (index > 0) {
@@ -487,12 +480,12 @@ object PdfTextLayout {
                         appendTextWithStyle(runs, "\t", lineStyle)
                         val offset = ((line.left - groupMinLeft) * 20f).roundToInt()
                         if (offset >= 0) tabOffsetsTwips.add(offset)
-                    } else if (preserveLineBreaks) {
+                    } else {
+                        // Preserve the PDF line break rather than reflowing wrapped
+                        // lines into a space-joined run of text.
                         val lineStyle = line.runs.firstOrNull { it.text.isNotEmpty() }
                             ?: line.runs.first()
                         appendTextWithStyle(runs, "\n", lineStyle)
-                    } else {
-                        appendJoinerSpace(runs, line)
                     }
                 }
                 appendRuns(runs, line.runs)
@@ -541,7 +534,7 @@ object PdfTextLayout {
 
         val firstLine = group.first()
         val lastLine = group.last()
-        val measuredLineSpacing = computeLineSpacingTwips(group, alignment)
+        val measuredLineSpacing = computeLineSpacingTwips(group)
         val lineSpacingTwips = if (hasTabRows && measuredLineSpacing <= 0) {
             val maxFontSize = group.maxOf { it.fontSize }
             (maxFontSize * 1.107f * 20f)
@@ -566,10 +559,7 @@ object PdfTextLayout {
         )
     }
 
-    private fun computeLineSpacingTwips(
-        group: List<Line>,
-        alignment: DocxAlignment
-    ): Int {
+    private fun computeLineSpacingTwips(group: List<Line>): Int {
         if (group.size < 2) return 0
         val diffs = ArrayList<Float>(group.size - 1)
         for (index in 1 until group.size) {
@@ -589,12 +579,9 @@ object PdfTextLayout {
             (diffs[mid - 1] + diffs[mid]) / 2f
         }
         if (!pitch.isFinite() || pitch <= 0f) return 0
-        val factor = if (alignment == DocxAlignment.CENTER) {
-            1f
-        } else {
-            LINE_SPACING_TIGHTEN_FACTOR
-        }
-        return (pitch * 20f * factor)
+        // Preserve the true source line pitch (pt * 20 twips) verbatim so Word
+        // does not reflow lines into page overflow.
+        return (pitch * 20f)
             .roundToInt()
             .coerceIn(120, 960)
     }
@@ -653,17 +640,6 @@ object PdfTextLayout {
         } else {
             target.add(style.copy(text = text))
         }
-    }
-
-    private fun appendJoinerSpace(runs: MutableList<DocxRun>, nextLine: Line) {
-        val lastRun = runs.lastOrNull() ?: return
-        val lastChar = lastRun.text.lastOrNull() ?: return
-        val nextRun = nextLine.runs.firstOrNull { it.text.isNotEmpty() } ?: return
-        val nextChar = nextRun.text.firstOrNull() ?: return
-        if (lastChar.isWhitespace() || nextChar.isWhitespace()) return
-        if (nextChar in CLOSING_PUNCTUATION) return
-        if (lastChar == '-' || lastChar == '\u2011') return
-        runs[runs.lastIndex] = lastRun.copy(text = lastRun.text + " ")
     }
 
     private fun appendRuns(target: MutableList<DocxRun>, incoming: List<DocxRun>) {
