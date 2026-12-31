@@ -483,6 +483,98 @@ class PdfTextLayoutTest {
     }
 
     @Test
+    fun centeredMixedMonoEmailLineIsCenterWithoutIndent() {
+        val text = "{gal,brendan,shaver}@mozilla.com"
+        val emailLine = PdfTextLine(
+            runs = listOf(
+                DocxRun(
+                    text = "{",
+                    italic = true,
+                    sizePt = 9f,
+                    fontFamily = "Times New Roman"
+                ),
+                DocxRun(
+                    text = "gal,brendan,shaver",
+                    sizePt = 9f,
+                    fontFamily = "Courier New"
+                ),
+                DocxRun(
+                    text = "}",
+                    italic = true,
+                    sizePt = 9f,
+                    fontFamily = "Times New Roman"
+                ),
+                DocxRun(
+                    text = "@mozilla.com",
+                    sizePt = 9f,
+                    fontFamily = "Courier New"
+                )
+            ),
+            leftPt = 91f,
+            rightPt = 519f,
+            baselineY = 100f,
+            topY = 91f,
+            bottomY = 100f,
+            fontSizePt = 9f,
+            text = text
+        )
+
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(emailLine),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.CENTER, paragraph.alignment)
+        assertEquals(0, paragraph.indentLeftTwips)
+        assertEquals(0, paragraph.firstLineIndentTwips)
+        assertEquals(text, paragraphText(paragraph))
+        assertEquals(4, paragraph.runs.size)
+        val opening = paragraph.runs[0]
+        assertEquals("{", opening.text)
+        assertEquals("Times New Roman", opening.fontFamily)
+        assertTrue(opening.italic)
+        assertTrue(opening.vertAlign == null)
+        val user = paragraph.runs[1]
+        assertEquals("gal,brendan,shaver", user.text)
+        assertEquals("Courier New", user.fontFamily)
+        assertFalse(user.italic)
+        assertTrue(user.vertAlign == null)
+        val closing = paragraph.runs[2]
+        assertEquals("}", closing.text)
+        assertEquals("Times New Roman", closing.fontFamily)
+        assertTrue(closing.italic)
+        assertTrue(closing.vertAlign == null)
+        val domain = paragraph.runs[3]
+        assertEquals("@mozilla.com", domain.text)
+        assertEquals("Courier New", domain.fontFamily)
+        assertFalse(domain.italic)
+        assertTrue(domain.vertAlign == null)
+        assertTrue(paragraph.runs.all { it.vertAlign == null })
+    }
+
+    @Test
+    fun monoCodeLineStaysLeftWithIndent() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(line("code();", 66f, 250f, 100f, fontSize = 9f, fontFamily = "Courier New")),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(DocxAlignment.LEFT, paragraph.alignment)
+        assertEquals(240, paragraph.indentLeftTwips)
+        assertEquals(0, paragraph.firstLineIndentTwips)
+    }
+
+    @Test
     fun rightAlignedTwoLines() {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(

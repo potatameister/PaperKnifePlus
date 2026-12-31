@@ -429,6 +429,11 @@ object PdfTextLayout {
         return monoCount > 0 && monoCount * 2 >= nonBlankRuns.size
     }
 
+    private fun isPureMonospaceLine(line: Line): Boolean {
+        val nonBlankRuns = line.runs.filter { it.text.isNotBlank() }
+        return nonBlankRuns.isNotEmpty() && nonBlankRuns.all { isMonospaceRun(it) }
+    }
+
     private fun primaryRun(runs: List<DocxRun>): DocxRun? {
         if (runs.isEmpty()) return null
         return runs.firstOrNull { it.text.isNotBlank() } ?: runs.first()
@@ -500,11 +505,16 @@ object PdfTextLayout {
         var indentLeftTwips = 0
         var firstLineIndentTwips = 0
         if (isMonoGroup) {
-            val monoLeft = group.minOf { it.left }
-            indentLeftTwips = ((monoLeft - body.left) * 20f)
-                .roundToInt()
-                .coerceIn(0, MAX_INDENT_TWIPS)
-            firstLineIndentTwips = 0
+            if (alignment == DocxAlignment.CENTER || alignment == DocxAlignment.RIGHT) {
+                indentLeftTwips = 0
+                firstLineIndentTwips = 0
+            } else {
+                val monoLeft = group.minOf { it.left }
+                indentLeftTwips = ((monoLeft - body.left) * 20f)
+                    .roundToInt()
+                    .coerceIn(0, MAX_INDENT_TWIPS)
+                firstLineIndentTwips = 0
+            }
         } else if (hasTabRows) {
             val groupMinLeft = group.minOf { it.left }
             indentLeftTwips = ((groupMinLeft - body.left) * 20f)
@@ -681,7 +691,6 @@ object PdfTextLayout {
     }
 
     private fun computeAlignment(group: List<Line>, body: BodyBounds): DocxAlignment {
-        if (group.any { isMonospaceLine(it) }) return DocxAlignment.LEFT
         val paragraphFontSize = group.first().fontSize
         val tol = max(2.5f, paragraphFontSize * 0.25f)
 
@@ -694,9 +703,14 @@ object PdfTextLayout {
                 return DocxAlignment.CENTER
             }
             val rightNear = abs(body.right - line.right) <= tol
-            if (rightNear && leftInset > tol * 2f) return DocxAlignment.RIGHT
+            // Pure monospace single lines stay left-aligned (code listings).
+            if (rightNear && leftInset > tol * 2f && !isPureMonospaceLine(line)) {
+                return DocxAlignment.RIGHT
+            }
             return DocxAlignment.LEFT
         }
+
+        if (group.any { isMonospaceLine(it) }) return DocxAlignment.LEFT
 
         val leftSpread = group.maxOf { it.left } - group.minOf { it.left }
         val rightSpread = group.maxOf { it.right } - group.minOf { it.right }
