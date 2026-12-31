@@ -69,6 +69,9 @@ object PdfPageLayout {
     private const val MONO_MEASURED_MIN_CHAR_PT = 0.5f
     private const val MONO_MIN_FONT_SIZE = 4f
     private const val MIXED_MONO_FIT_MARGIN_TWIPS = 2
+    private const val VERT_ALIGN_MAX_FONT_RATIO = 0.85f
+    private const val VERT_ALIGN_MIN_OFFSET_PT = 1.2f
+    private const val VERT_ALIGN_MIN_OFFSET_FONT_FACTOR = 0.15f
     private const val ROW_COLUMN_PARTITION_GAP_PT = 6f
     private const val COLUMN_SPLIT_EXCLUSION_PT = 3f
     private const val BAND_CLUSTER_GAP_FACTOR = 4.5f
@@ -1611,9 +1614,13 @@ object PdfPageLayout {
         var baselineSum = 0f
         var baselineCount = 0
         val hasNonMonospace = words.any { !isMonospaceRun(it.run) }
+        val refWord = words.maxByOrNull { it.fontSize }
+        val refBaseline = refWord?.baseline ?: 0f
+        val refFontSize = refWord?.fontSize ?: 0f
 
         for ((index, word) in words.withIndex()) {
             val run = tightenMonoRunForMixedRow(word.run, hasNonMonospace)
+                .copy(vertAlign = detectVertAlign(word, refBaseline, refFontSize))
             val runText = run.text
             if (index > 0 && textBuilder.isNotEmpty() && runText.isNotEmpty()) {
                 val prevChar = textBuilder.last()
@@ -1623,13 +1630,13 @@ object PdfPageLayout {
                     nextChar !in CLOSING_PUNCTUATION
                 ) {
                     val gap = word.left - words[index - 1].right
-                    val spaceStyle = if (isMonospaceRun(run) &&
+                    val spaceStyle = (if (isMonospaceRun(run) &&
                         gap < NARROW_MONO_SPACE_GAP_PT
                     ) {
                         narrowSerifSpaceStyle(run)
                     } else {
                         run
-                    }
+                    }).copy(vertAlign = null)
                     appendStyledText(runs, " ", spaceStyle)
                     textBuilder.append(' ')
                 }
@@ -1680,9 +1687,13 @@ object PdfPageLayout {
         var previousRight = Float.NEGATIVE_INFINITY
         var previousStyle: DocxRun? = null
         val hasNonMonospace = sorted.any { !isMonospaceRun(it.run) }
+        val refWord = sorted.maxByOrNull { it.fontSize }
+        val refBaseline = refWord?.baseline ?: 0f
+        val refFontSize = refWord?.fontSize ?: 0f
 
         for (word in sorted) {
             val run = tightenMonoRunForMixedRow(word.run, hasNonMonospace)
+                .copy(vertAlign = detectVertAlign(word, refBaseline, refFontSize))
             val runText = run.text
             if (runText.isEmpty()) continue
             val prevStyle = previousStyle
@@ -1707,11 +1718,11 @@ object PdfPageLayout {
                 }
                 if (spaces > 0) {
                     val spaceText = " ".repeat(spaces)
-                    val spaceStyle = if (gap < NARROW_MONO_SPACE_GAP_FACTOR * charWidth) {
+                    val spaceStyle = (if (gap < NARROW_MONO_SPACE_GAP_FACTOR * charWidth) {
                         narrowSerifSpaceStyle(prevStyle)
                     } else {
                         prevStyle
-                    }
+                    }).copy(vertAlign = null)
                     appendStyledText(runs, spaceText, spaceStyle)
                     textBuilder.append(spaceText)
                 }
@@ -1800,12 +1811,34 @@ object PdfPageLayout {
         }
     }
 
+    private fun detectVertAlign(
+        word: Word,
+        refBaseline: Float,
+        refFontSize: Float
+    ): DocxVertAlign? {
+        if (!word.fontSize.isFinite() || word.fontSize <= 0f) return null
+        if (!refFontSize.isFinite() || refFontSize <= 0f) return null
+        if (word.fontSize >= VERT_ALIGN_MAX_FONT_RATIO * refFontSize) return null
+        val offset = refBaseline - word.baseline
+        if (!offset.isFinite()) return null
+        val threshold = max(
+            VERT_ALIGN_MIN_OFFSET_PT,
+            VERT_ALIGN_MIN_OFFSET_FONT_FACTOR * refFontSize
+        )
+        return when {
+            offset >= threshold -> DocxVertAlign.SUPERSCRIPT
+            -offset >= threshold -> DocxVertAlign.SUBSCRIPT
+            else -> null
+        }
+    }
+
     private fun sameStyle(a: DocxRun, b: DocxRun): Boolean {
         return a.bold == b.bold &&
             a.italic == b.italic &&
             a.sizePt == b.sizePt &&
             a.fontFamily == b.fontFamily &&
-            a.charSpacingTwips == b.charSpacingTwips
+            a.charSpacingTwips == b.charSpacingTwips &&
+            a.vertAlign == b.vertAlign
     }
 
     private fun detectColumnSplit(

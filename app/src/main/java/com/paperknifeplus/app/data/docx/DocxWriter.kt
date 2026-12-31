@@ -11,8 +11,11 @@ data class DocxRun(
     val italic: Boolean = false,
     val sizePt: Float? = null,
     val fontFamily: String? = null,
-    val charSpacingTwips: Int = 0
+    val charSpacingTwips: Int = 0,
+    val vertAlign: DocxVertAlign? = null
 )
+
+enum class DocxVertAlign { SUPERSCRIPT, SUBSCRIPT }
 
 enum class DocxAlignment { LEFT, CENTER, RIGHT, JUSTIFY }
 
@@ -622,7 +625,8 @@ object DocxWriter {
     private fun buildRun(run: DocxRun): String {
         val family = run.fontFamily?.trim()
         val hasProps = run.bold || run.italic || run.sizePt != null ||
-            !family.isNullOrEmpty() || run.charSpacingTwips != 0
+            !family.isNullOrEmpty() || run.charSpacingTwips != 0 ||
+            run.vertAlign != null
         return buildString {
             append("<w:r>")
             if (hasProps) {
@@ -642,6 +646,13 @@ object DocxWriter {
                     val halfPoints = (size * 2f).roundToInt().coerceAtLeast(1)
                     append("<w:sz w:val=\"").append(halfPoints).append("\"/>")
                     append("<w:szCs w:val=\"").append(halfPoints).append("\"/>")
+                }
+                when (run.vertAlign) {
+                    DocxVertAlign.SUPERSCRIPT ->
+                        append("<w:vertAlign w:val=\"superscript\"/>")
+                    DocxVertAlign.SUBSCRIPT ->
+                        append("<w:vertAlign w:val=\"subscript\"/>")
+                    null -> Unit
                 }
                 append("</w:rPr>")
             }

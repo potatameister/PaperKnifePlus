@@ -963,6 +963,73 @@ class DocxWriterTest {
     }
 
     @Test
+    fun writesSuperscriptAndSubscriptRuns() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(
+                                DocxRun(
+                                    text = "2",
+                                    bold = true,
+                                    sizePt = 6f,
+                                    vertAlign = DocxVertAlign.SUPERSCRIPT
+                                ),
+                                DocxRun(
+                                    text = "n",
+                                    sizePt = 6f,
+                                    vertAlign = DocxVertAlign.SUBSCRIPT
+                                ),
+                                DocxRun(text = "plain", sizePt = 11f)
+                            )
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val superscript = "<w:vertAlign w:val=\"superscript\"/>"
+        val subscript = "<w:vertAlign w:val=\"subscript\"/>"
+        assertTrue(
+            "superscript must follow szCs: $documentXml",
+            documentXml.contains(
+                "<w:b/><w:sz w:val=\"12\"/><w:szCs w:val=\"12\"/>" +
+                    "$superscript</w:rPr>"
+            )
+        )
+        assertTrue(
+            "subscript must follow szCs: $documentXml",
+            documentXml.contains(
+                "<w:sz w:val=\"12\"/><w:szCs w:val=\"12\"/>" +
+                    "$subscript</w:rPr>"
+            )
+        )
+        assertTrue(
+            "plain run must not carry vertAlign: $documentXml",
+            documentXml.contains(
+                "<w:rPr><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>" +
+                    "<w:t xml:space=\"preserve\">plain</w:t>"
+            )
+        )
+        assertEquals(
+            2,
+            Regex("<w:vertAlign ").findAll(documentXml).count()
+        )
+    }
+
+    @Test
     fun writesKeepNextAndKeepLinesBeforeOtherPPrProperties() {
         val jpgBytes = byteArrayOf(
             0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()

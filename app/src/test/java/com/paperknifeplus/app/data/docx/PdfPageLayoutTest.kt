@@ -2,6 +2,7 @@ package com.paperknifeplus.app.data.docx
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -2026,5 +2027,79 @@ class PdfPageLayoutTest {
             0,
             rightFirst!!.spaceBeforeTwips
         )
+    }
+
+    @Test
+    fun footnoteMarkerWordBecomesSuperscript() {
+        val words = listOf(
+            word("1", 50f, 54f, baseline = 97.2f, fontSize = 6f),
+            word("Body text", 58f, 120f, baseline = 100f, fontSize = 8f)
+        )
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        val runs = paragraphs.flatMap { it.runs }
+        val joined = allText(paragraphs)
+        assertTrue("expected marker before body: $joined", joined.contains("1 Body text"))
+        val markerRun = runs.firstOrNull { it.text == "1" }
+        assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
+        assertEquals(DocxVertAlign.SUPERSCRIPT, markerRun!!.vertAlign)
+        val bodyRun = runs.firstOrNull { it.text.contains("Body text") }
+        assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
+        assertNull(bodyRun!!.vertAlign)
+        assertTrue(
+            "non-marker runs must stay normal baseline",
+            runs.filter { it.text != "1" }.all { it.vertAlign == null }
+        )
+    }
+
+    @Test
+    fun footnoteMarkerWordBecomesSubscriptAndSpaceStaysNormal() {
+        val words = listOf(
+            word("Body", 50f, 90f, baseline = 100f, fontSize = 8f),
+            word("2", 93f, 97f, baseline = 102.8f, fontSize = 6f)
+        )
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        val runs = paragraphs.flatMap { it.runs }
+        val joined = allText(paragraphs)
+        assertTrue("expected body before marker: $joined", joined.contains("Body 2"))
+        val markerRun = runs.firstOrNull { it.text == "2" }
+        assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
+        assertEquals(DocxVertAlign.SUBSCRIPT, markerRun!!.vertAlign)
+        val bodyRun = runs.firstOrNull { it.text.contains("Body") }
+        assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
+        assertNull(bodyRun!!.vertAlign)
+        val spaceRuns = runs.filter { run ->
+            run.text.isNotEmpty() && run.text.all { it == ' ' }
+        }
+        assertTrue("expected separate auto-space run: ${runs.map { it.text }}", spaceRuns.isNotEmpty())
+        assertTrue("auto-space must stay normal baseline", spaceRuns.all { it.vertAlign == null })
+    }
+
+    @Test
+    fun smallSameBaselineCaptionStaysNormal() {
+        val words = listOf(
+            word("Body", 50f, 90f, baseline = 100f, fontSize = 8f),
+            word("cap", 93f, 105f, baseline = 100f, fontSize = 6f)
+        )
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+        val runs = paragraphs.flatMap { it.runs }
+        val captionRun = runs.firstOrNull { it.text.contains("cap") }
+        assertTrue("caption run missing: ${runs.map { it.text }}", captionRun != null)
+        assertNull(captionRun!!.vertAlign)
+        assertTrue("same-baseline caption runs must stay normal", runs.all { it.vertAlign == null })
     }
 }

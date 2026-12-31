@@ -675,7 +675,8 @@ object PdfTextLayout {
             a.italic == b.italic &&
             a.sizePt == b.sizePt &&
             a.fontFamily == b.fontFamily &&
-            a.charSpacingTwips == b.charSpacingTwips
+            a.charSpacingTwips == b.charSpacingTwips &&
+            a.vertAlign == b.vertAlign
     }
 
     private fun computeAlignment(group: List<Line>, body: BodyBounds): DocxAlignment {
