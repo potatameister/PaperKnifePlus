@@ -507,7 +507,7 @@ object DocxWriter {
         val hasProps = paragraph.alignment != DocxAlignment.LEFT ||
             paragraph.spaceBeforeTwips > 0 ||
             paragraph.spaceAfterTwips > 0 ||
-            paragraph.indentLeftTwips > 0 ||
+            paragraph.indentLeftTwips != 0 ||
             paragraph.firstLineIndentTwips != 0 ||
             paragraph.lineSpacingTwips > 0 ||
             paragraph.keepNext ||
@@ -558,9 +558,9 @@ object DocxWriter {
                     }
                     append("/>")
                 }
-                if (paragraph.indentLeftTwips > 0 || paragraph.firstLineIndentTwips != 0) {
+                if (paragraph.indentLeftTwips != 0 || paragraph.firstLineIndentTwips != 0) {
                     append("<w:ind")
-                    if (paragraph.indentLeftTwips > 0) {
+                    if (paragraph.indentLeftTwips != 0) {
                         append(" w:left=\"").append(paragraph.indentLeftTwips).append("\"")
                     }
                     if (paragraph.firstLineIndentTwips > 0) {

@@ -1375,6 +1375,37 @@ class DocxWriterTest {
         assertTrue("run tab missing: $runsXml", runsXml.contains("<w:tab/>"))
     }
 
+    @Test
+    fun writesNegativeIndentLeftTwips() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Offset cell")),
+                            indentLeftTwips = -240
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        val documentXml = String(documentBytes!!, Charsets.UTF_8)
+        val pPr = pPrXml(documentXml, "Offset cell</w:t>")
+        assertTrue(
+            "negative indent missing: $pPr",
+            pPr.contains("<w:ind w:left=\"-240\"/>")
+        )
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)

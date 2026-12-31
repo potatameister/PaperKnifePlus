@@ -1356,14 +1356,36 @@ class PdfPageLayoutTest {
         assertTrue("left column first paragraph missing", leftFirstParagraph != null)
         assertTrue("right column first paragraph missing", rightFirstParagraph != null)
         assertTrue(
-            "left column should not get huge cross-group gap: " +
+            "left column cross-group gap should be restored and bounded: " +
                 "${leftFirstParagraph!!.spaceBeforeTwips}",
-            leftFirstParagraph.spaceBeforeTwips <= 120
+            leftFirstParagraph.spaceBeforeTwips in 1..1440
         )
         assertTrue(
-            "right column should not get huge cross-group gap: " +
+            "right column cross-group gap should be restored and bounded: " +
                 "${rightFirstParagraph!!.spaceBeforeTwips}",
-            rightFirstParagraph.spaceBeforeTwips <= 120
+            rightFirstParagraph.spaceBeforeTwips in 1..1440
+        )
+    }
+
+    @Test
+    fun smallTableGapSplitsCellsIntoTabbedRow() {
+        val words = listOf(
+            word("Tag", 54f, 80f, 100f, fontSize = 9f),
+            word("Value", 92.5f, 150f, 100f, fontSize = 9f)
+        )
+
+        val paragraphs = PdfPageLayout.buildParagraphs(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight
+        )
+
+        assertEquals(1, paragraphs.size)
+        assertEquals("Tag\tValue", paragraphText(paragraphs[0]))
+        assertTrue(
+            "table split should define a tab stop",
+            paragraphs[0].tabStopsTwips.isNotEmpty()
         )
     }
 
@@ -1489,6 +1511,127 @@ class PdfPageLayoutTest {
             "expected no third ColumnsStart",
             1,
             columnStarts.count { it.columns.count == 2 }
+        )
+    }
+
+    @Test
+    fun transitiveNearSpanningCodeChainStaysSpan() {
+        val words = mutableListOf<PdfWord>()
+        words.add(
+            word(
+                "longCodeLineThatCrossesSplit()",
+                54f,
+                400f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Courier New"
+            )
+        )
+        words.add(
+            word(
+                "shortMiddleCode()",
+                54f,
+                280f,
+                120f,
+                fontSize = 9f,
+                fontFamily = "Courier New"
+            )
+        )
+        words.add(
+            word(
+                "shortTailCode()",
+                54f,
+                250f,
+                145f,
+                fontSize = 9f,
+                fontFamily = "Courier New"
+            )
+        )
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 200f + index * 10f
+            words.add(word(leftLabels[index], 54f, 293f, baseline))
+            words.add(word(rightLabels[index], 317f, 556f, baseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        assertTrue("two-column start missing", twoColumnStart > 1)
+        val spanText = blocks.subList(1, twoColumnStart)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString("\n") { paragraphText(it.paragraph) }
+        for (text in listOf(
+            "longCodeLineThatCrossesSplit()",
+            "shortMiddleCode()",
+            "shortTailCode()"
+        )) {
+            assertTrue("code line missing from span: $text", spanText.contains(text))
+        }
+        assertFalse("body text should not be in span", spanText.contains("Left one"))
+    }
+
+    @Test
+    fun monospaceSpanGapDoesNotAddSpaceBeforeColumns() {
+        val words = mutableListOf<PdfWord>()
+        words.add(
+            word(
+                "longCodeLineThatCrossesSplit()",
+                54f,
+                400f,
+                100f,
+                fontSize = 9f,
+                fontFamily = "Courier New"
+            )
+        )
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 200f + index * 10f
+            words.add(word(leftLabels[index], 54f, 293f, baseline))
+            words.add(word(rightLabels[index], 317f, 556f, baseline))
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val twoColumnStart = blocks.indexOfFirst {
+            it is DocxBlock.ColumnsStart && it.columns.count == 2
+        }
+        assertTrue("two-column start missing", twoColumnStart > 1)
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("column break missing", breakIndex > twoColumnStart)
+        val leftFirst = blocks.subList(twoColumnStart + 1, breakIndex)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Left one") }
+        val rightFirst = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Right one") }
+        assertTrue("left column first paragraph missing", leftFirst != null)
+        assertTrue("right column first paragraph missing", rightFirst != null)
+        assertEquals(
+            "monospace span should not add cross-group spacing",
+            0,
+            leftFirst!!.spaceBeforeTwips
+        )
+        assertEquals(
+            "monospace span should not add cross-group spacing",
+            0,
+            rightFirst!!.spaceBeforeTwips
         )
     }
 }

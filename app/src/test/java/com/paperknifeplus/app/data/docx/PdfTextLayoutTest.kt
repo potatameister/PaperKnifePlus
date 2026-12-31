@@ -141,7 +141,7 @@ class PdfTextLayoutTest {
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(
                 line("Intro text under a heading", 72f, 540f, 100f),
-                line("\u2022 First item", 72f, 150f, 112f),
+                line("\u2022 First item", 72f, 520f, 112f),
                 line("continuation of first item text", 92f, 360f, 124f)
             ),
             pageWidth,
@@ -163,6 +163,36 @@ class PdfTextLayoutTest {
         assertTrue(bullet.indentLeftTwips > 0)
         assertTrue(bullet.firstLineIndentTwips < 0)
         assertTrue(abs(bullet.firstLineIndentTwips) <= bullet.indentLeftTwips)
+    }
+
+    @Test
+    fun shortBulletLineSplitsFromFollowingIndentedParagraph() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("\u2022 The loop body is short.", 54f, 152f, 100f, fontSize = 9f),
+                line(
+                    "In this case, the VM will repeatedly pass the loop",
+                    63f,
+                    293f,
+                    110f,
+                    fontSize = 9f
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            293f
+        )
+
+        assertEquals(2, paragraphs.size)
+        assertTrue(
+            "first paragraph should be the short bullet",
+            paragraphText(paragraphs[0]).startsWith("\u2022 The loop body is short.")
+        )
+        assertTrue(
+            "second paragraph should be the following indented text",
+            paragraphText(paragraphs[1]).contains("In this case")
+        )
     }
 
     @Test

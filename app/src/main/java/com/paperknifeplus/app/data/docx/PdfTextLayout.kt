@@ -32,8 +32,9 @@ object PdfTextLayout {
     // 1-3 wrapped lines that otherwise overflow two-column pages (~15-23pt).
     // Source pitch 9.9626pt (199 twips) maps to 194 twips.
     private const val LINE_SPACING_TIGHTEN_FACTOR = 0.975f
-    private const val PARAGRAPH_GAP_FACTOR = 1.6f
+    private const val PARAGRAPH_GAP_FACTOR = 1.4f
     private const val MAX_INDENT_TWIPS = 2880
+    private const val MIN_TAB_INDENT_TWIPS = -720
     private const val MAX_SPACE_AFTER_TWIPS = 1440
     private const val MIN_EXTRA_SPACE_PT = 4f
     private const val CLOSING_PUNCTUATION = ".,;:!?)]}"
@@ -79,6 +80,7 @@ object PdfTextLayout {
         val lastBaseline: Float,
         val firstFontSize: Float,
         val lastFontSize: Float,
+        val dominantFontSize: Float = firstFontSize,
         val spaceAfterTwips: Int = 0,
         val lineSpacingTwips: Int = 0,
         val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT,
@@ -108,9 +110,21 @@ object PdfTextLayout {
             val gap = next.firstBaseline - current.lastBaseline
             val expected = max(current.lastFontSize, next.firstFontSize) * LINE_HEIGHT_FACTOR
             val extra = gap - expected
+            var spaceAfter = current.spaceAfterTwips
             if (extra > MIN_EXTRA_SPACE_PT) {
-                val twips = (extra * 20f).roundToInt().coerceIn(0, MAX_SPACE_AFTER_TWIPS)
-                drafts[index] = current.copy(spaceAfterTwips = twips)
+                spaceAfter = (extra * 20f).roundToInt().coerceIn(0, MAX_SPACE_AFTER_TWIPS)
+            }
+            if (current.alignment == DocxAlignment.CENTER &&
+                current.dominantFontSize > next.dominantFontSize * 1.15f
+            ) {
+                val compensation = (
+                    (current.dominantFontSize - next.dominantFontSize) * 1.2f * 20f
+                ).roundToInt()
+                spaceAfter = (spaceAfter + compensation)
+                    .coerceIn(0, MAX_SPACE_AFTER_TWIPS)
+            }
+            if (spaceAfter != current.spaceAfterTwips) {
+                drafts[index] = current.copy(spaceAfterTwips = spaceAfter)
             }
         }
 
@@ -235,11 +249,12 @@ object PdfTextLayout {
             explicitLeft.isFinite() && explicitRight.isFinite() &&
             explicitRight > explicitLeft
         ) {
-            val bodyRight = if (robustRight > bodyLeft) robustRight else explicitRight
+            val explicitBodyLeft = explicitLeft
+            val bodyRight = if (robustRight > explicitBodyLeft) robustRight else explicitRight
             return BodyBounds(
-                left = bodyLeft,
+                left = explicitBodyLeft,
                 right = bodyRight,
-                width = (bodyRight - bodyLeft).coerceAtLeast(1f),
+                width = (bodyRight - explicitBodyLeft).coerceAtLeast(1f),
                 pageCenter = (explicitLeft + explicitRight) / 2f,
                 pageWidthValid = true
             )
@@ -354,21 +369,17 @@ object PdfTextLayout {
 
         if (isCenteredContinuation(previous, current, body)) return false
 
-        val hangingContinuation = previous.isMarkerStart && current.left > previous.left + 2f
-
         val endsHyphen = previous.text.endsWith("-") || previous.text.endsWith("\u2011")
-        if (!endsHyphen && !hangingContinuation) {
-            val columnRightEdge = if (columnRightEdgePt != null &&
-                columnRightEdgePt.isFinite() &&
-                columnRightEdgePt > body.right
-            ) {
-                columnRightEdgePt
-            } else {
-                body.right
-            }
-            val shortThreshold = columnRightEdge - max(previous.fontSize * 2f, body.width * 0.12f)
-            if (previous.right < shortThreshold) return true
+        val columnRightEdge = if (columnRightEdgePt != null &&
+            columnRightEdgePt.isFinite() &&
+            columnRightEdgePt > body.right
+        ) {
+            columnRightEdgePt
+        } else {
+            body.right
         }
+        val shortThreshold = columnRightEdge - max(previous.fontSize * 2f, body.width * 0.12f)
+        if (!endsHyphen && previous.right < shortThreshold) return true
 
         val indentThreshold = max(6f, current.fontSize * 0.8f)
         val deltaThreshold = max(4f, current.fontSize * 0.5f)
@@ -420,6 +431,16 @@ object PdfTextLayout {
     private fun primaryRun(runs: List<DocxRun>): DocxRun? {
         if (runs.isEmpty()) return null
         return runs.firstOrNull { it.text.isNotBlank() } ?: runs.first()
+    }
+
+    private fun dominantFontSize(runs: List<DocxRun>, fallback: Float): Float {
+        val counts = LinkedHashMap<Float, Int>()
+        for (run in runs) {
+            if (run.text.isBlank()) continue
+            val size = run.sizePt?.takeIf { it.isFinite() && it > 0f } ?: fallback
+            counts[size] = (counts[size] ?: 0) + run.text.length
+        }
+        return counts.maxByOrNull { it.value }?.key ?: fallback
     }
 
     private fun dominantBold(runs: List<DocxRun>): Boolean {
@@ -489,7 +510,7 @@ object PdfTextLayout {
             val groupMinLeft = group.minOf { it.left }
             indentLeftTwips = ((groupMinLeft - body.left) * 20f)
                 .roundToInt()
-                .coerceIn(0, MAX_INDENT_TWIPS)
+                .coerceIn(MIN_TAB_INDENT_TWIPS, MAX_INDENT_TWIPS)
             firstLineIndentTwips = 0
         } else if (alignment == DocxAlignment.LEFT || alignment == DocxAlignment.JUSTIFY) {
             val first = group.first()
@@ -529,13 +550,17 @@ object PdfTextLayout {
             lastBaseline = lastLine.baseline,
             firstFontSize = firstLine.fontSize,
             lastFontSize = lastLine.fontSize,
-            lineSpacingTwips = computeLineSpacingTwips(group),
+            dominantFontSize = dominantFontSize(runs, firstLine.fontSize),
+            lineSpacingTwips = computeLineSpacingTwips(group, alignment),
             lineSpacingRule = DocxLineRule.EXACT,
             tabStopsTwips = tabStopsTwips
         )
     }
 
-    private fun computeLineSpacingTwips(group: List<Line>): Int {
+    private fun computeLineSpacingTwips(
+        group: List<Line>,
+        alignment: DocxAlignment
+    ): Int {
         if (group.size < 2) return 0
         val diffs = ArrayList<Float>(group.size - 1)
         for (index in 1 until group.size) {
@@ -555,7 +580,12 @@ object PdfTextLayout {
             (diffs[mid - 1] + diffs[mid]) / 2f
         }
         if (!pitch.isFinite() || pitch <= 0f) return 0
-        return (pitch * 20f * LINE_SPACING_TIGHTEN_FACTOR)
+        val factor = if (alignment == DocxAlignment.CENTER) {
+            1f
+        } else {
+            LINE_SPACING_TIGHTEN_FACTOR
+        }
+        return (pitch * 20f * factor)
             .roundToInt()
             .coerceIn(120, 960)
     }

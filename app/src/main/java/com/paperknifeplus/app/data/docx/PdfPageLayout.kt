@@ -81,6 +81,10 @@ object PdfPageLayout {
     private const val CHUNK_RECT_MAX_GAP_PT = 60f
     private const val RECT_BOUNDARY_BIAS_PT = 2.5f
     private const val MAX_CHUNK_RECT_SPACE_TWIPS = 720
+    private const val TEXT_BOUNDARY_MIN_GAP_PT = 8f
+    private const val TEXT_BOUNDARY_MAX_GAP_PT = 100f
+    private const val TEXT_BOUNDARY_MIN_EXTRA_PT = 8f
+    private const val MAX_TEXT_BOUNDARY_SPACE_TWIPS = 1440
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -164,7 +168,8 @@ object PdfPageLayout {
             val firstBaseline: Float,
             val lastBaseline: Float,
             val firstFontSize: Float,
-            val lastFontSize: Float
+            val lastFontSize: Float,
+            val containsMonospace: Boolean
         ) : ChunkSpan()
 
         data class Rect(
@@ -530,35 +535,50 @@ object PdfPageLayout {
         split: Float,
         bands: List<ClosedFloatingPointRange<Float>>
     ): Pair<List<Segment>, List<Segment>> {
-        val crossingSegments = segments.filter {
-            crossesColumnSplit(it.left, it.right, split)
+        val count = segments.size
+        val inBand = BooleanArray(count) { index ->
+            bands.isEmpty() || isInBands(segments[index].baseline, bands)
         }
-        val spanning = ArrayList<Segment>()
-        val nonSpanning = ArrayList<Segment>()
-        for (segment in segments) {
-            val crosses = crossesColumnSplit(segment.left, segment.right, split)
-            val inBand = bands.isEmpty() || isInBands(segment.baseline, bands)
-            val isSpanning = when {
-                crosses -> true
-                inBand -> false
-                else -> {
-                    val radius = nearSpanningRadius(segment.fontSize)
-                    crossingSegments.any { other ->
-                        other !== segment &&
-                            isVerticallyNear(
-                                segment.top,
-                                segment.bottom,
-                                other.top,
-                                other.bottom,
-                                radius
-                            )
+        val spanningFlags = BooleanArray(count)
+        for (index in 0 until count) {
+            val segment = segments[index]
+            if (crossesColumnSplit(segment.left, segment.right, split)) {
+                spanningFlags[index] = true
+            }
+        }
+        var changed = true
+        while (changed) {
+            changed = false
+            for (index in 0 until count) {
+                if (spanningFlags[index] || inBand[index]) continue
+                val segment = segments[index]
+                val radius = nearSpanningRadius(segment.fontSize)
+                for (otherIndex in 0 until count) {
+                    if (otherIndex == index) continue
+                    if (!spanningFlags[otherIndex] || inBand[otherIndex]) continue
+                    val other = segments[otherIndex]
+                    if (isVerticallyNear(
+                            segment.top,
+                            segment.bottom,
+                            other.top,
+                            other.bottom,
+                            radius
+                        )
+                    ) {
+                        spanningFlags[index] = true
+                        changed = true
+                        break
                     }
                 }
             }
-            if (isSpanning) {
-                spanning.add(segment)
+        }
+        val spanning = ArrayList<Segment>()
+        val nonSpanning = ArrayList<Segment>()
+        for (index in 0 until count) {
+            if (spanningFlags[index]) {
+                spanning.add(segments[index])
             } else {
-                nonSpanning.add(segment)
+                nonSpanning.add(segments[index])
             }
         }
         return spanning to nonSpanning
@@ -618,6 +638,8 @@ object PdfPageLayout {
     ): List<DocxBlock> {
         val layout = buildTwoColumnLayout(segments, figures, rules, split, bands)
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
+        val leftColumnRight = contentLeft + colWidthPt
+        val rightColumnLeft = contentRight - colWidthPt
         val blocks = ArrayList<DocxBlock>()
         var lastGroupSpan: ChunkSpan? = null
         for (band in layout.bands.indices) {
@@ -625,7 +647,7 @@ object PdfPageLayout {
             val col0 = buildFlowBlocksWithResult(
                 layout.bands[band][0],
                 contentLeft,
-                split,
+                leftColumnRight,
                 pageWidthPt,
                 pageHeightPt,
                 colWidthPt,
@@ -633,7 +655,7 @@ object PdfPageLayout {
             )
             val col1 = buildFlowBlocksWithResult(
                 layout.bands[band][1],
-                split,
+                rightColumnLeft,
                 contentRight,
                 pageWidthPt,
                 pageHeightPt,
@@ -675,6 +697,8 @@ object PdfPageLayout {
         val blocks = ArrayList<DocxBlock>()
         var currentColumns: Int? = null
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
+        val leftColumnRight = contentLeft + colWidthPt
+        val rightColumnLeft = contentRight - colWidthPt
         var lastGroupSpan: ChunkSpan? = null
 
         fun ensureColumns(count: Int) {
@@ -694,7 +718,7 @@ object PdfPageLayout {
             val col0 = buildFlowBlocksWithResult(
                 layout.bands[band][0],
                 contentLeft,
-                split,
+                leftColumnRight,
                 pageWidthPt,
                 pageHeightPt,
                 colWidthPt,
@@ -702,7 +726,7 @@ object PdfPageLayout {
             )
             val col1 = buildFlowBlocksWithResult(
                 layout.bands[band][1],
-                split,
+                rightColumnLeft,
                 contentRight,
                 pageWidthPt,
                 pageHeightPt,
@@ -975,7 +999,9 @@ object PdfPageLayout {
     }
 
     private fun boundarySpacingTwips(previous: ChunkSpan, next: ChunkSpan): Int {
-        if (previous is ChunkSpan.Text && next is ChunkSpan.Text) return 0
+        if (previous is ChunkSpan.Text && next is ChunkSpan.Text) {
+            return textBoundarySpacingTwips(previous, next)
+        }
         if (!previous.bottom.isFinite() || !next.top.isFinite()) return 0
         val rawGap = next.top - previous.bottom
         if (!rawGap.isFinite() || rawGap <= CHUNK_RECT_MIN_GAP_PT) return 0
@@ -984,6 +1010,24 @@ object PdfPageLayout {
         // source geometry; subtract it before converting the gap to spacing.
         val gap = max(0f, rawGap - RECT_BOUNDARY_BIAS_PT)
         return (gap * 20f).roundToInt().coerceIn(0, MAX_CHUNK_RECT_SPACE_TWIPS)
+    }
+
+    private fun textBoundarySpacingTwips(
+        previous: ChunkSpan.Text,
+        next: ChunkSpan.Text
+    ): Int {
+        if (previous.containsMonospace || next.containsMonospace) return 0
+        if (!previous.lastBaseline.isFinite() || !next.firstBaseline.isFinite()) return 0
+        val gap = next.firstBaseline - previous.lastBaseline
+        if (!gap.isFinite() || gap <= TEXT_BOUNDARY_MIN_GAP_PT ||
+            gap > TEXT_BOUNDARY_MAX_GAP_PT
+        ) {
+            return 0
+        }
+        val expected = max(previous.lastFontSize, next.firstFontSize) * LINE_HEIGHT_FACTOR
+        val extra = gap - expected
+        if (!extra.isFinite() || extra <= TEXT_BOUNDARY_MIN_EXTRA_PT) return 0
+        return (extra * 20f).roundToInt().coerceAtMost(MAX_TEXT_BOUNDARY_SPACE_TWIPS)
     }
 
     private fun applySpaceBefore(blocks: List<DocxBlock>, extraTwips: Int): List<DocxBlock> {
@@ -1026,13 +1070,17 @@ object PdfPageLayout {
         }
         val safeTop = if (top.isFinite()) top else firstBaseline - firstFontSize
         val safeBottom = if (bottom.isFinite()) bottom else lastBaseline
+        val containsMonospace = lines.any { line ->
+            line.runs.any { run -> isMonospaceRun(run) }
+        }
         return ChunkSpan.Text(
             top = safeTop,
             bottom = safeBottom,
             firstBaseline = firstBaseline,
             lastBaseline = lastBaseline,
             firstFontSize = firstFontSize,
-            lastFontSize = lastFontSize
+            lastFontSize = lastFontSize,
+            containsMonospace = containsMonospace
         )
     }
 
@@ -1367,7 +1415,7 @@ object PdfPageLayout {
 
         for (word in sorted) {
             if (rowWords.isNotEmpty()) {
-                val threshold = max(1.5f, 0.35f * max(word.fontSize, rowMaxFont))
+                val threshold = max(1.5f, 0.4f * max(word.fontSize, rowMaxFont))
                 if (abs(word.baseline - rowRefBaseline) > threshold) {
                     flushRow()
                 }
@@ -1463,7 +1511,7 @@ object PdfPageLayout {
         for (word in words) {
             if (segWords.isNotEmpty()) {
                 val gap = word.left - segRight
-                val threshold = max(10f, 1.5f * max(segMaxFont, word.fontSize))
+                val threshold = max(6f, 1.0f * max(segMaxFont, word.fontSize))
                 if (gap > threshold) flushSegment()
             }
             segWords.add(word)
@@ -1762,6 +1810,10 @@ object PdfPageLayout {
         bands: List<ClosedFloatingPointRange<Float>>
     ): List<FlowGroup> {
         val (spanning, nonSpanning) = classifySpanningSegments(segments, split, bands)
+        val spaceTwips = computeColumnSpaceTwips(segments, split, bands)
+        val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
+        val leftColumnRight = contentLeft + colWidthPt
+        val rightColumnLeft = contentRight - colWidthPt
 
         val spanGroups = buildSpanGroups(spanning)
         val spanBottoms = spanGroups.map { group ->
@@ -1791,8 +1843,8 @@ object PdfPageLayout {
                 val sorted = bandSegments.sortedWith(
                     compareBy<Segment> { it.top }.thenBy { it.left }
                 )
-                val leftBound = if (col == 0) contentLeft else split
-                val rightBound = if (col == 0) split else contentRight
+                val leftBound = if (col == 0) contentLeft else rightColumnLeft
+                val rightBound = if (col == 0) leftColumnRight else contentRight
                 flow.add(FlowGroup(sorted.map { it.toLine() }, leftBound, rightBound))
             }
             if (band < spanGroups.size) {
