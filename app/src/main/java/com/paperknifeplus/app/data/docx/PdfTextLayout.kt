@@ -45,6 +45,7 @@ object PdfTextLayout {
     private const val MONO_MIN_MAX_GAP_PT = 18f
     private const val HEADING_MAX_CHARS = 120
     private val NUMBERED_START = Regex("""^(\d+|[a-zA-Z])[.)]\s""")
+    private val REFERENCE_START = Regex("""^\[\d+\]\s""")
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -215,6 +216,15 @@ object PdfTextLayout {
         return NUMBERED_START.containsMatchIn(trimmed)
     }
 
+    private fun isReferenceStart(text: String): Boolean {
+        return REFERENCE_START.containsMatchIn(text.trim())
+    }
+
+    private fun isCaptionLeadingText(text: String): Boolean {
+        val trimmed = text.trim()
+        return trimmed.startsWith("Figure ") || trimmed.startsWith("Table ")
+    }
+
     private fun computeBody(
         lines: List<Line>,
         pageWidthPt: Float,
@@ -251,7 +261,11 @@ object PdfTextLayout {
             explicitRight > explicitLeft
         ) {
             val explicitBodyLeft = explicitLeft
-            val bodyRight = if (robustRight > explicitBodyLeft) robustRight else explicitRight
+            val bodyRight = when {
+                mostCommonRight != null && robustRight > explicitBodyLeft -> robustRight
+                explicitRight > explicitBodyLeft -> explicitRight
+                else -> robustRight
+            }
             return BodyBounds(
                 left = explicitBodyLeft,
                 right = bodyRight,
@@ -353,7 +367,15 @@ object PdfTextLayout {
         }
         if (previousMono != currentMono) return true
 
+        if (isReferenceStart(current.text)) return true
         if (current.isMarkerStart) return true
+        if (isReferenceStart(previous.text)) {
+            val indentedContinuation = current.left > previous.left + max(2f, current.fontSize * 0.3f) &&
+                current.left - body.left > max(6f, current.fontSize * 0.8f)
+            val endsHyphen = previous.text.endsWith("-") ||
+                previous.text.endsWith("\u2011")
+            if (indentedContinuation || endsHyphen) return false
+        }
 
         val gap = current.baseline - previous.baseline
         if (!gap.isFinite() || gap <= 0f) return true
@@ -537,13 +559,30 @@ object PdfTextLayout {
         }
 
         val tabStopsTwips = if (hasTabRows) {
-            tabOffsetsTwips.asSequence()
+            val computedStops = tabOffsetsTwips.asSequence()
                 .map { indentLeftTwips + it }
                 .filter { it > 0 }
                 .map { it.coerceAtMost(31680) }
                 .distinct()
                 .sorted()
-                .toList()
+                .toMutableList()
+            if (computedStops.isNotEmpty()) {
+                val columnWidthTwips = ((body.right - body.left) * 20f).roundToInt()
+                val lastSegment = group.last()
+                val lastWidthTwips = ((lastSegment.right - lastSegment.left) * 20f).roundToInt()
+                val maxLastStop = columnWidthTwips - lastWidthTwips - 2
+                if (maxLastStop > 0 && computedStops.last() > maxLastStop) {
+                    val previousStop = if (computedStops.size > 1) {
+                        computedStops[computedStops.lastIndex - 1]
+                    } else {
+                        0
+                    }
+                    if (maxLastStop > previousStop) {
+                        computedStops[computedStops.lastIndex] = maxLastStop
+                    }
+                }
+            }
+            computedStops
         } else {
             emptyList()
         }
@@ -553,14 +592,27 @@ object PdfTextLayout {
         val measuredLineSpacing = computeLineSpacingTwips(group)
         val lineSpacingTwips = if (hasTabRows && measuredLineSpacing <= 0) {
             val maxFontSize = group.maxOf { it.fontSize }
-            (maxFontSize * 1.107f * 20f * LINE_SPACING_FIT_FACTOR)
+            (maxFontSize * 1.107f * 20f)
                 .roundToInt()
                 .coerceIn(120, 960)
         } else {
             measuredLineSpacing
         }
+        val effectiveRuns = if (isCaptionLeadingText(firstLine.text)) {
+            runs.map { run ->
+                if (run.fontFamily?.trim() == "Times New Roman" &&
+                    run.charSpacingTwips != 0
+                ) {
+                    run.copy(charSpacingTwips = 0)
+                } else {
+                    run
+                }
+            }
+        } else {
+            runs
+        }
         return ParagraphDraft(
-            runs = runs,
+            runs = effectiveRuns,
             alignment = alignment,
             indentLeftTwips = indentLeftTwips,
             firstLineIndentTwips = firstLineIndentTwips,
@@ -568,7 +620,7 @@ object PdfTextLayout {
             lastBaseline = lastLine.baseline,
             firstFontSize = firstLine.fontSize,
             lastFontSize = lastLine.fontSize,
-            dominantFontSize = dominantFontSize(runs, firstLine.fontSize),
+            dominantFontSize = dominantFontSize(effectiveRuns, firstLine.fontSize),
             lineSpacingTwips = lineSpacingTwips,
             lineSpacingRule = DocxLineRule.EXACT,
             tabStopsTwips = tabStopsTwips
@@ -687,7 +739,8 @@ object PdfTextLayout {
             a.sizePt == b.sizePt &&
             a.fontFamily == b.fontFamily &&
             a.charSpacingTwips == b.charSpacingTwips &&
-            a.vertAlign == b.vertAlign
+            a.vertAlign == b.vertAlign &&
+            a.positionHalfPoints == b.positionHalfPoints
     }
 
     private fun computeAlignment(group: List<Line>, body: BodyBounds): DocxAlignment {
@@ -696,10 +749,15 @@ object PdfTextLayout {
 
         if (group.size == 1) {
             val line = group[0]
+            if (isReferenceStart(line.text)) return DocxAlignment.LEFT
             val center = (line.left + line.right) / 2f
             val leftInset = line.left - body.left
+            val rightInset = body.right - line.right
             val centerTol = max(3f, line.fontSize * 0.4f)
-            if (abs(center - body.pageCenter) <= centerTol && leftInset > tol) {
+            if (abs(center - body.pageCenter) <= centerTol &&
+                leftInset > tol &&
+                rightInset > tol
+            ) {
                 return DocxAlignment.CENTER
             }
             val rightNear = abs(body.right - line.right) <= tol
@@ -711,6 +769,7 @@ object PdfTextLayout {
         }
 
         if (group.any { isMonospaceLine(it) }) return DocxAlignment.LEFT
+        if (isReferenceStart(group.first().text)) return DocxAlignment.LEFT
 
         val leftSpread = group.maxOf { it.left } - group.minOf { it.left }
         val rightSpread = group.maxOf { it.right } - group.minOf { it.right }

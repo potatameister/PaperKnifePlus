@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class PdfTextLayoutTest {
 
@@ -20,14 +21,16 @@ class PdfTextLayoutTest {
         fontSize: Float = 11f,
         bold: Boolean = false,
         italic: Boolean = false,
-        fontFamily: String? = "Calibri"
+        fontFamily: String? = "Calibri",
+        charSpacingTwips: Int = 0
     ): PdfTextLine {
         val run = DocxRun(
             text = text,
             bold = bold,
             italic = italic,
             sizePt = fontSize,
-            fontFamily = fontFamily
+            fontFamily = fontFamily,
+            charSpacingTwips = charSpacingTwips
         )
         return PdfTextLine(
             runs = listOf(run),
@@ -842,7 +845,7 @@ class PdfTextLayoutTest {
             556f
         )
         assertEquals(1, ninePoint.size)
-        assertEquals(198, ninePoint[0].lineSpacingTwips)
+        assertEquals(199, ninePoint[0].lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, ninePoint[0].lineSpacingRule)
 
         val eightPoint = PdfTextLayout.buildParagraphs(
@@ -856,7 +859,7 @@ class PdfTextLayoutTest {
             556f
         )
         assertEquals(1, eightPoint.size)
-        assertEquals(176, eightPoint[0].lineSpacingTwips)
+        assertEquals(177, eightPoint[0].lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, eightPoint[0].lineSpacingRule)
     }
 
@@ -985,6 +988,165 @@ class PdfTextLayoutTest {
         assertTrue(
             "body to heading spaceAfter expected ~1110, was ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 1110) <= 30
+        )
+    }
+
+    @Test
+    fun referenceEntryKeepsContinuationWithHangingIndent() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "[2] Mozilla \u2014 Firefox web browser and Thunderbird email client -",
+                    58f,
+                    293.1f,
+                    164.4f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                ),
+                line(
+                    "http://www.mozilla.com.",
+                    70.765f,
+                    150.171f,
+                    173.37f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                ),
+                line(
+                    "[3] Another reference entry",
+                    58f,
+                    250f,
+                    181.9f,
+                    fontSize = 8f,
+                    fontFamily = "Times New Roman"
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            293.1f
+        )
+
+        assertEquals(2, paragraphs.size)
+        val ref = paragraphs[0]
+        assertEquals(DocxAlignment.LEFT, ref.alignment)
+        assertEquals(335, ref.indentLeftTwips)
+        assertTrue(
+            "hanging indent expected near -256, was ${ref.firstLineIndentTwips}",
+            abs(ref.firstLineIndentTwips + 256) <= 2
+        )
+        assertEquals(
+            "[2] Mozilla \u2014 Firefox web browser and Thunderbird email client -\n" +
+                "http://www.mozilla.com.",
+            paragraphText(ref)
+        )
+        val next = paragraphs[1]
+        assertTrue(paragraphText(next).startsWith("[3]"))
+        assertEquals(DocxAlignment.LEFT, next.alignment)
+    }
+
+    @Test
+    fun fullWidthLeftLineIsNotCentered() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(line("Full width body line at column edges", 58f, 293.1f, 100f, fontSize = 9f)),
+            pageWidth,
+            pageHeight,
+            54f,
+            293.1f
+        )
+
+        assertEquals(1, paragraphs.size)
+        assertEquals(DocxAlignment.LEFT, paragraphs[0].alignment)
+    }
+
+    @Test
+    fun captionRunsDropBodyTracking() {
+        val caption = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Figure 9. Example caption",
+                    72f,
+                    260f,
+                    100f,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman",
+                    charSpacingTwips = -6
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertEquals(0, caption.runs.first().charSpacingTwips)
+
+        val tableCaption = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Table 3. Example values",
+                    72f,
+                    260f,
+                    100f,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman",
+                    charSpacingTwips = -6
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertEquals(0, tableCaption.runs.first().charSpacingTwips)
+
+        val body = PdfTextLayout.buildParagraphs(
+            listOf(
+                line(
+                    "Normal body text without caption label",
+                    72f,
+                    300f,
+                    100f,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman",
+                    charSpacingTwips = -6
+                )
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        ).single()
+        assertEquals(-6, body.runs.first().charSpacingTwips)
+    }
+
+    @Test
+    fun tabRowLastStopClampedForTrailingHyphen() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("[4]", 58f, 72f, 100f, fontSize = 9f),
+                line("SpiderMonkey", 90f, 150f, 100f, fontSize = 9f),
+                line("(JavaScript-C)", 160f, 235f, 100f, fontSize = 9f),
+                line("Engine", 245f, 275f, 100f, fontSize = 9f),
+                line("-", 290.45f, 293.09f, 100f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            293.1f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        val columnWidthTwips = ((293.1f - 54f) * 20f).roundToInt()
+        val lastWidthTwips = ((293.09f - 290.45f) * 20f).roundToInt()
+        val lastStop = paragraph.tabStopsTwips.last()
+        assertTrue(
+            "last stop should be clamped to $columnWidthTwips - $lastWidthTwips - 2: $lastStop",
+            lastStop <= columnWidthTwips - lastWidthTwips - 2
+        )
+        assertTrue("tab stops must stay sorted", paragraph.tabStopsTwips == paragraph.tabStopsTwips.sorted())
+        assertTrue(
+            "tab stops must be distinct",
+            paragraph.tabStopsTwips.distinct().size == paragraph.tabStopsTwips.size
         )
     }
 

@@ -97,6 +97,8 @@ object PdfPageLayout {
     private const val TEXT_BOUNDARY_MIN_EXTRA_PT = 8f
     private const val MAX_TEXT_BOUNDARY_SPACE_TWIPS = 1440
     private const val MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS = 0
+    private const val SPAN_HEADING_MIN_SPACE_BEFORE_TWIPS = 1000
+    private const val SPAN_HEADING_MAX_LEADING_SPACE_TWIPS = 80
     private val CAPTION_REGEX = Regex(
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
@@ -654,6 +656,7 @@ object PdfPageLayout {
         val rightColumnLeft = contentRight - colWidthPt
         val blocks = ArrayList<DocxBlock>()
         var lastGroupSpan: ChunkSpan? = null
+        var lastSpanLastBlock: DocxBlock? = null
         for (band in layout.bands.indices) {
             val incomingSpan = lastGroupSpan
             val col0 = buildFlowBlocksWithResult(
@@ -677,9 +680,9 @@ object PdfPageLayout {
             if (col0.blocks.isNotEmpty() || col1.blocks.isNotEmpty()) {
                 blocks.addAll(col0.blocks)
                 blocks.addAll(
-                    capLeadingSpaceBefore(
+                    adjustRightColumnLeadingSpace(
                         col1.blocks,
-                        MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS
+                        lastSpanLastBlock
                     )
                 )
                 lastGroupSpan = laterChunkSpan(col0.lastSpan, col1.lastSpan)
@@ -696,6 +699,7 @@ object PdfPageLayout {
                 if (spanResult.blocks.isNotEmpty()) {
                     blocks.addAll(spanResult.blocks)
                     lastGroupSpan = spanResult.lastSpan ?: lastGroupSpan
+                    lastSpanLastBlock = spanResult.blocks.lastOrNull()
                 }
             }
         }
@@ -717,6 +721,7 @@ object PdfPageLayout {
         val leftColumnRight = contentLeft + colWidthPt
         val rightColumnLeft = contentRight - colWidthPt
         var lastGroupSpan: ChunkSpan? = null
+        var lastSpanLastBlock: DocxBlock? = null
 
         fun ensureColumns(count: Int) {
             if (currentColumns == count) return
@@ -756,9 +761,9 @@ object PdfPageLayout {
                 if (col1.blocks.isNotEmpty()) {
                     blocks.add(DocxBlock.ColumnBreak)
                     blocks.addAll(
-                        capLeadingSpaceBefore(
+                        adjustRightColumnLeadingSpace(
                             col1.blocks,
-                            MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS
+                            lastSpanLastBlock
                         )
                     )
                 }
@@ -777,6 +782,7 @@ object PdfPageLayout {
                     ensureColumns(1)
                     blocks.addAll(spanResult.blocks)
                     lastGroupSpan = spanResult.lastSpan ?: lastGroupSpan
+                    lastSpanLastBlock = spanResult.blocks.lastOrNull()
                 }
             }
         }
@@ -851,7 +857,30 @@ object PdfPageLayout {
             }
         }
         flushText()
-        return FlowBuildResult(applyCaptionKeepNext(blocks), lastSpan)
+        applyCaptionKeepNext(blocks)
+        applyCompactRuleFlags(blocks)
+        return FlowBuildResult(blocks, lastSpan)
+    }
+
+    private fun applyCompactRuleFlags(blocks: MutableList<DocxBlock>) {
+        for (index in blocks.indices) {
+            val rule = blocks[index] as? DocxBlock.Rule ?: continue
+            if (rule.compact) continue
+            val previous = blocks.getOrNull(index - 1)
+            val next = blocks.getOrNull(index + 1)
+            val previousTabbed = previous is DocxBlock.Paragraph &&
+                isTabbedRowParagraph(previous.paragraph)
+            val nextTabbed = next is DocxBlock.Paragraph &&
+                isTabbedRowParagraph(next.paragraph)
+            if (previousTabbed && nextTabbed) {
+                blocks[index] = rule.copy(compact = true, spaceBeforeTwips = 0)
+            }
+        }
+    }
+
+    private fun isTabbedRowParagraph(paragraph: DocxParagraph): Boolean {
+        return paragraph.tabStopsTwips.isNotEmpty() ||
+            paragraph.runs.any { it.text.contains('\t') }
     }
 
     private fun buildSpanBlocks(
@@ -1086,6 +1115,57 @@ object PdfPageLayout {
                     first.copy(spaceBeforeTwips = maxTwips)
                 }
             }
+            else -> first
+        }
+        if (updated === first) return blocks
+        val result = ArrayList<DocxBlock>(blocks.size)
+        result.add(updated)
+        for (index in 1 until blocks.size) result.add(blocks[index])
+        return result
+    }
+
+    private fun adjustRightColumnLeadingSpace(
+        col1Blocks: List<DocxBlock>,
+        spanLastBlock: DocxBlock?
+    ): List<DocxBlock> {
+        val headingGapTwips = headingColumnLeadingSpaceTwips(spanLastBlock, col1Blocks)
+        if (headingGapTwips > 0) {
+            return setFirstBlockSpaceBefore(col1Blocks, headingGapTwips)
+        }
+        return capLeadingSpaceBefore(col1Blocks, MAX_RIGHT_COLUMN_LEADING_SPACE_TWIPS)
+    }
+
+    private fun headingColumnLeadingSpaceTwips(
+        spanLastBlock: DocxBlock?,
+        col1Blocks: List<DocxBlock>
+    ): Int {
+        val spanParagraph = (spanLastBlock as? DocxBlock.Paragraph)?.paragraph ?: return 0
+        if (spanParagraph.spaceBeforeTwips < SPAN_HEADING_MIN_SPACE_BEFORE_TWIPS) return 0
+        val col1Paragraph = col1Blocks
+            .firstOrNull { it is DocxBlock.Paragraph } as? DocxBlock.Paragraph ?: return 0
+        val prevSize = spanParagraph.runs
+            .firstOrNull { it.text.isNotBlank() }?.sizePt ?: return 0
+        val nextSize = col1Paragraph.paragraph.runs
+            .firstOrNull { it.text.isNotBlank() }?.sizePt ?: return 0
+        if (!prevSize.isFinite() || !nextSize.isFinite() || nextSize <= 0f) return 0
+        if (prevSize <= nextSize + 0.5f) return 0
+        val gapPt = (prevSize * 1.104f) - (nextSize * 1.107f * 0.995f)
+        return (gapPt * 20f).roundToInt()
+            .coerceIn(0, SPAN_HEADING_MAX_LEADING_SPACE_TWIPS)
+    }
+
+    private fun setFirstBlockSpaceBefore(
+        blocks: List<DocxBlock>,
+        twips: Int
+    ): List<DocxBlock> {
+        if (blocks.isEmpty()) return blocks
+        val first = blocks[0]
+        val updated = when (first) {
+            is DocxBlock.Paragraph ->
+                DocxBlock.Paragraph(first.paragraph.copy(spaceBeforeTwips = twips))
+            is DocxBlock.Image ->
+                DocxBlock.Image(first.image.copy(spaceBeforeTwips = twips))
+            is DocxBlock.Rule -> first.copy(spaceBeforeTwips = twips)
             else -> first
         }
         if (updated === first) return blocks
@@ -1636,7 +1716,10 @@ object PdfPageLayout {
 
         for ((index, word) in words.withIndex()) {
             val run = tightenMonoRunForMixedRow(word.run, hasNonMonospace)
-                .copy(vertAlign = detectVertAlign(word, refBaseline, refFontSize))
+                .copy(
+                    vertAlign = null,
+                    positionHalfPoints = detectPositionHalfPoints(word, refBaseline, refFontSize)
+                )
             val runText = run.text
             if (index > 0 && textBuilder.isNotEmpty() && runText.isNotEmpty()) {
                 val prevChar = textBuilder.last()
@@ -1646,7 +1729,7 @@ object PdfPageLayout {
                     nextChar !in CLOSING_PUNCTUATION
                 ) {
                     val gap = word.left - words[index - 1].right
-                    val gluedSuperscript = run.vertAlign != null &&
+                    val gluedSuperscript = run.positionHalfPoints != null &&
                         gap < VERT_ALIGN_GLUE_GAP_PT
                     if (!gluedSuperscript) {
                         val spaceStyle = (if (isMonospaceRun(run) &&
@@ -1655,7 +1738,7 @@ object PdfPageLayout {
                             narrowSerifSpaceStyle(run)
                         } else {
                             run
-                        }).copy(vertAlign = null)
+                        }).copy(vertAlign = null, positionHalfPoints = null)
                         appendStyledText(runs, " ", spaceStyle)
                         textBuilder.append(' ')
                     }
@@ -1713,7 +1796,10 @@ object PdfPageLayout {
 
         for (word in sorted) {
             val run = tightenMonoRunForMixedRow(word.run, hasNonMonospace)
-                .copy(vertAlign = detectVertAlign(word, refBaseline, refFontSize))
+                .copy(
+                    vertAlign = null,
+                    positionHalfPoints = detectPositionHalfPoints(word, refBaseline, refFontSize)
+                )
             val runText = run.text
             if (runText.isEmpty()) continue
             val prevStyle = previousStyle
@@ -1731,7 +1817,7 @@ object PdfPageLayout {
                 } else {
                     effectiveFont * MONO_CHAR_WIDTH_FACTOR
                 }
-                val gluedSuperscript = run.vertAlign != null &&
+                val gluedSuperscript = run.positionHalfPoints != null &&
                     gap < VERT_ALIGN_GLUE_GAP_PT
                 val spaces = if (gap > 0.2f && !gluedSuperscript) {
                     (gap / charWidth).roundToInt().coerceAtLeast(1)
@@ -1744,7 +1830,7 @@ object PdfPageLayout {
                         narrowSerifSpaceStyle(prevStyle)
                     } else {
                         prevStyle
-                    }).copy(vertAlign = null)
+                    }).copy(vertAlign = null, positionHalfPoints = null)
                     appendStyledText(runs, spaceText, spaceStyle)
                     textBuilder.append(spaceText)
                 }
@@ -1836,11 +1922,11 @@ object PdfPageLayout {
         }
     }
 
-    private fun detectVertAlign(
+    private fun detectPositionHalfPoints(
         word: Word,
         refBaseline: Float,
         refFontSize: Float
-    ): DocxVertAlign? {
+    ): Int? {
         if (!word.fontSize.isFinite() || word.fontSize <= 0f) return null
         if (!refFontSize.isFinite() || refFontSize <= 0f) return null
         if (word.fontSize >= VERT_ALIGN_MAX_FONT_RATIO * refFontSize) return null
@@ -1851,8 +1937,8 @@ object PdfPageLayout {
             VERT_ALIGN_MIN_OFFSET_FONT_FACTOR * refFontSize
         )
         return when {
-            offset >= threshold -> DocxVertAlign.SUPERSCRIPT
-            -offset >= threshold -> DocxVertAlign.SUBSCRIPT
+            offset >= threshold -> (offset * 2f).roundToInt()
+            -offset >= threshold -> (offset * 2f).roundToInt()
             else -> null
         }
     }
@@ -1863,7 +1949,8 @@ object PdfPageLayout {
             a.sizePt == b.sizePt &&
             a.fontFamily == b.fontFamily &&
             a.charSpacingTwips == b.charSpacingTwips &&
-            a.vertAlign == b.vertAlign
+            a.vertAlign == b.vertAlign &&
+            a.positionHalfPoints == b.positionHalfPoints
     }
 
     private fun detectColumnSplit(

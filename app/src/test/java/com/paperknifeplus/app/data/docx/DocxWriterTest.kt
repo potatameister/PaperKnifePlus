@@ -1030,6 +1030,63 @@ class DocxWriterTest {
     }
 
     @Test
+    fun writesPositionHalfPointsBeforeSize() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(
+                                DocxRun(
+                                    text = "2",
+                                    sizePt = 6f,
+                                    positionHalfPoints = 8
+                                ),
+                                DocxRun(text = "plain", sizePt = 11f)
+                            )
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val positionIndex = documentXml.indexOf("<w:position w:val=\"8\"/>")
+        val sizeIndex = documentXml.indexOf("<w:sz w:val=\"12\"/>")
+        assertTrue("position missing: $documentXml", positionIndex >= 0)
+        assertTrue("sz missing: $documentXml", sizeIndex >= 0)
+        assertTrue("position must precede sz", positionIndex < sizeIndex)
+        assertTrue(
+            "position must be emitted before size: $documentXml",
+            documentXml.contains(
+                "<w:rPr><w:position w:val=\"8\"/>" +
+                    "<w:sz w:val=\"12\"/><w:szCs w:val=\"12\"/></w:rPr>"
+            )
+        )
+        assertTrue(
+            "plain run must not carry position: $documentXml",
+            documentXml.contains(
+                "<w:rPr><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>" +
+                    "<w:t xml:space=\"preserve\">plain</w:t>"
+            )
+        )
+        assertEquals(
+            1,
+            Regex("<w:position ").findAll(documentXml).count()
+        )
+    }
+
+    @Test
     fun writesKeepNextAndKeepLinesBeforeOtherPPrProperties() {
         val jpgBytes = byteArrayOf(
             0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
@@ -1470,6 +1527,98 @@ class DocxWriterTest {
         assertTrue(
             "negative indent missing: $pPr",
             pPr.contains("<w:ind w:left=\"-240\"/>")
+        )
+    }
+
+    @Test
+    fun writesHangingIndentForNegativeFirstLine() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    paragraphs = listOf(
+                        DocxParagraph(
+                            runs = listOf(DocxRun(text = "Reference entry")),
+                            indentLeftTwips = 335,
+                            firstLineIndentTwips = -256
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        assertTrue(
+            "hanging indent missing: $documentXml",
+            documentXml.contains("<w:ind w:left=\"335\" w:hanging=\"256\"/>")
+        )
+        assertFalse(
+            "negative firstLine must not be emitted: $documentXml",
+            documentXml.contains("w:firstLine=\"-")
+        )
+        assertFalse(
+            "firstLine attribute must not coexist with hanging: $documentXml",
+            documentXml.contains("w:firstLine=")
+        )
+    }
+
+    @Test
+    fun writesCompactRuleParagraph() {
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Rule(
+                            thicknessPt = 0.375f,
+                            spaceBeforeTwips = 10,
+                            compact = true
+                        ),
+                        DocxBlock.Rule(
+                            thicknessPt = 0.7f,
+                            spaceBeforeTwips = 120
+                        )
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentBytes = entries["word/document.xml"]
+        assertNotNull(documentBytes)
+        parseXml(documentBytes!!)
+        val documentXml = String(documentBytes, Charsets.UTF_8)
+        val compactXml = "<w:p><w:pPr><w:pBdr>" +
+            "<w:bottom w:val=\"single\" w:sz=\"3\" w:space=\"0\" w:color=\"auto\"/>" +
+            "</w:pBdr>" +
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
+            "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+            "</w:pPr></w:p>"
+        assertTrue(
+            "compact rule XML missing: $documentXml",
+            documentXml.contains(compactXml)
+        )
+        val defaultXml = "<w:p><w:pPr><w:pBdr>" +
+            "<w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"0\" w:color=\"auto\"/>" +
+            "</w:pBdr>" +
+            "<w:spacing w:before=\"120\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" +
+            "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+            "</w:pPr></w:p>"
+        assertTrue(
+            "default rule XML missing: $documentXml",
+            documentXml.contains(defaultXml)
         )
     }
 

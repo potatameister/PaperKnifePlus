@@ -12,7 +12,8 @@ data class DocxRun(
     val sizePt: Float? = null,
     val fontFamily: String? = null,
     val charSpacingTwips: Int = 0,
-    val vertAlign: DocxVertAlign? = null
+    val vertAlign: DocxVertAlign? = null,
+    val positionHalfPoints: Int? = null
 )
 
 enum class DocxVertAlign { SUPERSCRIPT, SUBSCRIPT }
@@ -59,7 +60,8 @@ sealed class DocxBlock {
         val thicknessPt: Float = 0.75f,
         val indentLeftTwips: Int = 0,
         val indentRightTwips: Int = 0,
-        val spaceBeforeTwips: Int = 0
+        val spaceBeforeTwips: Int = 0,
+        val compact: Boolean = false
     ) : DocxBlock()
     data class ColumnsStart(
         val columns: DocxColumns = DocxColumns(),
@@ -602,13 +604,15 @@ object DocxWriter {
         }
         val indentLeft = rule.indentLeftTwips.coerceAtLeast(0)
         val indentRight = rule.indentRightTwips.coerceAtLeast(0)
-        val before = rule.spaceBeforeTwips.coerceAtLeast(0)
+        val before = if (rule.compact) 0 else rule.spaceBeforeTwips.coerceAtLeast(0)
+        val line = if (rule.compact) 1 else 20
         return buildString {
             append("<w:p><w:pPr>")
             append("<w:pBdr><w:bottom w:val=\"single\" w:sz=\"").append(lineSize)
                 .append("\" w:space=\"0\" w:color=\"auto\"/></w:pBdr>")
             append("<w:spacing w:before=\"").append(before)
-                .append("\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>")
+                .append("\" w:after=\"0\" w:line=\"").append(line)
+                .append("\" w:lineRule=\"exact\"/>")
             if (indentLeft > 0 || indentRight > 0) {
                 append("<w:ind")
                 if (indentLeft > 0) {
@@ -626,9 +630,11 @@ object DocxWriter {
 
     private fun buildRun(run: DocxRun): String {
         val family = run.fontFamily?.trim()
+        val position = run.positionHalfPoints
+        val hasPosition = position != null && position != 0
         val hasProps = run.bold || run.italic || run.sizePt != null ||
             !family.isNullOrEmpty() || run.charSpacingTwips != 0 ||
-            run.vertAlign != null
+            run.vertAlign != null || hasPosition
         return buildString {
             append("<w:r>")
             if (hasProps) {
@@ -642,6 +648,9 @@ object DocxWriter {
                 if (run.italic) append("<w:i/>")
                 if (run.charSpacingTwips != 0) {
                     append("<w:spacing w:val=\"").append(run.charSpacingTwips).append("\"/>")
+                }
+                if (hasPosition && position != null) {
+                    append("<w:position w:val=\"").append(position).append("\"/>")
                 }
                 val size = run.sizePt
                 if (size != null && size > 0f) {

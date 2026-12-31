@@ -617,6 +617,7 @@ class PdfPageLayoutTest {
         assertTrue("rule thickness should be preserved", kotlin.math.abs(rule.thicknessPt - 0.7f) <= 0.001f)
         assertEquals(0, rule.indentLeftTwips)
         assertEquals(0, rule.indentRightTwips)
+        assertFalse("non-table rule should not be compact", rule.compact)
         val below = blocks[2]
         assertTrue("expected paragraph below rule", below is DocxBlock.Paragraph)
         assertTrue(
@@ -2048,13 +2049,17 @@ class PdfPageLayoutTest {
         assertTrue("expected marker before body: $joined", joined.contains("1 Body text"))
         val markerRun = runs.firstOrNull { it.text == "1" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(DocxVertAlign.SUPERSCRIPT, markerRun!!.vertAlign)
+        assertEquals(6, markerRun!!.positionHalfPoints)
+        assertNull(markerRun.vertAlign)
         val bodyRun = runs.firstOrNull { it.text.contains("Body text") }
         assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
         assertNull(bodyRun!!.vertAlign)
+        assertNull(bodyRun.positionHalfPoints)
         assertTrue(
             "non-marker runs must stay normal baseline",
-            runs.filter { it.text != "1" }.all { it.vertAlign == null }
+            runs.filter { it.text != "1" }.all {
+                it.vertAlign == null && it.positionHalfPoints == null
+            }
         )
     }
 
@@ -2075,15 +2080,20 @@ class PdfPageLayoutTest {
         assertTrue("expected body before marker: $joined", joined.contains("Body 2"))
         val markerRun = runs.firstOrNull { it.text == "2" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(DocxVertAlign.SUBSCRIPT, markerRun!!.vertAlign)
+        assertEquals(-6, markerRun!!.positionHalfPoints)
+        assertNull(markerRun.vertAlign)
         val bodyRun = runs.firstOrNull { it.text.contains("Body") }
         assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
         assertNull(bodyRun!!.vertAlign)
+        assertNull(bodyRun.positionHalfPoints)
         val spaceRuns = runs.filter { run ->
             run.text.isNotEmpty() && run.text.all { it == ' ' }
         }
         assertTrue("expected separate auto-space run: ${runs.map { it.text }}", spaceRuns.isNotEmpty())
-        assertTrue("auto-space must stay normal baseline", spaceRuns.all { it.vertAlign == null })
+        assertTrue(
+            "auto-space must stay normal baseline",
+            spaceRuns.all { it.vertAlign == null && it.positionHalfPoints == null }
+        )
     }
 
     @Test
@@ -2105,9 +2115,11 @@ class PdfPageLayoutTest {
         val bodyRun = runs.firstOrNull { it.text.contains("double.") }
         assertTrue("body run missing: ${runs.map { it.text }}", bodyRun != null)
         assertNull(bodyRun!!.vertAlign)
+        assertNull(bodyRun.positionHalfPoints)
         val markerRun = runs.firstOrNull { it.text == "1" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(DocxVertAlign.SUPERSCRIPT, markerRun!!.vertAlign)
+        assertEquals(8, markerRun!!.positionHalfPoints)
+        assertNull(markerRun.vertAlign)
         assertFalse("no space should be inserted", runs.any { it.text.contains(' ') })
     }
 
@@ -2128,12 +2140,104 @@ class PdfPageLayoutTest {
         val runs = paragraphs[0].runs
         val markerRun = runs.firstOrNull { it.text == "2" }
         assertTrue("marker run missing: ${runs.map { it.text }}", markerRun != null)
-        assertEquals(DocxVertAlign.SUPERSCRIPT, markerRun!!.vertAlign)
+        assertEquals(8, markerRun!!.positionHalfPoints)
+        assertNull(markerRun.vertAlign)
         val spaceRuns = runs.filter { run ->
             run.text.isNotEmpty() && run.text.all { it == ' ' }
         }
         assertTrue("expected separate auto-space run: ${runs.map { it.text }}", spaceRuns.isNotEmpty())
-        assertTrue("auto-space must stay normal baseline", spaceRuns.all { it.vertAlign == null })
+        assertTrue(
+            "auto-space must stay normal baseline",
+            spaceRuns.all { it.vertAlign == null && it.positionHalfPoints == null }
+        )
+    }
+
+    @Test
+    fun tableSeparatorRuleBetweenTabbedRowsIsCompact() {
+        val words = listOf(
+            word("Tag", 54f, 80f, 100f, fontSize = 9f),
+            word("Type", 140f, 180f, 100f, fontSize = 9f),
+            word("x", 54f, 60f, 125f, fontSize = 9f),
+            word("value", 140f, 190f, 125f, fontSize = 9f)
+        )
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 54f, top = 110f, right = 190f, bottom = 111f),
+            thicknessPt = 0.375f
+        )
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            rules = listOf(rule)
+        )
+        assertEquals(3, blocks.size)
+        val header = blocks[0] as DocxBlock.Paragraph
+        val ruleBlock = blocks[1] as DocxBlock.Rule
+        val row = blocks[2] as DocxBlock.Paragraph
+        assertTrue("header should be a tabbed row", header.paragraph.tabStopsTwips.isNotEmpty())
+        assertTrue("row should be a tabbed row", row.paragraph.tabStopsTwips.isNotEmpty())
+        assertTrue("table separator between tabbed rows should be compact", ruleBlock.compact)
+        assertEquals(0, ruleBlock.spaceBeforeTwips)
+    }
+
+    @Test
+    fun spanHeadingGivesRightColumnSmallLeadingSpace() {
+        val words = mutableListOf<PdfWord>()
+        words.add(word("Document Title", 150f, 460f, 60f, fontSize = 18f))
+        words.add(word("Author Name", 100f, 500f, 90f, fontSize = 11f))
+        words.add(word("author@example.com", 100f, 500f, 120f, fontSize = 9f))
+        words.add(word("Abstract", 54f, 500f, 190f, fontSize = 11f))
+        val leftLabels = listOf("Left one", "Left two", "Left three", "Left four")
+        val rightLabels = listOf("Right one", "Right two", "Right three", "Right four")
+        for (index in 0 until 4) {
+            val baseline = 210f + index * 10f
+            words.add(
+                word(
+                    leftLabels[index],
+                    54f,
+                    293f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+            words.add(
+                word(
+                    rightLabels[index],
+                    317f,
+                    556f,
+                    baseline,
+                    fontSize = 9f,
+                    fontFamily = "Times New Roman"
+                )
+            )
+        }
+
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val abstractParagraph = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).trim() == "Abstract" }
+        assertTrue("Abstract span heading missing", abstractParagraph != null)
+        assertTrue(
+            "Abstract heading should carry large spaceBefore: ${abstractParagraph!!.spaceBeforeTwips}",
+            abstractParagraph.spaceBeforeTwips >= 1000
+        )
+        val breakIndex = blocks.indexOfFirst { it is DocxBlock.ColumnBreak }
+        assertTrue("column break missing", breakIndex >= 0)
+        val rightFirst = blocks.subList(breakIndex + 1, blocks.size)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+            .firstOrNull { paragraphText(it).contains("Right one") }
+        assertTrue("right column first paragraph missing", rightFirst != null)
+        assertEquals(45, rightFirst!!.spaceBeforeTwips)
     }
 
     @Test
@@ -2152,6 +2256,10 @@ class PdfPageLayoutTest {
         val captionRun = runs.firstOrNull { it.text.contains("cap") }
         assertTrue("caption run missing: ${runs.map { it.text }}", captionRun != null)
         assertNull(captionRun!!.vertAlign)
-        assertTrue("same-baseline caption runs must stay normal", runs.all { it.vertAlign == null })
+        assertNull(captionRun.positionHalfPoints)
+        assertTrue(
+            "same-baseline caption runs must stay normal",
+            runs.all { it.vertAlign == null && it.positionHalfPoints == null }
+        )
     }
 }
