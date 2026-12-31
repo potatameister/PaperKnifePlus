@@ -91,7 +91,7 @@ class PdfFontStyleTest {
 
     @Test
     fun characterSpacingTwipsCalibratesSerifOnly() {
-        assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman"))
+        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Arial"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Courier New"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips(null))

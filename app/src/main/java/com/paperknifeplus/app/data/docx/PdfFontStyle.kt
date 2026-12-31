@@ -136,11 +136,12 @@ object PdfFontStyle {
 
     /**
      * Character spacing compensation in twips for the substituted DOCX font.
-     * Times New Roman is ~1.8% narrower than the PDF Nimbus Roman metrics it
-     * replaces, so tighten slightly; other families keep default spacing.
+     * Times New Roman is wider than the source serif metrics it replaces (and
+     * LiberationSerif metrics), so tighten by -6 twips (-0.3pt/char) to keep
+     * long lines within the column; other families keep default spacing.
      */
     fun characterSpacingTwips(fontFamily: String?): Int {
-        return if (fontFamily == "Times New Roman") -2 else 0
+        return if (fontFamily == "Times New Roman") -6 else 0
     }
 
     /**

@@ -29,6 +29,10 @@ object PdfTextLayout {
     private const val DEFAULT_FONT_SIZE = 11f
     private const val LINE_HEIGHT_FACTOR = 1.2f
     private const val PARAGRAPH_GAP_FACTOR = 1.4f
+    // ~1% fit margin on computed line pitch: keeps near-source spacing while
+    // preventing column spill from substituted font metrics.
+    private const val LINE_SPACING_FIT_FACTOR = 0.99f
+    private const val SINGLE_LINE_BODY_MAX_FONT_SIZE = 10.5f
     private const val MAX_INDENT_TWIPS = 2880
     private const val MIN_TAB_INDENT_TWIPS = -720
     private const val MAX_SPACE_AFTER_TWIPS = 1440
@@ -537,7 +541,7 @@ object PdfTextLayout {
         val measuredLineSpacing = computeLineSpacingTwips(group)
         val lineSpacingTwips = if (hasTabRows && measuredLineSpacing <= 0) {
             val maxFontSize = group.maxOf { it.fontSize }
-            (maxFontSize * 1.107f * 20f)
+            (maxFontSize * 1.107f * 20f * LINE_SPACING_FIT_FACTOR)
                 .roundToInt()
                 .coerceIn(120, 960)
         } else {
@@ -560,7 +564,18 @@ object PdfTextLayout {
     }
 
     private fun computeLineSpacingTwips(group: List<Line>): Int {
-        if (group.size < 2) return 0
+        if (group.size < 2) {
+            // Single-line body fragments/captions need explicit exact spacing so
+            // Word does not fall back to its larger default single-line pitch.
+            // Larger single-line headings/titles keep default spacing.
+            val maxFontSize = group.maxOf { it.fontSize }
+            if (maxFontSize <= SINGLE_LINE_BODY_MAX_FONT_SIZE) {
+                return (maxFontSize * 1.107f * 20f * LINE_SPACING_FIT_FACTOR)
+                    .roundToInt()
+                    .coerceIn(120, 960)
+            }
+            return 0
+        }
         val diffs = ArrayList<Float>(group.size - 1)
         for (index in 1 until group.size) {
             val previous = group[index - 1]
@@ -579,9 +594,9 @@ object PdfTextLayout {
             (diffs[mid - 1] + diffs[mid]) / 2f
         }
         if (!pitch.isFinite() || pitch <= 0f) return 0
-        // Preserve the true source line pitch (pt * 20 twips) verbatim so Word
-        // does not reflow lines into page overflow.
-        return (pitch * 20f)
+        // Keep near-source line pitch (pt * 20 twips) with a ~1% fit margin so
+        // Word does not reflow lines into page/column overflow.
+        return (pitch * 20f * LINE_SPACING_FIT_FACTOR)
             .roundToInt()
             .coerceIn(120, 960)
     }

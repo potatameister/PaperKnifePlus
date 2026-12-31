@@ -250,7 +250,7 @@ class PdfTextLayoutTest {
             "First line starts indented\nsecond continuation line\nlast short line",
             paragraphText(paragraph)
         )
-        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(198, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -286,14 +286,15 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        // 11pt source pitch = 220 twips, preserved verbatim.
-        assertEquals(220, paragraph.lineSpacingTwips)
+        // 11pt source pitch = 220 twips, with 1% fit margin = 217.8 -> 218.
+        assertEquals(218, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
     @Test
-    fun lineSpacingPreservesSourcePitchAs199Twips() {
-        // Two-column source pitch 9.9626pt = 199.252 twips, rounded to 199.
+    fun lineSpacingPreservesSourcePitchAs197Twips() {
+        // Two-column source pitch 9.9626pt = 199.252 twips, with 1% fit
+        // margin = 197.26, rounded to 197.
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(
                 line("Full width line one", 72f, 540f, 100f, fontSize = 9f),
@@ -306,7 +307,7 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        assertEquals(199, paragraph.lineSpacingTwips)
+        assertEquals(197, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -325,7 +326,7 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.LEFT, paragraph.alignment)
         assertEquals("int x = 0;\nreturn x;", paragraphText(paragraph))
-        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(198, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
         assertTrue(paragraph.runs.all { it.fontFamily == "Courier New" })
     }
@@ -517,8 +518,8 @@ class PdfTextLayoutTest {
             target.firstLineIndentTwips in 235..245
         )
         assertTrue(
-            "line spacing expected 200, was ${target.lineSpacingTwips}",
-            target.lineSpacingTwips == 200
+            "line spacing expected 198, was ${target.lineSpacingTwips}",
+            target.lineSpacingTwips == 198
         )
     }
 
@@ -683,7 +684,7 @@ class PdfTextLayoutTest {
             556f
         )
         assertEquals(1, ninePoint.size)
-        assertEquals(199, ninePoint[0].lineSpacingTwips)
+        assertEquals(197, ninePoint[0].lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, ninePoint[0].lineSpacingRule)
 
         val eightPoint = PdfTextLayout.buildParagraphs(
@@ -697,8 +698,32 @@ class PdfTextLayoutTest {
             556f
         )
         assertEquals(1, eightPoint.size)
-        assertEquals(177, eightPoint[0].lineSpacingTwips)
+        assertEquals(175, eightPoint[0].lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, eightPoint[0].lineSpacingRule)
+    }
+
+    @Test
+    fun singleLineBodyGetsExactFontPitchWithFitMargin() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(line("Caption fragment", 58f, 180f, 100f, fontSize = 9f)),
+            pageWidth,
+            pageHeight,
+            54f,
+            306f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        assertEquals(80, paragraph.indentLeftTwips)
+        assertEquals(197, paragraph.lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
+
+        val title = PdfTextLayout.buildParagraphs(
+            listOf(line("Chapter", 72f, 180f, 100f, fontSize = 14f)),
+            pageWidth,
+            pageHeight
+        ).single()
+        assertEquals(0, title.lineSpacingTwips)
     }
 
     @Test
