@@ -38,9 +38,12 @@ object PdfToDocx {
     private const val DEFAULT_PORTRAIT_HEIGHT_TWIPS = 15840
     private const val DEFAULT_MARGIN_TWIPS = 1440
     private const val MIN_MARGIN_TWIPS = 360
-    private const val MARGIN_SAMPLE_PAGES = 40
-    private const val PER_PAGE_MARGIN_OVERRIDE_PT = 6.5f
+    private const val MARGIN_SAMPLE_PAGES = 6
+    private const val PER_PAGE_MARGIN_SAMPLE_PAGES = 40
+    private const val PER_PAGE_MARGIN_OVERRIDE_PT = 10f
     private const val PER_PAGE_FOOTER_BAND_PT = 40f
+    private const val DENSE_BOTTOM_MARGIN_MIN_PT = 14f
+    private const val DENSE_BOTTOM_MARGIN_MIN_TWIPS = 280
     private const val SPARSE_PAGE_MAX_TEXT_CHARS = 60
     private const val TWIPS_PER_POINT = 20
 
@@ -296,9 +299,10 @@ object PdfToDocx {
         pageCount: Int
     ): MarginComputation {
         val sampleCount = minOf(pageCount, MARGIN_SAMPLE_PAGES)
+        val perPageSampleCount = minOf(pageCount, PER_PAGE_MARGIN_SAMPLE_PAGES)
         val samples = LinkedHashMap<PageKey, MutableList<MarginPoints>>()
         val perPageMargins = LinkedHashMap<Int, MarginPoints>()
-        for (pageIndex in 0 until sampleCount) {
+        for (pageIndex in 0 until perPageSampleCount) {
             val page = try {
                 document.getPage(pageIndex)
             } catch (e: Exception) {
@@ -322,14 +326,16 @@ object PdfToDocx {
                 // Use whatever words were collected before the failure.
             }
             val bounds = contentBounds(collector.words) ?: continue
-            val key = pageKey(pageWidthPt, pageHeightPt)
-            val sides = MarginPoints(
-                leftPt = bounds.leftPt,
-                rightPt = pageWidthPt - bounds.rightPt,
-                topPt = bounds.topPt,
-                bottomPt = pageHeightPt - bounds.bottomPt
-            )
-            samples.getOrPut(key) { ArrayList() }.add(sides)
+            if (pageIndex < sampleCount) {
+                val key = pageKey(pageWidthPt, pageHeightPt)
+                val sides = MarginPoints(
+                    leftPt = bounds.leftPt,
+                    rightPt = pageWidthPt - bounds.rightPt,
+                    topPt = bounds.topPt,
+                    bottomPt = pageHeightPt - bounds.bottomPt
+                )
+                samples.getOrPut(key) { ArrayList() }.add(sides)
+            }
             val horizontal = horizontalContentBounds(collector.words, pageHeightPt)
             val perPageLeft = horizontal?.first ?: bounds.leftPt
             val perPageRight = horizontal?.second ?: bounds.rightPt
@@ -418,14 +424,20 @@ object PdfToDocx {
                 height = sparseHeight
             )
 
-            // Dense groups gain ~7pt of usable height from the bottom so the
+            // Dense groups gain ~11pt of usable height from the bottom so the
             // page content shifts down ~5pt to match the source baselines;
             // sparse groups stay unchanged.
-            if (!sparseWidth && !sparseHeight) {
-                bottomPt = maxOf(18f, bottomPt - 7f)
+            val dense = !sparseWidth && !sparseHeight
+            if (dense) {
+                bottomPt = maxOf(DENSE_BOTTOM_MARGIN_MIN_PT, bottomPt - 11f)
                 if (topPt + bottomPt > pageHeightPt - 18f) {
                     bottomPt = maxOf(18f, pageHeightPt - 18f - topPt)
                 }
+            }
+            val bottomMinTwips = if (dense) {
+                DENSE_BOTTOM_MARGIN_MIN_TWIPS
+            } else {
+                MIN_MARGIN_TWIPS
             }
 
             result[key] = DocxMargins(
@@ -434,7 +446,7 @@ object PdfToDocx {
                 rightTwips = (rightPt * TWIPS_PER_POINT.toFloat()).roundToInt()
                     .coerceIn(MIN_MARGIN_TWIPS, maxHorizontal),
                 bottomTwips = (bottomPt * TWIPS_PER_POINT.toFloat()).roundToInt()
-                    .coerceIn(MIN_MARGIN_TWIPS, maxVertical),
+                    .coerceIn(bottomMinTwips, maxVertical),
                 leftTwips = (leftPt * TWIPS_PER_POINT.toFloat()).roundToInt()
                     .coerceIn(MIN_MARGIN_TWIPS, maxHorizontal)
             )
@@ -457,8 +469,6 @@ object PdfToDocx {
     ): DocxMargins {
         val pageMargins = computation.perPageMargins[pageIndex]
             ?: return groupMargins
-        val reference = computation.referenceMargins[key]
-            ?: return groupMargins
         val sparse = computation.sparseDimensions[key]
             ?: SparseDimensions(width = false, height = false)
         val pageWidthTwips = (widthPt * TWIPS_PER_POINT.toFloat()).roundToInt()
@@ -469,33 +479,38 @@ object PdfToDocx {
             .coerceAtLeast(MIN_MARGIN_TWIPS)
         val maxVertical = (pageHeightTwips - MIN_MARGIN_TWIPS)
             .coerceAtLeast(MIN_MARGIN_TWIPS)
+        val pageUsableWidth = widthPt - pageMargins.leftPt - pageMargins.rightPt
+        val pageUsableHeight = heightPt - pageMargins.topPt - pageMargins.bottomPt
+        val pageWidthSparse = !pageUsableWidth.isFinite() ||
+            pageUsableWidth < 0.6f * widthPt
+        val pageHeightSparse = !pageUsableHeight.isFinite() ||
+            pageUsableHeight < 0.6f * heightPt
+        val allowHorizontal = !sparse.width && !pageWidthSparse
+        val allowVertical = !sparse.height && !pageHeightSparse
+        val groupTopPt = groupMargins.topTwips / TWIPS_PER_POINT.toFloat()
+        val groupRightPt = groupMargins.rightTwips / TWIPS_PER_POINT.toFloat()
+        val groupLeftPt = groupMargins.leftTwips / TWIPS_PER_POINT.toFloat()
         return DocxMargins(
             topTwips = overrideSide(
                 pageMargins.topPt,
-                reference.topPt,
+                groupTopPt,
                 groupMargins.topTwips,
-                sparse.height,
+                allowVertical,
                 maxVertical
             ),
             rightTwips = overrideSide(
                 pageMargins.rightPt,
-                reference.rightPt,
+                groupRightPt,
                 groupMargins.rightTwips,
-                sparse.width,
+                allowHorizontal,
                 maxHorizontal
             ),
-            bottomTwips = overrideSide(
-                pageMargins.bottomPt,
-                reference.bottomPt,
-                groupMargins.bottomTwips,
-                sparse.height,
-                maxVertical
-            ),
+            bottomTwips = groupMargins.bottomTwips,
             leftTwips = overrideSide(
                 pageMargins.leftPt,
-                reference.leftPt,
+                groupLeftPt,
                 groupMargins.leftTwips,
-                sparse.width,
+                allowHorizontal,
                 maxHorizontal
             )
         )
@@ -503,14 +518,14 @@ object PdfToDocx {
 
     private fun overrideSide(
         pagePt: Float,
-        referencePt: Float,
+        groupPt: Float,
         groupTwips: Int,
-        sparse: Boolean,
+        allowOverride: Boolean,
         maxTwips: Int
     ): Int {
-        if (sparse) return groupTwips
-        if (!pagePt.isFinite() || !referencePt.isFinite()) return groupTwips
-        if (abs(pagePt - referencePt) <= PER_PAGE_MARGIN_OVERRIDE_PT) return groupTwips
+        if (!allowOverride) return groupTwips
+        if (!pagePt.isFinite() || !groupPt.isFinite()) return groupTwips
+        if (abs(pagePt - groupPt) <= PER_PAGE_MARGIN_OVERRIDE_PT) return groupTwips
         return (pagePt * TWIPS_PER_POINT.toFloat()).roundToInt()
             .coerceIn(MIN_MARGIN_TWIPS, maxTwips)
     }
