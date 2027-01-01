@@ -63,8 +63,14 @@ object PdfToDocx {
     // Headroom kept when relaxing the bottom margin of a page whose fixed
     // height table row (column table) cannot shrink any further because of the
     // 1.15x font line-pitch floor.
-    private const val TABLE_PAGE_FIT_SLACK_TWIPS = 250
-    private const val MIN_FITTED_BOTTOM_MARGIN_TWIPS = 360
+    private const val TABLE_PAGE_FIT_SLACK_TWIPS = 700
+    private const val MIN_FITTED_BOTTOM_MARGIN_TWIPS = 288
+    // Reflowed prose at Times metrics wraps a few percent more lines than the
+    // justified TeX source (whose spaces shrink); widening both columns of a
+    // column-table page (by trimming the side margins) brings the engine wrap
+    // back to the source line count.
+    private const val COLUMN_TABLE_WIDEN_TWIPS = 150
+    private const val MIN_SIDE_MARGIN_TWIPS = 360
 
     private data class FurnitureLine(
         val words: List<PdfWord>,
@@ -196,6 +202,7 @@ object PdfToDocx {
 
         val pages = ArrayList<DocxPage>(pageCount)
         val pageDecoratives = ArrayList<List<PdfFigureRegion>>(pageCount)
+        var relaxedTablePageMargin = false
         for (pageIndex in 0 until pageCount) {
             val page = try {
                 document.getPage(pageIndex)
@@ -352,13 +359,19 @@ object PdfToDocx {
             val fittedBlocks = shrinkOversizedTableRows(normalizedBlocks, pageSetup)
             val docsSafeBlocks = convertTableExactLineSpacingForDocs(fittedBlocks)
             val roomyPageSetup = relaxBottomMarginForFixedTableRows(docsSafeBlocks, pageSetup)
+            if (roomyPageSetup != pageSetup) relaxedTablePageMargin = true
             pages.add(DocxPage(blocks = docsSafeBlocks, pageSetup = roomyPageSetup))
             pageDecoratives.add(decorativeRegions)
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
 
+        val widenedPages = if (relaxedTablePageMargin) {
+            widenColumnTablePages(pages)
+        } else {
+            pages
+        }
         val pagesWithFurniture = assignSectionFurniture(
-            normalizePageColumns(normalizeRelaxedBottomMargins(pages)),
+            normalizePageColumns(normalizeRelaxedBottomMargins(widenedPages)),
             pageDecoratives,
             furniture
         )
@@ -736,6 +749,98 @@ object PdfToDocx {
         return pageSetup.copy(
             margins = pageSetup.margins.copy(bottomTwips = newBottom)
         )
+    }
+
+    /**
+     * When a column-table page needed bottom margin relief, reflowed prose at
+     * Times metrics still wraps a few percent more lines than the justified
+     * source. Each column table gains [COLUMN_TABLE_WIDEN_TWIPS] per column,
+     * paid for by trimming both side margins by the same amount, so the outer
+     * text block stays symmetric and the engine wraps back to source line
+     * counts. Pages whose side margins cannot shrink are left unchanged.
+     */
+    private fun widenColumnTablePages(pages: List<DocxPage>): List<DocxPage> {
+        val result = ArrayList<DocxPage>(pages.size)
+        for (page in pages) {
+            val setup = page.pageSetup
+            if (setup == null || !hasReflowedColumnTable(page.blocks)) {
+                result.add(page)
+                continue
+            }
+            val margins = setup.margins
+            if (margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS < MIN_SIDE_MARGIN_TWIPS ||
+                margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS < MIN_SIDE_MARGIN_TWIPS
+            ) {
+                result.add(page)
+                continue
+            }
+            val widenedBlocks = page.blocks.map { block ->
+                if (isColumnTable(block)) {
+                    widenColumnTable(block as DocxBlock.Table)
+                } else {
+                    block
+                }
+            }
+            result.add(
+                page.copy(
+                    blocks = widenedBlocks,
+                    pageSetup = setup.copy(
+                        margins = margins.copy(
+                            leftTwips = margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS,
+                            rightTwips = margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS
+                        )
+                    )
+                )
+            )
+        }
+        return result
+    }
+
+    private fun hasReflowedColumnTable(blocks: List<DocxBlock>): Boolean {
+        return blocks.any { block ->
+            if (!isColumnTable(block)) return@any false
+            val table = block as DocxBlock.Table
+            table.rows.any { row ->
+                row.cells.any { cell ->
+                    cell.blocks.any { cellBlock ->
+                        cellBlock is DocxBlock.Paragraph &&
+                            cellBlock.paragraph.wrappedLineCount > 0
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isColumnTable(block: DocxBlock): Boolean {
+        if (block !is DocxBlock.Table) return false
+        val grid = block.columnWidthsTwips
+        return grid.size == 3 && grid[0] == grid[2] && grid[1] > 0 && block.rows.size == 1
+    }
+
+    private fun widenColumnTable(table: DocxBlock.Table): DocxBlock.Table {
+        val grid = table.columnWidthsTwips
+        val widenedGrid = listOf(
+            grid[0] + COLUMN_TABLE_WIDEN_TWIPS,
+            grid[1],
+            grid[2] + COLUMN_TABLE_WIDEN_TWIPS
+        )
+        val rows = table.rows.map { row ->
+            row.copy(
+                cells = row.cells.mapIndexed { index, cell ->
+                    val targetWidth = when (index) {
+                        0 -> widenedGrid[0]
+                        2 -> widenedGrid[2]
+                        else -> cell.widthTwips
+                    }
+                    if (targetWidth != cell.widthTwips) {
+                        cell.copy(widthTwips = targetWidth)
+                    } else {
+                        cell
+                    }
+                }
+            )
+        }
+        return table.copy(columnWidthsTwips = widenedGrid, rows = rows)
     }
 
     /**

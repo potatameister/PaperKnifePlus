@@ -2326,7 +2326,7 @@ class PdfPageLayoutTest {
         val spaceAfter = paragraphs[0].spaceAfterTwips
         assertTrue(
             "space after should reflect 16.18pt baseline gap: $spaceAfter",
-            kotlin.math.abs(spaceAfter - 126) <= 4
+            kotlin.math.abs(spaceAfter - 117) <= 4
         )
     }
 

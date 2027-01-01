@@ -48,9 +48,10 @@ object PdfTextLayout {
     private const val MONO_MIN_FONT_SIZE = 4f
     private const val MONO_MAX_PITCH_FACTOR = 2.2f
     private const val MONO_MIN_MAX_GAP_PT = 18f
-    // Google Docs clamps exact/auto line pitch below 1.15x the font size up to
-    // 1.15em, so reflowed prose is pinned to at least this pitch (in twips,
-    // 1.15 * 20 = 23 per point) to render the same height in every engine.
+    // Google Docs clamps line pitch below 1.15x the font size up to single
+    // spacing, so every positive exact pitch is pinned to at least this value
+    // (in twips, 1.15 * 20 = 23 per point) to render the same height in
+    // LibreOffice and Google Docs.
     private const val PROSE_MIN_PITCH_TWIPS_PER_POINT = 23f
     private const val CODE_BLOCK_LEADING_SPACES = 2
     private const val HEADING_MAX_CHARS = 120
@@ -794,8 +795,8 @@ object PdfTextLayout {
             hasTabRows -> tabbedRowSpacingTwips(maxFontSize, sourcePitchRatio)
             else -> 0
         }
-        val effectiveLineSpacingTwips = if (reflowProse) {
-            maxOf(lineSpacingTwips, proseMinLinePitchTwips(group, maxFontSize))
+        val effectiveLineSpacingTwips = if (lineSpacingTwips > 0) {
+            maxOf(lineSpacingTwips, linePitchFloorTwips(group, maxFontSize))
         } else {
             lineSpacingTwips
         }
@@ -881,7 +882,7 @@ object PdfTextLayout {
         appendTextWithStyle(target, " ", nextRun)
     }
 
-    private fun proseMinLinePitchTwips(group: List<Line>, fallbackFontSize: Float): Int {
+    private fun linePitchFloorTwips(group: List<Line>, fallbackFontSize: Float): Int {
         val runFontSize = group.asSequence()
             .flatMap { it.runs.asSequence() }
             .mapNotNull { it.sizePt }

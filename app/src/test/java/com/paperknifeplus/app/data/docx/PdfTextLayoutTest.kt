@@ -140,7 +140,7 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.CENTER, paragraphs[0].alignment)
         assertEquals(404, paragraphs[0].lineSpacingTwips)
         assertEquals(262, paragraphs[1].lineSpacingTwips)
-        assertEquals(155, paragraphs[2].lineSpacingTwips)
+        assertEquals(161, paragraphs[2].lineSpacingTwips)
         assertTrue(
             "title spaceAfter should be base gap only: ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 458) <= 15
@@ -410,7 +410,7 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.LEFT, paragraph.alignment)
         assertEquals("int x = 0;\nreturn x;", paragraphText(paragraph))
-        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(207, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
         assertTrue(paragraph.runs.all { it.fontFamily == "Courier New" })
     }
@@ -860,7 +860,7 @@ class PdfTextLayoutTest {
             556f
         )
         assertEquals(1, ninePoint.size)
-        assertEquals(199, ninePoint[0].lineSpacingTwips)
+        assertEquals(207, ninePoint[0].lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, ninePoint[0].lineSpacingRule)
 
         val eightPoint = PdfTextLayout.buildParagraphs(
@@ -874,7 +874,7 @@ class PdfTextLayoutTest {
             556f
         )
         assertEquals(1, eightPoint.size)
-        assertEquals(177, eightPoint[0].lineSpacingTwips)
+        assertEquals(184, eightPoint[0].lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, eightPoint[0].lineSpacingRule)
     }
 
@@ -891,7 +891,7 @@ class PdfTextLayoutTest {
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
         assertEquals(80, paragraph.indentLeftTwips)
-        assertEquals(199, paragraph.lineSpacingTwips)
+        assertEquals(207, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
 
         val title = PdfTextLayout.buildParagraphs(
@@ -1122,7 +1122,7 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.LEFT, ref.alignment)
         assertEquals(335, ref.indentLeftTwips)
         assertEquals(-256, ref.firstLineIndentTwips)
-        assertEquals(179, ref.lineSpacingTwips)
+        assertEquals(184, ref.lineSpacingTwips)
         assertTrue(
             "expected three tab stops near 1971/3585/4725, was ${ref.tabStopsTwips}",
             ref.tabStopsTwips.size == 3 &&
@@ -1476,7 +1476,7 @@ class PdfTextLayoutTest {
         assertEquals(207, paragraphs[1].lineSpacingTwips)
         // Ratio comes only from the 9pt left body (199 / 180), not the centered
         // 16pt title (404 / 320): 1.1056 * 10 * 20 -> 221 twips.
-        assertEquals(221, paragraphs[2].lineSpacingTwips)
+        assertEquals(230, paragraphs[2].lineSpacingTwips)
     }
 
     @Test
@@ -1741,7 +1741,7 @@ class PdfTextLayoutTest {
         assertEquals(4, paragraphs.size)
         assertEquals(257, paragraphs[0].lineSpacingTwips)
         assertEquals("bold 11pt heading keeps auto spacing", 0, paragraphs[1].lineSpacingTwips)
-        assertEquals("bold 9pt note keeps fallback pitch", 199, paragraphs[2].lineSpacingTwips)
+        assertEquals("bold 9pt note keeps fallback pitch", 207, paragraphs[2].lineSpacingTwips)
         assertEquals("regular 10.5pt keeps ratio pitch", 245, paragraphs[3].lineSpacingTwips)
     }
 
