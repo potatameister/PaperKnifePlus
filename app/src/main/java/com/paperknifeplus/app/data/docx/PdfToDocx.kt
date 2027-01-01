@@ -80,6 +80,7 @@ object PdfToDocx {
     private const val FORM_CLIP_EPSILON_PT = 0.5f
     private const val SLIDE_PAGE_ASPECT_THRESHOLD = 1.3f
     private const val SLIDE_FIT_SAFETY_TWIPS = 450
+    private const val ANCHOR_MIN_HEIGHT_FRACTION = 0.10f
     private const val ANCHOR_LARGE_HEIGHT_FRACTION = 0.25f
     private const val ANCHOR_LARGE_WIDTH_FRACTION = 0.25f
     private const val ANCHOR_WIDE_BOTTOM_WIDTH_FRACTION = 0.75f
@@ -482,7 +483,7 @@ object PdfToDocx {
             var normalizedBlocks = normalizeTableGridWidths(anchoredBlocks, pageSetup)
             val guardWidensColumns =
                 hasReflowedColumnTable(normalizedBlocks) && canWidenColumns
-            if (hasOversizedColumnTableRow(
+            if (slideLike && hasOversizedColumnTableRow(
                     normalizedBlocks,
                     relaxedUsableHeight,
                     contentWidthTwips,
@@ -2667,8 +2668,9 @@ object PdfToDocx {
         if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) {
             return false
         }
-        val large = height >= ANCHOR_LARGE_HEIGHT_FRACTION * pageHeightPt ||
-            width >= ANCHOR_LARGE_WIDTH_FRACTION * pageWidthPt
+        val large = height >= ANCHOR_MIN_HEIGHT_FRACTION * pageHeightPt &&
+            (height >= ANCHOR_LARGE_HEIGHT_FRACTION * pageHeightPt ||
+                width >= ANCHOR_LARGE_WIDTH_FRACTION * pageWidthPt)
         if (!large) return false
         if (hasSideBySideWords(rect, words)) return true
         return width >= ANCHOR_WIDE_BOTTOM_WIDTH_FRACTION * pageWidthPt &&
