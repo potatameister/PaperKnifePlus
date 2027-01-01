@@ -1021,16 +1021,103 @@ object PdfToDocx {
                     .coerceAtLeast(0)
             }
 
-            val footerItems = ArrayList<Pair<FurnitureLine, DocxParagraph>>()
             val includePageNumber = pageNumberOccurrences.isNotEmpty() &&
                 (pageCount == 1 || pageNumberOccurrences.size * 2 >= pageCount)
             val includeFooterText = footerTextOccurrences.isNotEmpty() &&
                 (pageCount == 1 || footerTextOccurrences.size * 2 >= pageCount)
-            if (includePageNumber) {
-                val line = pageNumberOccurrences.first().second
-                footerItems.add(
-                    line to buildFurnitureParagraph(
-                        line,
+            val pageNumberOccurrence = if (includePageNumber) {
+                pageNumberOccurrences.first().second
+            } else {
+                null
+            }
+            val footerTextOccurrence = if (includeFooterText) {
+                footerTextOccurrences.first().second
+            } else {
+                null
+            }
+            val footerParagraphs = ArrayList<DocxParagraph>()
+            var footerLastLine: FurnitureLine? = null
+            if (pageNumberOccurrence != null && footerTextOccurrence != null) {
+                val pageNumberParagraph = buildFurnitureParagraph(
+                    pageNumberOccurrence,
+                    widthPt,
+                    heightPt,
+                    bodyLeftPt,
+                    forceRight = true,
+                    pageField = true
+                )
+                val footerTextParagraph = buildFurnitureParagraph(
+                    footerTextOccurrence,
+                    widthPt,
+                    heightPt,
+                    bodyLeftPt,
+                    forceRight = false,
+                    pageField = false
+                )
+                val raiseHalfPoints = (
+                    (footerTextOccurrence.baselineY - pageNumberOccurrence.baselineY) * 2f
+                    ).roundToInt().coerceAtLeast(0)
+                val indentTwips = (
+                    (footerTextOccurrence.leftPt - bodyLeftPt) * TWIPS_PER_POINT
+                    ).roundToInt().coerceAtLeast(0)
+                val contentWidthTwips = (
+                    setup.pageWidthTwips - setup.margins.leftTwips - setup.margins.rightTwips
+                    ).coerceAtLeast(1)
+                val footerStyleRun = footerTextParagraph.runs
+                    .firstOrNull { it.text.isNotBlank() }
+                    ?: footerTextParagraph.runs.firstOrNull()
+                    ?: DocxRun(text = "")
+                val runs = ArrayList<DocxRun>()
+                if (indentTwips > 0) {
+                    runs.add(
+                        footerStyleRun.copy(
+                            text = "\t",
+                            fieldCode = null,
+                            positionHalfPoints = null
+                        )
+                    )
+                }
+                for (run in footerTextParagraph.runs) {
+                    if (run.text.isNotEmpty()) {
+                        runs.add(run.copy(fieldCode = null, positionHalfPoints = null))
+                    }
+                }
+                runs.add(
+                    footerStyleRun.copy(
+                        text = "\t",
+                        fieldCode = null,
+                        positionHalfPoints = null
+                    )
+                )
+                for (run in pageNumberParagraph.runs) {
+                    if (run.text.isNotBlank() || run.fieldCode != null) {
+                        val existingPosition = run.positionHalfPoints ?: 0
+                        runs.add(
+                            run.copy(positionHalfPoints = existingPosition + raiseHalfPoints)
+                        )
+                    }
+                }
+                footerParagraphs.add(
+                    footerTextParagraph.copy(
+                        runs = runs,
+                        alignment = DocxAlignment.LEFT,
+                        indentLeftTwips = 0,
+                        firstLineIndentTwips = 0,
+                        tabStopsTwips = if (indentTwips > 0) listOf(indentTwips) else emptyList(),
+                        rightTabStopsTwips = listOf(contentWidthTwips),
+                        spaceBeforeTwips = 0,
+                        spaceAfterTwips = 0,
+                        lineSpacingTwips = footerTextParagraph.lineSpacingTwips,
+                        lineSpacingRule = DocxLineRule.EXACT,
+                        keepNext = false,
+                        keepLines = false
+                    )
+                )
+                footerLastLine = footerTextOccurrence
+            } else if (pageNumberOccurrence != null) {
+                footerParagraphs.add(
+                    buildFurnitureParagraph(
+                        pageNumberOccurrence,
                         widthPt,
                         heightPt,
                         bodyLeftPt,
@@ -1038,12 +1125,11 @@ object PdfToDocx {
                         pageField = true
                     )
                 )
-            }
-            if (includeFooterText) {
-                val line = footerTextOccurrences.first().second
-                footerItems.add(
-                    line to buildFurnitureParagraph(
-                        line,
+                footerLastLine = pageNumberOccurrence
+            } else if (footerTextOccurrence != null) {
+                footerParagraphs.add(
+                    buildFurnitureParagraph(
+                        footerTextOccurrence,
                         widthPt,
                         heightPt,
                         bodyLeftPt,
@@ -1051,31 +1137,12 @@ object PdfToDocx {
                         pageField = false
                     )
                 )
-            }
-            footerItems.sortBy { it.first.baselineY }
-            val footerParagraphs = ArrayList<DocxParagraph>(footerItems.size)
-            for (index in footerItems.indices) {
-                val (line, paragraph) = footerItems[index]
-                var spaceAfter = 0
-                if (index + 1 < footerItems.size) {
-                    val nextLine = footerItems[index + 1].first
-                    val deltaTwips = ((nextLine.baselineY - line.baselineY) * TWIPS_PER_POINT)
-                        .roundToInt()
-                    val ascentDeltaTwips = (
-                        FURNITURE_ASCENT_FACTOR *
-                            (furnitureFontSize(nextLine) - furnitureFontSize(line)) *
-                            TWIPS_PER_POINT
-                        ).roundToInt()
-                    spaceAfter = (deltaTwips - paragraph.lineSpacingTwips - ascentDeltaTwips)
-                        .coerceAtLeast(0)
-                }
-                footerParagraphs.add(paragraph.copy(spaceAfterTwips = spaceAfter))
+                footerLastLine = footerTextOccurrence
             }
             var footerDistanceTwips = 708
-            if (footerItems.isNotEmpty()) {
-                val lastIndex = footerItems.lastIndex
-                val lastLine = footerItems[lastIndex].first
-                val lastParagraph = footerParagraphs[lastIndex]
+            if (footerLastLine != null && footerParagraphs.isNotEmpty()) {
+                val lastLine = footerLastLine
+                val lastParagraph = footerParagraphs.last()
                 val lastAscent = FURNITURE_ASCENT_FACTOR * furnitureFontSize(lastLine)
                 val lastTopPt = lastLine.baselineY - lastAscent
                 val lastBottomPt = lastTopPt + lastParagraph.lineSpacingTwips / TWIPS_PER_POINT.toFloat()

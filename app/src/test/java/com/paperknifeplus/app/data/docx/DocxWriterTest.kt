@@ -1978,6 +1978,76 @@ class DocxWriterTest {
         assertFalse(threeXml.contains("<w:pageBreakBefore/>"))
     }
 
+    @Test
+    fun writesRightTabRaisedPageFieldAndImageOnlyHeaderParagraph() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val header = DocxHeaderFooter(
+            images = listOf(
+                DocxImage(
+                    bytes = jpgBytes,
+                    extension = "jpg",
+                    widthEmu = 635_000L,
+                    heightEmu = 635_000L,
+                    anchorXTwips = 100,
+                    anchorYTwips = 200
+                )
+            )
+        )
+        val footer = DocxHeaderFooter(
+            paragraphs = listOf(
+                DocxParagraph(
+                    runs = listOf(
+                        DocxRun(text = "\t"),
+                        DocxRun(text = "Footer text", sizePt = 10f, fontFamily = "Times New Roman"),
+                        DocxRun(text = "\t"),
+                        DocxRun(
+                            text = "1",
+                            sizePt = 10f,
+                            fontFamily = "Arial",
+                            fieldCode = " PAGE ",
+                            positionHalfPoints = 150
+                        )
+                    ),
+                    tabStopsTwips = listOf(760),
+                    rightTabStopsTwips = listOf(8260),
+                    lineSpacingTwips = 240,
+                    lineSpacingRule = DocxLineRule.EXACT
+                )
+            )
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Body")))
+                        )
+                    ),
+                    header = header,
+                    footer = footer
+                )
+            ),
+            pageWidthTwips = 11904,
+            pageHeightTwips = 16840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val headerXml = String(entries["word/header1.xml"]!!, Charsets.UTF_8)
+        val footerXml = String(entries["word/footer1.xml"]!!, Charsets.UTF_8)
+        assertTrue(headerXml.contains("w:line=\"20\" w:lineRule=\"exact\""))
+        assertFalse(headerXml.contains("w:line=\"1\""))
+        assertTrue(footerXml.contains("<w:tab w:val=\"left\" w:pos=\"760\"/>"))
+        assertTrue(footerXml.contains("<w:tab w:val=\"right\" w:pos=\"8260\"/>"))
+        val fieldIndex = footerXml.indexOf("<w:fldSimple w:instr=\" PAGE \">")
+        val posIndex = footerXml.indexOf("<w:position w:val=\"150\"/>")
+        val sizeIndex = footerXml.indexOf("<w:sz w:val=\"20\"/>", fieldIndex)
+        assertTrue(fieldIndex >= 0 && posIndex > fieldIndex && sizeIndex > posIndex)
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)

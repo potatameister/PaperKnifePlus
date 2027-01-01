@@ -35,7 +35,8 @@ data class DocxParagraph(
     val keepNext: Boolean = false,
     val keepLines: Boolean = false,
     val tabStopsTwips: List<Int> = emptyList(),
-    val pageBreakBefore: Boolean = false
+    val pageBreakBefore: Boolean = false,
+    val rightTabStopsTwips: List<Int> = emptyList()
 )
 
 data class DocxImage(
@@ -751,6 +752,7 @@ object DocxWriter {
             paragraph.keepNext ||
             paragraph.keepLines ||
             paragraph.tabStopsTwips.isNotEmpty() ||
+            paragraph.rightTabStopsTwips.isNotEmpty() ||
             paragraph.pageBreakBefore
         if (paragraph.runs.isEmpty() && !hasProps) {
             return "<w:p/>"
@@ -762,15 +764,25 @@ object DocxWriter {
                 if (paragraph.keepNext) append("<w:keepNext/>")
                 if (paragraph.keepLines) append("<w:keepLines/>")
                 if (paragraph.pageBreakBefore) append("<w:pageBreakBefore/>")
-                val tabStops = paragraph.tabStopsTwips
+                val leftTabStops = paragraph.tabStopsTwips
                     .filter { it > 0 }
                     .map { it.coerceAtMost(31680) }
                     .distinct()
                     .sorted()
+                    .map { it to "left" }
+                val rightTabStops = paragraph.rightTabStopsTwips
+                    .filter { it > 0 }
+                    .map { it.coerceAtMost(31680) }
+                    .distinct()
+                    .sorted()
+                    .map { it to "right" }
+                val tabStops = (leftTabStops + rightTabStops)
+                    .distinctBy { it.first }
+                    .sortedBy { it.first }
                 if (tabStops.isNotEmpty()) {
                     append("<w:tabs>")
-                    for (pos in tabStops) {
-                        append("<w:tab w:val=\"left\" w:pos=\"")
+                    for ((pos, align) in tabStops) {
+                        append("<w:tab w:val=\"").append(align).append("\" w:pos=\"")
                             .append(pos)
                             .append("\"/>")
                     }
@@ -1074,7 +1086,13 @@ object DocxWriter {
             val paragraphs = part.headerFooter.paragraphs
             if (paragraphs.isEmpty()) {
                 if (imageRuns.isNotEmpty()) {
-                    append("<w:p>").append(imageRuns).append("</w:p>")
+                    append("<w:p><w:pPr>")
+                    append(
+                        "<w:spacing w:before=\"0\" w:after=\"0\" " +
+                            "w:line=\"20\" w:lineRule=\"exact\"/>"
+                    )
+                    append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
+                    append("</w:pPr>").append(imageRuns).append("</w:p>")
                 }
             } else {
                 for ((index, paragraph) in paragraphs.withIndex()) {
