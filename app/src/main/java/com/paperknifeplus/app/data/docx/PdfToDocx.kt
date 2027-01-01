@@ -11,6 +11,7 @@ import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDSimpleFont
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
@@ -75,6 +76,8 @@ object PdfToDocx {
     // back to the source line count.
     private const val COLUMN_TABLE_WIDEN_TWIPS = 150
     private const val MIN_SIDE_MARGIN_TWIPS = 360
+    private const val PAGE_BOUNDS_EPSILON_PT = 3f
+    private const val FORM_CLIP_EPSILON_PT = 0.5f
 
     private data class FurnitureLine(
         val words: List<PdfWord>,
@@ -383,8 +386,11 @@ object PdfToDocx {
         } else {
             pages
         }
+        val normalizedPages = fitPagesToHeight(
+            normalizePageColumns(normalizeRelaxedBottomMargins(widenedPages))
+        )
         val pagesWithFurniture = assignSectionFurniture(
-            normalizePageColumns(normalizeRelaxedBottomMargins(widenedPages)),
+            normalizedPages,
             pageDecoratives,
             furniture
         )
@@ -395,6 +401,34 @@ object PdfToDocx {
             landscape = landscape,
             margins = margins
         )
+    }
+
+    private fun fitPagesToHeight(pages: List<DocxPage>): List<DocxPage> {
+        var changed = false
+        val result = ArrayList<DocxPage>(pages.size)
+        for (page in pages) {
+            val setup = page.pageSetup
+            if (setup == null || page.blocks.isEmpty()) {
+                result.add(page)
+                continue
+            }
+            val usableHeight = (setup.pageHeightTwips -
+                setup.margins.topTwips - setup.margins.bottomTwips).coerceAtLeast(1)
+            val contentWidth = (setup.pageWidthTwips -
+                setup.margins.leftTwips - setup.margins.rightTwips).coerceAtLeast(1)
+            val fitted = PageHeightFitter.fitBlocksToPageHeight(
+                page.blocks,
+                usableHeight,
+                contentWidth
+            )
+            if (fitted !== page.blocks) {
+                result.add(page.copy(blocks = fitted))
+                changed = true
+            } else {
+                result.add(page)
+            }
+        }
+        return if (changed) result else pages
     }
 
     private fun normalizeTableGridWidths(
@@ -2424,12 +2458,162 @@ object PdfToDocx {
      * figure labels before grouping words into lines and columns.
      */
     private class WordCollector : PDFTextStripper() {
+        private data class ClipRect(
+            val left: Float,
+            val top: Float,
+            val right: Float,
+            val bottom: Float
+        )
+
         val words = mutableListOf<PdfWord>()
 
         private var lastRight: Float? = null
         private var lastBaseline: Float? = null
+        private val formClips = ArrayList<ClipRect?>()
+        private var pageRotation = 0
+        private var cropLowerLeftX = 0f
+        private var cropLowerLeftY = 0f
+        private var cropHeight = 0f
+
+        override fun processPage(page: PDPage) {
+            try {
+                pageRotation = ((page.rotation % 360) + 360) % 360
+                val box = page.cropBox
+                if (box != null) {
+                    cropLowerLeftX = box.lowerLeftX
+                    cropLowerLeftY = box.lowerLeftY
+                    cropHeight = box.height
+                }
+            } catch (e: Exception) {
+                pageRotation = 0
+            }
+            formClips.clear()
+            try {
+                super.processPage(page)
+            } finally {
+                formClips.clear()
+            }
+        }
+
+        override fun showForm(form: PDFormXObject) {
+            formClips.add(computeFormClip(form))
+            try {
+                super.showForm(form)
+            } finally {
+                formClips.removeAt(formClips.lastIndex)
+            }
+        }
+
+        override fun showTransparencyGroup(form: PDTransparencyGroup) {
+            formClips.add(computeFormClip(form))
+            try {
+                super.showTransparencyGroup(form)
+            } finally {
+                formClips.removeAt(formClips.lastIndex)
+            }
+        }
+
+        private fun computeFormClip(form: PDFormXObject): ClipRect? {
+            if (pageRotation != 0) return null
+            val bbox = try {
+                form.getBBox()
+            } catch (e: Exception) {
+                null
+            } ?: return null
+            val formMatrix = try {
+                form.getMatrix()
+            } catch (e: Exception) {
+                null
+            } ?: return null
+            val ctm = try {
+                getGraphicsState().getCurrentTransformationMatrix()
+            } catch (e: Exception) {
+                null
+            } ?: return null
+            val combined = try {
+                ctm.clone().also { it.concatenate(formMatrix) }
+            } catch (e: Exception) {
+                null
+            } ?: return null
+            val corners = floatArrayOf(
+                bbox.lowerLeftX, bbox.lowerLeftY,
+                bbox.upperRightX, bbox.lowerLeftY,
+                bbox.lowerLeftX, bbox.upperRightY,
+                bbox.upperRightX, bbox.upperRightY
+            )
+            var minX = Float.POSITIVE_INFINITY
+            var maxX = Float.NEGATIVE_INFINITY
+            var minY = Float.POSITIVE_INFINITY
+            var maxY = Float.NEGATIVE_INFINITY
+            for (index in 0 until 4) {
+                val x = corners[index * 2]
+                val y = corners[index * 2 + 1]
+                val tx = combined.getScaleX() * x + combined.getShearX() * y +
+                    combined.getTranslateX()
+                val ty = combined.getShearY() * x + combined.getScaleY() * y +
+                    combined.getTranslateY()
+                if (!tx.isFinite() || !ty.isFinite()) return null
+                if (tx < minX) minX = tx
+                if (tx > maxX) maxX = tx
+                if (ty < minY) minY = ty
+                if (ty > maxY) maxY = ty
+            }
+            val left = minX - cropLowerLeftX
+            val right = maxX - cropLowerLeftX
+            val top = cropHeight - (maxY - cropLowerLeftY)
+            val bottom = cropHeight - (minY - cropLowerLeftY)
+            if (!left.isFinite() || !right.isFinite() ||
+                !top.isFinite() || !bottom.isFinite() ||
+                right <= left || bottom <= top
+            ) {
+                return null
+            }
+            return ClipRect(left, top, right, bottom)
+        }
+
+        private fun isInsideFormClips(position: TextPosition): Boolean {
+            if (formClips.isEmpty()) return true
+            val x = try {
+                position.xDirAdj
+            } catch (e: Exception) {
+                return true
+            }
+            val y = try {
+                position.yDirAdj
+            } catch (e: Exception) {
+                return true
+            }
+            val width = try {
+                position.widthDirAdj
+            } catch (e: Exception) {
+                0f
+            }
+            val height = try {
+                position.heightDir
+            } catch (e: Exception) {
+                0f
+            }
+            if (!x.isFinite() || !y.isFinite()) return true
+            val left = if (width.isFinite() && width >= 0f) x else if (width.isFinite()) x + width else x
+            val right = if (width.isFinite() && width >= 0f) x + width else x
+            val glyphHeight = if (height.isFinite() && height > 0f) height else 0f
+            val top = y - glyphHeight
+            val bottom = y
+            for (clip in formClips) {
+                if (clip == null) continue
+                if (right < clip.left - FORM_CLIP_EPSILON_PT ||
+                    left > clip.right + FORM_CLIP_EPSILON_PT ||
+                    bottom < clip.top - FORM_CLIP_EPSILON_PT ||
+                    top > clip.bottom + FORM_CLIP_EPSILON_PT
+                ) {
+                    return false
+                }
+            }
+            return true
+        }
 
         override fun processTextPosition(position: TextPosition) {
+            if (!isInsideFormClips(position)) return
             try {
                 applyGlyphNameMapping(position)
             } catch (e: Exception) {
@@ -2794,6 +2978,34 @@ object PdfToDocx {
                 safeBaseline = if (fallbackBaseline.isFinite()) fallbackBaseline else fontSize
                 safeTop = safeBaseline - fontSize
                 safeBottom = safeBaseline
+            }
+
+            if (positions != null) {
+                var pageWidth = Float.NaN
+                var pageHeight = Float.NaN
+                for (position in positions) {
+                    try {
+                        val width = position.pageWidth
+                        val height = position.pageHeight
+                        if (width.isFinite() && height.isFinite() &&
+                            width > 0f && height > 0f
+                        ) {
+                            pageWidth = width
+                            pageHeight = height
+                            break
+                        }
+                    } catch (e: Exception) {
+                        // Ignore positions without page geometry.
+                    }
+                }
+                if (pageWidth.isFinite() && pageHeight.isFinite() &&
+                    (safeRight < -PAGE_BOUNDS_EPSILON_PT ||
+                        safeLeft > pageWidth + PAGE_BOUNDS_EPSILON_PT ||
+                        safeBottom < -PAGE_BOUNDS_EPSILON_PT ||
+                        safeTop > pageHeight + PAGE_BOUNDS_EPSILON_PT)
+                ) {
+                    return
+                }
             }
 
             val run = DocxRun(

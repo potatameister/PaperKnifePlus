@@ -3168,4 +3168,99 @@ class PdfPageLayoutTest {
             )
         )
     }
+    private fun flowParagraph(
+        text: String,
+        lineTwips: Int,
+        beforeTwips: Int = 0,
+        afterTwips: Int = 0,
+        sizePt: Float = 10f
+    ): DocxBlock.Paragraph {
+        return DocxBlock.Paragraph(
+            DocxParagraph(
+                runs = if (text.isEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(DocxRun(text = text, sizePt = sizePt, fontFamily = "Times New Roman"))
+                },
+                spaceBeforeTwips = beforeTwips,
+                spaceAfterTwips = afterTwips,
+                lineSpacingTwips = lineTwips,
+                lineSpacingRule = DocxLineRule.EXACT
+            )
+        )
+    }
+
+    @Test
+    fun pageHeightFitterPreservesPageThatFitsWithinThreshold() {
+        val blocks = listOf(
+            flowParagraph("Hello", lineTwips = 200, beforeTwips = 100, afterTwips = 100),
+            flowParagraph("World", lineTwips = 200, beforeTwips = 100, afterTwips = 100)
+        )
+        val usable = 800
+        val estimated = PageHeightFitter.estimateBlocksHeightTwips(blocks, 6000)
+        assertTrue("precondition: page should be within trigger threshold: $estimated", estimated - usable <= 40)
+        val fitted = PageHeightFitter.fitBlocksToPageHeight(blocks, usable, 6000)
+        assertTrue("fitting page must return the same block list", fitted === blocks)
+        assertEquals(blocks, fitted)
+    }
+
+    @Test
+    fun pageHeightFitterCompressesLargestSpacingToFit() {
+        val p1 = flowParagraph("A", lineTwips = 200, beforeTwips = 300, afterTwips = 50)
+        val p2 = flowParagraph("B", lineTwips = 200, beforeTwips = 100, afterTwips = 0)
+        val blocks = listOf<DocxBlock>(p1, p2)
+        val usable = 640
+        val beforeHeight = PageHeightFitter.estimateBlocksHeightTwips(blocks, 6000)
+        assertTrue("precondition overflow: $beforeHeight", beforeHeight - usable > 40)
+
+        val fitted = PageHeightFitter.fitBlocksToPageHeight(blocks, usable, 6000)
+        val fittedHeight = PageHeightFitter.estimateBlocksHeightTwips(fitted, 6000)
+        assertTrue("fitted page must fit: $fittedHeight > $usable", fittedHeight <= usable)
+        val paragraphs = fitted.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        assertEquals(2, paragraphs.size)
+        assertEquals("A", paragraphText(paragraphs[0]))
+        assertEquals("B", paragraphText(paragraphs[1]))
+        assertEquals("largest spaceBefore should be fully consumed", 0, paragraphs[0].spaceBeforeTwips)
+        assertEquals("smaller spaceAfter should be untouched", 50, paragraphs[0].spaceAfterTwips)
+        assertTrue(
+            "second spaceBefore should be partially trimmed, got ${paragraphs[1].spaceBeforeTwips}",
+            paragraphs[1].spaceBeforeTwips in 0 until 100
+        )
+        assertTrue(paragraphs.all { it.spaceBeforeTwips >= 0 && it.spaceAfterTwips >= 0 })
+    }
+
+    @Test
+    fun pageHeightFitterDropsTrailingEmptySpacerParagraph() {
+        val content = flowParagraph("Keep me", lineTwips = 960)
+        val trailingEmpty = DocxBlock.Paragraph(
+            DocxParagraph(
+                runs = emptyList(),
+                lineSpacingTwips = 100,
+                lineSpacingRule = DocxLineRule.EXACT
+            )
+        )
+        val blocks = listOf<DocxBlock>(content, trailingEmpty)
+        val usable = 1000
+        val beforeHeight = PageHeightFitter.estimateBlocksHeightTwips(blocks, 6000)
+        assertTrue("precondition overflow: $beforeHeight", beforeHeight - usable > 40)
+
+        val fitted = PageHeightFitter.fitBlocksToPageHeight(blocks, usable, 6000)
+        assertEquals("trailing empty spacer should be dropped", 1, fitted.size)
+        val paragraph = (fitted.single() as DocxBlock.Paragraph).paragraph
+        assertEquals("Keep me", paragraphText(paragraph))
+        assertTrue(PageHeightFitter.estimateBlocksHeightTwips(fitted, 6000) <= usable)
+    }
+
+    @Test
+    fun pageHeightFitterKeepsNonEmptyTrailingParagraph() {
+        val content = flowParagraph("First", lineTwips = 400)
+        val last = flowParagraph("Last", lineTwips = 800)
+        val blocks = listOf<DocxBlock>(content, last)
+        val usable = 1000
+        val fitted = PageHeightFitter.fitBlocksToPageHeight(blocks, usable, 6000)
+        assertEquals(2, fitted.size)
+        val paragraphs = fitted.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        assertEquals("First", paragraphText(paragraphs[0]))
+        assertEquals("Last", paragraphText(paragraphs[1]))
+    }
 }

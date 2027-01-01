@@ -2976,3 +2976,505 @@ object PdfFigureRules {
         )
     }
 }
+
+/**
+ * Estimates the vertical flow height of a page's blocks and trims flexible
+ * spacing when a logical page would overflow the usable page height in
+ * LibreOffice/Google Docs. Only pages whose estimated overflow exceeds
+ * [PAGE_FIT_TRIGGER_TWIPS] are touched, so pages that already fit keep their
+ * blocks byte-for-byte identical.
+ */
+internal object PageHeightFitter {
+
+    private const val PAGE_FIT_TRIGGER_TWIPS = 40
+    private const val PAGE_FIT_TARGET_SLACK_TWIPS = 120
+    private const val DEFAULT_FONT_SIZE_PT = 10f
+    private const val DEFAULT_IMAGE_LINE_PITCH_TWIPS = 230f
+    private const val DEFAULT_TAB_STOP_TWIPS = 720f
+    private const val WIDTH_TABLE_START = 32
+    private const val WIDTH_TABLE_END = 126
+    private const val WIDTH_FALLBACK = 500
+
+    private val HELVETICA = intArrayOf(
+        278, 278, 355, 556, 556, 889, 667, 222, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+        1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+        222, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584
+    )
+    private val HELVETICA_BOLD = intArrayOf(
+        278, 333, 474, 556, 556, 889, 722, 278, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+        975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+        278, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584
+    )
+    private val TIMES = intArrayOf(
+        250, 333, 408, 500, 500, 833, 778, 333, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444,
+        921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500,
+        333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541
+    )
+    private val TIMES_BOLD = intArrayOf(
+        250, 333, 555, 500, 500, 1000, 833, 333, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500,
+        930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500,
+        333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520
+    )
+    private val TIMES_ITALIC = intArrayOf(
+        250, 333, 420, 500, 500, 833, 778, 333, 333, 333, 500, 675, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 675, 675, 675, 500,
+        920, 611, 611, 667, 722, 611, 611, 722, 722, 333, 444, 667, 556, 833, 667, 722, 611, 722, 611, 500, 556, 722, 611, 833, 611, 556, 556, 389, 278, 389, 422, 500,
+        333, 500, 500, 444, 500, 444, 278, 500, 500, 278, 278, 444, 278, 722, 500, 500, 500, 500, 389, 389, 278, 500, 444, 667, 444, 444, 389, 400, 275, 400, 541
+    )
+    private val TIMES_BOLD_ITALIC = intArrayOf(
+        250, 389, 555, 500, 500, 833, 778, 333, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500,
+        832, 667, 667, 667, 722, 667, 667, 722, 778, 389, 500, 667, 611, 889, 722, 722, 611, 722, 667, 556, 611, 722, 667, 889, 667, 611, 611, 333, 278, 333, 570, 500,
+        333, 500, 500, 444, 500, 444, 333, 500, 556, 278, 278, 500, 278, 778, 556, 500, 500, 500, 389, 389, 278, 556, 444, 667, 500, 444, 389, 348, 220, 348, 570
+    )
+
+    private sealed class FlowToken {
+        data class Glyph(val ch: Char, val widthTwips: Float) : FlowToken()
+        object Tab : FlowToken()
+    }
+
+    private data class SpacingCut(
+        val blockIndex: Int,
+        val after: Boolean,
+        val amount: Int
+    )
+
+    fun estimateBlocksHeightTwips(
+        blocks: List<DocxBlock>,
+        contentWidthTwips: Int
+    ): Int {
+        val width = contentWidthTwips.coerceAtLeast(1)
+        var total = 0.0
+        for (block in blocks) {
+            total += estimateBlockHeightTwips(block, width)
+        }
+        return total.coerceAtLeast(0.0).roundToInt()
+    }
+
+    fun fitBlocksToPageHeight(
+        blocks: List<DocxBlock>,
+        usableHeightTwips: Int,
+        contentWidthTwips: Int
+    ): List<DocxBlock> {
+        if (blocks.isEmpty()) return blocks
+        val usable = usableHeightTwips.coerceAtLeast(1)
+        val width = contentWidthTwips.coerceAtLeast(1)
+        val initialHeight = estimateBlocksHeightTwips(blocks, width)
+        if (initialHeight - usable <= PAGE_FIT_TRIGGER_TWIPS) return blocks
+
+        var current = blocks
+        var height = initialHeight
+
+        // Drop trailing empty spacer paragraphs (no runs/images/borders) that
+        // contribute to overflow; they are layout artifacts and removing them
+        // preserves the real text spacing.
+        while (current.size > 1 && height > usable) {
+            val last = current.lastOrNull()
+            if (last !is DocxBlock.Paragraph || !isEmptySpacerParagraph(last.paragraph)) break
+            val candidate = current.subList(0, current.size - 1).toList()
+            val candidateHeight = estimateBlocksHeightTwips(candidate, width)
+            if (candidateHeight >= height) break
+            current = candidate
+            height = candidateHeight
+        }
+
+        // a) Trim flexible paragraph/spacing atoms, largest first, to fit.
+        if (height > usable) {
+            val needed = (height - usable + PAGE_FIT_TARGET_SLACK_TWIPS).coerceAtLeast(1)
+            val trimmed = trimFlexibleSpacing(current, needed)
+            if (trimmed !== current) {
+                current = trimmed
+                height = estimateBlocksHeightTwips(current, width)
+            }
+        }
+
+        // c) Cap spacer blocks whose spaceBefore alone exceeds the remaining
+        // page height so they stay on the page instead of spilling onto a new
+        // one.
+        if (height > usable) {
+            val capped = capOversizedSpacers(current, usable, width)
+            if (capped !== current) current = capped
+        }
+        return current
+    }
+
+    private fun trimFlexibleSpacing(
+        blocks: List<DocxBlock>,
+        amount: Int
+    ): List<DocxBlock> {
+        if (amount <= 0) return blocks
+        val cuts = ArrayList<SpacingCut>()
+        for ((index, block) in blocks.withIndex()) {
+            when (block) {
+                is DocxBlock.Paragraph -> {
+                    val before = block.paragraph.spaceBeforeTwips.coerceAtLeast(0)
+                    val after = block.paragraph.spaceAfterTwips.coerceAtLeast(0)
+                    if (before > 0) cuts.add(SpacingCut(index, false, before))
+                    if (after > 0) cuts.add(SpacingCut(index, true, after))
+                }
+                is DocxBlock.Image -> {
+                    val anchored = block.image.anchorXTwips != null &&
+                        block.image.anchorYTwips != null
+                    val before = if (anchored) 0 else block.image.spaceBeforeTwips.coerceAtLeast(0)
+                    if (before > 0) cuts.add(SpacingCut(index, false, before))
+                }
+                is DocxBlock.Rule -> {
+                    val before = if (block.compact) 0 else block.spaceBeforeTwips.coerceAtLeast(0)
+                    if (before > 0) cuts.add(SpacingCut(index, false, before))
+                }
+                else -> Unit
+            }
+        }
+        if (cuts.isEmpty()) return blocks
+        cuts.sortWith(compareByDescending<SpacingCut> { it.amount }.thenBy { it.blockIndex })
+        val beforeCut = IntArray(blocks.size)
+        val afterCut = IntArray(blocks.size)
+        var remaining = amount
+        for (cut in cuts) {
+            if (remaining <= 0) break
+            val take = minOf(cut.amount, remaining)
+            if (take <= 0) continue
+            if (cut.after) {
+                afterCut[cut.blockIndex] += take
+            } else {
+                beforeCut[cut.blockIndex] += take
+            }
+            remaining -= take
+        }
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for ((index, block) in blocks.withIndex()) {
+            val cutBefore = beforeCut[index]
+            val cutAfter = afterCut[index]
+            if (cutBefore == 0 && cutAfter == 0) {
+                result.add(block)
+                continue
+            }
+            val updated = when (block) {
+                is DocxBlock.Paragraph -> {
+                    val paragraph = block.paragraph
+                    val newBefore = (paragraph.spaceBeforeTwips.coerceAtLeast(0) - cutBefore)
+                        .coerceAtLeast(0)
+                    val newAfter = (paragraph.spaceAfterTwips.coerceAtLeast(0) - cutAfter)
+                        .coerceAtLeast(0)
+                    DocxBlock.Paragraph(
+                        paragraph.copy(
+                            spaceBeforeTwips = newBefore,
+                            spaceAfterTwips = newAfter
+                        )
+                    )
+                }
+                is DocxBlock.Image -> DocxBlock.Image(
+                    block.image.copy(
+                        spaceBeforeTwips = (block.image.spaceBeforeTwips.coerceAtLeast(0) -
+                            cutBefore).coerceAtLeast(0)
+                    )
+                )
+                is DocxBlock.Rule -> if (block.compact) {
+                    block
+                } else {
+                    block.copy(
+                        spaceBeforeTwips = (block.spaceBeforeTwips.coerceAtLeast(0) - cutBefore)
+                            .coerceAtLeast(0)
+                    )
+                }
+                else -> block
+            }
+            if (updated !== block) changed = true
+            result.add(updated)
+        }
+        return if (changed) result else blocks
+    }
+
+    private fun capOversizedSpacers(
+        blocks: List<DocxBlock>,
+        usableHeightTwips: Int,
+        contentWidthTwips: Int
+    ): List<DocxBlock> {
+        val result = ArrayList<DocxBlock>(blocks.size)
+        var used = 0.0
+        var changed = false
+        for (block in blocks) {
+            val spacerBefore = when (block) {
+                is DocxBlock.Rule -> if (block.compact) 0 else block.spaceBeforeTwips.coerceAtLeast(0)
+                is DocxBlock.Paragraph -> {
+                    val paragraph = block.paragraph
+                    if (isEmptySpacerParagraph(paragraph)) {
+                        paragraph.spaceBeforeTwips.coerceAtLeast(0)
+                    } else {
+                        -1
+                    }
+                }
+                else -> -1
+            }
+            if (spacerBefore > 0) {
+                val remaining = usableHeightTwips - used
+                if (spacerBefore > remaining) {
+                    val withoutBeforeHeight = estimateBlockHeightTwips(
+                        stripBlockLeadingSpace(block),
+                        contentWidthTwips
+                    )
+                    val capped = (remaining - withoutBeforeHeight)
+                        .roundToInt().coerceAtLeast(0)
+                    val updated = setBlockLeadingSpace(block, capped)
+                    result.add(updated)
+                    used += estimateBlockHeightTwips(updated, contentWidthTwips)
+                    changed = true
+                    continue
+                }
+            }
+            result.add(block)
+            used += estimateBlockHeightTwips(block, contentWidthTwips)
+        }
+        return if (changed) result else blocks
+    }
+
+    private fun stripBlockLeadingSpace(block: DocxBlock): DocxBlock {
+        return when (block) {
+            is DocxBlock.Rule -> block.copy(spaceBeforeTwips = 0, compact = true)
+            is DocxBlock.Paragraph -> DocxBlock.Paragraph(
+                block.paragraph.copy(spaceBeforeTwips = 0)
+            )
+            else -> block
+        }
+    }
+
+    private fun setBlockLeadingSpace(block: DocxBlock, twips: Int): DocxBlock {
+        return when (block) {
+            is DocxBlock.Rule -> block.copy(spaceBeforeTwips = twips.coerceAtLeast(0))
+            is DocxBlock.Paragraph -> DocxBlock.Paragraph(
+                block.paragraph.copy(spaceBeforeTwips = twips.coerceAtLeast(0))
+            )
+            else -> block
+        }
+    }
+
+    private fun isEmptySpacerParagraph(paragraph: DocxParagraph): Boolean {
+        return paragraph.runs.all { it.text.isEmpty() }
+    }
+
+    private fun estimateBlockHeightTwips(block: DocxBlock, widthTwips: Int): Double {
+        return when (block) {
+            is DocxBlock.Paragraph -> estimateParagraphHeightTwips(block.paragraph, widthTwips)
+            is DocxBlock.Image -> estimateImageHeightTwips(block.image)
+            is DocxBlock.Rule -> {
+                val before = if (block.compact) 0 else block.spaceBeforeTwips.coerceAtLeast(0)
+                before + 1.0
+            }
+            is DocxBlock.Table -> estimateTableHeightTwips(block, widthTwips)
+            is DocxBlock.ColumnsStart, DocxBlock.ColumnBreak -> 0.0
+        }
+    }
+
+    private fun estimateImageHeightTwips(image: DocxImage): Double {
+        val anchored = image.anchorXTwips != null && image.anchorYTwips != null
+        if (anchored) return 1.0
+        val before = image.spaceBeforeTwips.coerceAtLeast(0)
+        val height = image.heightEmu / 635.0
+        return before + maxOf(height, DEFAULT_IMAGE_LINE_PITCH_TWIPS.toDouble())
+    }
+
+    private fun estimateTableHeightTwips(table: DocxBlock.Table, widthTwips: Int): Double {
+        val grid = table.columnWidthsTwips
+        var total = 0.0
+        for (row in table.rows) {
+            var rowHeight = 0.0
+            for ((index, cell) in row.cells.withIndex()) {
+                val cellWidth = when {
+                    cell.widthTwips > 0 -> cell.widthTwips
+                    index < grid.size && grid[index] > 0 -> grid[index]
+                    grid.isNotEmpty() -> maxOf(1, widthTwips / grid.size)
+                    else -> widthTwips
+                }
+                var cellHeight = 0.0
+                for (cellBlock in cell.blocks) {
+                    cellHeight += estimateBlockHeightTwips(cellBlock, cellWidth)
+                }
+                if (cellHeight > rowHeight) rowHeight = cellHeight
+            }
+            total += rowHeight
+        }
+        return total
+    }
+
+    private fun estimateParagraphHeightTwips(
+        paragraph: DocxParagraph,
+        widthTwips: Int
+    ): Double {
+        val runs = paragraph.runs
+        val maxFontSize = runs.mapNotNull { it.sizePt }
+            .filter { it.isFinite() && it > 0f }
+            .maxOrNull() ?: DEFAULT_FONT_SIZE_PT
+        val pitchTwips = paragraphPitchTwips(paragraph, maxFontSize)
+        val before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
+        val after = paragraph.spaceAfterTwips.coerceAtLeast(0)
+        if (!hasParagraphText(runs)) {
+            return before + after + pitchTwips
+        }
+        val computedLines = estimateWrappedLineCount(paragraph, widthTwips)
+        val storedLines = paragraph.wrappedLineCount.coerceAtLeast(0)
+        val lines = maxOf(1, computedLines, storedLines)
+        return before + after + pitchTwips * lines
+    }
+
+    private fun hasParagraphText(runs: List<DocxRun>): Boolean {
+        for (run in runs) {
+            for (ch in run.text) {
+                if (ch != '\n') return true
+            }
+        }
+        return false
+    }
+
+    private fun paragraphPitchTwips(paragraph: DocxParagraph, maxFontSize: Float): Double {
+        val line = paragraph.lineSpacingTwips
+        return when {
+            line > 0 && paragraph.lineSpacingRule == DocxLineRule.EXACT -> line.toDouble()
+            line > 0 && paragraph.lineSpacingRule == DocxLineRule.AT_LEAST -> {
+                maxOf(line.toDouble(), maxFontSize * 1.15 * 20.0)
+            }
+            else -> {
+                val effectiveLine = if (line > 0) line else 240
+                maxFontSize * 1.15 * 20.0 * (effectiveLine / 240.0)
+            }
+        }
+    }
+
+    private fun estimateWrappedLineCount(
+        paragraph: DocxParagraph,
+        widthTwips: Int
+    ): Int {
+        val limit = widthTwips.toDouble()
+        val stops = (paragraph.tabStopsTwips + paragraph.rightTabStopsTwips)
+            .filter { it > 0 }
+            .distinct()
+            .sorted()
+        val segments = ArrayList<MutableList<FlowToken>>()
+        segments.add(ArrayList())
+        for (run in paragraph.runs) {
+            val family = run.fontFamily
+            val bold = run.bold
+            val italic = run.italic
+            val size = run.sizePt?.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_FONT_SIZE_PT
+            val charSpacing = run.charSpacingTwips
+            val text = run.text
+            for (ch in text) {
+                when (ch) {
+                    '\n' -> segments.add(ArrayList())
+                    '\t' -> segments[segments.size - 1].add(FlowToken.Tab)
+                    else -> {
+                        val em = charWidthEm(ch, family, bold, italic)
+                        val width = em / 1000.0 * size * 20.0 + charSpacing
+                        segments[segments.size - 1].add(FlowToken.Glyph(ch, width.toFloat()))
+                    }
+                }
+            }
+        }
+        val indentLeft = paragraph.indentLeftTwips.coerceAtLeast(0).toDouble()
+        val firstIndent = paragraph.firstLineIndentTwips.toDouble()
+        var totalLines = 0
+        var firstSegment = true
+        for (segment in segments) {
+            val startIndent = indentLeft + if (firstSegment) firstIndent else 0.0
+            if (segment.isEmpty()) {
+                totalLines += 1
+                firstSegment = false
+                continue
+            }
+            var lines = 1
+            var lineStart = 0
+            var index = 0
+            var curX = startIndent
+            var lastBreak: Int? = null
+            val count = segment.size
+            while (index < count) {
+                val token = segment[index]
+                if (token is FlowToken.Tab) {
+                    var stop = nextTabStop(curX, stops)
+                    if (stop > limit + 0.5 && index > lineStart) {
+                        lines += 1
+                        lineStart = index
+                        curX = indentLeft
+                        stop = nextTabStop(curX, stops)
+                        if (stop > limit) stop = curX
+                    }
+                    curX = stop
+                    index += 1
+                    continue
+                }
+                val glyph = token as FlowToken.Glyph
+                val width = glyph.widthTwips.toDouble()
+                if (glyph.ch != ' ' && curX + width > limit + 0.5 && index > lineStart) {
+                    val breakIndex = lastBreak?.takeIf { it >= lineStart } ?: (index - 1)
+                    val safeBreak = maxOf(breakIndex, lineStart)
+                    val breakIsSpace = (segment[safeBreak] as? FlowToken.Glyph)?.ch == ' '
+                    val newStart = if (safeBreak != index - 1 || breakIsSpace) {
+                        safeBreak + 1
+                    } else {
+                        index
+                    }
+                    lines += 1
+                    lineStart = newStart
+                    curX = indentLeft
+                    lastBreak = null
+                    var replay = newStart
+                    while (replay < index) {
+                        val replayToken = segment[replay]
+                        if (replayToken is FlowToken.Tab) {
+                            var stop = nextTabStop(curX, stops)
+                            if (stop > limit) stop = limit
+                            curX = stop
+                        } else {
+                            val replayGlyph = replayToken as FlowToken.Glyph
+                            curX += replayGlyph.widthTwips.toDouble()
+                            if (replayGlyph.ch == ' ') lastBreak = replay
+                        }
+                        replay += 1
+                    }
+                    curX += width
+                    index += 1
+                    continue
+                }
+                curX += width
+                if (glyph.ch == ' ' || glyph.ch == '-') lastBreak = index
+                index += 1
+            }
+            totalLines += lines
+            firstSegment = false
+        }
+        return totalLines.coerceAtLeast(1)
+    }
+
+    private fun nextTabStop(curX: Double, stops: List<Int>): Double {
+        for (stop in stops) {
+            if (stop > curX + 0.1) return stop.toDouble()
+        }
+        val next = (kotlin.math.floor(curX / DEFAULT_TAB_STOP_TWIPS) + 1.0) *
+            DEFAULT_TAB_STOP_TWIPS
+        return next
+    }
+
+    private fun charWidthEm(
+        ch: Char,
+        family: String?,
+        bold: Boolean,
+        italic: Boolean
+    ): Int {
+        val code = ch.code
+        if (code !in WIDTH_TABLE_START..WIDTH_TABLE_END) return WIDTH_FALLBACK
+        val lower = family?.lowercase().orEmpty()
+        val table = when {
+            lower.contains("courier") || lower.contains("mono") -> null
+            lower.contains("arial") || lower.contains("helvetica") ||
+                lower.contains("sans") || lower.contains("calibri") -> {
+                if (bold) HELVETICA_BOLD else HELVETICA
+            }
+            else -> when {
+                bold && italic -> TIMES_BOLD_ITALIC
+                bold -> TIMES_BOLD
+                italic -> TIMES_ITALIC
+                else -> TIMES
+            }
+        }
+        if (table == null) return 600
+        return table[code - WIDTH_TABLE_START]
+    }
+}
