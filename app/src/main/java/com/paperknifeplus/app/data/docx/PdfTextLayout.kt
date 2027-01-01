@@ -663,7 +663,7 @@ object PdfTextLayout {
         } else {
             computeAlignment(group, body)
         }
-        val reflowProse = shouldReflowProse(group, isMonoGroup, hasTabRows, alignment)
+        val reflowProse = shouldReflowProse(group, body, isMonoGroup, hasTabRows, alignment)
         val tabStopPositionsTwips = mutableListOf<Int>()
         if (isMonoGroup) {
             buildMonospaceGroupRuns(runs, group)
@@ -840,6 +840,7 @@ object PdfTextLayout {
      */
     private fun shouldReflowProse(
         group: List<Line>,
+        body: BodyBounds,
         isMonoGroup: Boolean,
         hasTabRows: Boolean,
         alignment: DocxAlignment
@@ -848,8 +849,22 @@ object PdfTextLayout {
         if (group.size < 2) return false
         if (alignment != DocxAlignment.LEFT && alignment != DocxAlignment.JUSTIFY) return false
         if (group.any { line -> line.runs.any { it.text.contains('\t') } }) return false
-        if (group.all { line -> leadingSpaceCount(line) >= CODE_BLOCK_LEADING_SPACES }) return false
+        if (isLeadingIndentedBlock(group, body)) return false
         return true
+    }
+
+    private fun isLeadingIndentedBlock(group: List<Line>, body: BodyBounds): Boolean {
+        if (group.all { line -> leadingSpaceCount(line) >= CODE_BLOCK_LEADING_SPACES }) {
+            return true
+        }
+        if (!body.left.isFinite()) return false
+        val maxFontSize = group.maxOf { it.fontSize }
+        if (!maxFontSize.isFinite() || maxFontSize <= 0f) return false
+        val threshold = max(8f, maxFontSize * 0.8f)
+        if (!threshold.isFinite() || threshold <= 0f) return false
+        return group.all { line ->
+            line.left.isFinite() && line.left - body.left >= threshold
+        }
     }
 
     private fun leadingSpaceCount(line: Line): Int {

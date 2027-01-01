@@ -231,7 +231,8 @@ object DocxWriter {
 
     private data class SectionParts(
         val header: HeaderFooterPart? = null,
-        val footer: HeaderFooterPart? = null
+        val footer: HeaderFooterPart? = null,
+        val footerPageNumberStart: Int? = null
     )
 
     fun write(document: DocxDocument, outputStream: OutputStream) {
@@ -265,7 +266,13 @@ object DocxWriter {
         val headerFooterParts = ArrayList<HeaderFooterPart>()
         val sectionParts = ArrayList<SectionParts>(sections.size)
         for (section in sections) {
-            val headerPart = section.header?.let { headerFooter ->
+            val headerSpec = section.header?.takeIf {
+                it.paragraphs.isNotEmpty() || it.images.isNotEmpty()
+            }
+            val footerSpec = section.footer?.takeIf {
+                it.paragraphs.isNotEmpty() || it.images.isNotEmpty()
+            }
+            val headerPart = headerSpec?.let { headerFooter ->
                 val partNumber = nextHeaderNumber++
                 val partImages = ArrayList<ImageEntry>()
                 var localRelId = 1
@@ -291,7 +298,7 @@ object DocxWriter {
                 headerFooterParts.add(part)
                 part
             }
-            val footerPart = section.footer?.let { headerFooter ->
+            val footerPart = footerSpec?.let { headerFooter ->
                 val partNumber = nextFooterNumber++
                 val partImages = ArrayList<ImageEntry>()
                 var localRelId = 1
@@ -317,7 +324,13 @@ object DocxWriter {
                 headerFooterParts.add(part)
                 part
             }
-            sectionParts.add(SectionParts(headerPart, footerPart))
+            sectionParts.add(
+                SectionParts(
+                    header = headerPart,
+                    footer = footerPart,
+                    footerPageNumberStart = section.footer?.pageNumberStart
+                )
+            )
         }
 
         val zip = ZipOutputStream(outputStream)
@@ -513,7 +526,22 @@ object DocxWriter {
             var imageIndex = 0
             val lastSectionIndex = sections.lastIndex
             var pendingPageBreak = false
+            var previousFooterSpec: DocxHeaderFooter? = null
+            var previousEmittedNumberStart: Int? = null
             for ((sectionIndex, section) in sections.withIndex()) {
+                val parts = sectionParts.getOrNull(sectionIndex)
+                val sectionFooterSpec = section.footer
+                val sectionNumberStart = sectionFooterSpec?.pageNumberStart
+                    ?: parts?.footer?.headerFooter?.pageNumberStart
+                    ?: parts?.footerPageNumberStart
+                val sameFooterSpec = sectionIndex > 0 &&
+                    previousFooterSpec == sectionFooterSpec
+                val emitPageNumberStart = sectionNumberStart != null &&
+                    sectionNumberStart > 0 &&
+                    !(sameFooterSpec && sectionNumberStart == previousEmittedNumberStart)
+                val sectionUsableHeightTwips = (section.pageSetup.pageHeightTwips -
+                    section.pageSetup.margins.topTwips -
+                    section.pageSetup.margins.bottomTwips).coerceAtLeast(1)
                 val emitted = ArrayList<String>()
                 var previousAtomWasColumnBreak = false
                 for (atom in section.atoms) {
@@ -568,6 +596,7 @@ object DocxWriter {
                                 buildTable(
                                     atom.table,
                                     pageBreakBefore = pendingPageBreak,
+                                    usableHeightTwips = sectionUsableHeightTwips,
                                     nextImage = { pbb, suppressKeepNext ->
                                         if (imageIndex < images.size) {
                                             buildImageParagraph(
@@ -586,13 +615,13 @@ object DocxWriter {
                         SectionAtom.PageBreak, SectionAtom.ColumnBreak -> Unit
                     }
                 }
-                val parts = sectionParts.getOrNull(sectionIndex)
                 if (sectionIndex < lastSectionIndex) {
                     val sectPr = buildSectPr(
                         section.pageSetup,
                         section.columns,
                         sectionType(sectionIndex, section),
-                        parts
+                        parts,
+                        emitPageNumberStart
                     )
                     if (emitted.isEmpty() || emitted.last().startsWith("<w:tbl>")) {
                         emitted.add("<w:p><w:pPr>" + sectPr + "</w:pPr></w:p>")
@@ -608,9 +637,14 @@ object DocxWriter {
                             section.pageSetup,
                             section.columns,
                             sectionType(sectionIndex, section),
-                            parts
+                            parts,
+                            emitPageNumberStart
                         )
                     )
+                }
+                previousFooterSpec = sectionFooterSpec
+                if (emitPageNumberStart) {
+                    previousEmittedNumberStart = sectionNumberStart
                 }
             }
 
@@ -719,21 +753,11 @@ object DocxWriter {
         atoms: MutableList<SectionAtom>,
         table: DocxBlock.Table
     ) {
-        if (atoms.size >= 2) {
-            val last = atoms[atoms.size - 1]
-            val previous = atoms[atoms.size - 2]
-            if (last is SectionAtom.PageBreak && previous is SectionAtom.Table &&
-                canMergeTables(previous.table, table)
-            ) {
-                mergeTableInto(atoms, atoms.size - 2, atoms.size - 1, table)
-                return
-            }
-        }
         if (atoms.isNotEmpty()) {
             val lastIndex = atoms.lastIndex
             val last = atoms[lastIndex]
             if (last is SectionAtom.Table && canMergeTables(last.table, table)) {
-                mergeTableInto(atoms, lastIndex, null, table)
+                mergeTableInto(atoms, lastIndex, table)
                 return
             }
         }
@@ -743,7 +767,6 @@ object DocxWriter {
     private fun mergeTableInto(
         atoms: MutableList<SectionAtom>,
         tableIndex: Int,
-        pageBreakIndex: Int?,
         table: DocxBlock.Table
     ) {
         val existing = (atoms[tableIndex] as SectionAtom.Table).table
@@ -762,9 +785,6 @@ object DocxWriter {
         atoms[tableIndex] = SectionAtom.Table(
             existing.copy(rows = existing.rows + incomingRows)
         )
-        if (pageBreakIndex != null) {
-            atoms.removeAt(pageBreakIndex)
-        }
     }
 
     private fun canMergeTables(first: DocxBlock.Table, second: DocxBlock.Table): Boolean {
@@ -783,7 +803,8 @@ object DocxWriter {
         pageSetup: DocxPageSetup,
         columns: DocxColumns,
         sectionType: String?,
-        parts: SectionParts? = null
+        parts: SectionParts? = null,
+        emitPageNumberStart: Boolean = true
     ): String {
         val width = pageSetup.pageWidthTwips.coerceAtLeast(1)
         val height = pageSetup.pageHeightTwips.coerceAtLeast(1)
@@ -795,6 +816,7 @@ object DocxWriter {
         val headerDistance = parts?.header?.headerFooter?.distanceTwips?.coerceAtLeast(0) ?: 708
         val footerDistance = parts?.footer?.headerFooter?.distanceTwips?.coerceAtLeast(0) ?: 708
         val pageNumberStart = parts?.footer?.headerFooter?.pageNumberStart
+            ?: parts?.footerPageNumberStart
         return buildString {
             append("<w:sectPr>")
             val headerPart = parts?.header
@@ -820,7 +842,7 @@ object DocxWriter {
                 .append("\" w:header=\"").append(headerDistance)
                 .append("\" w:footer=\"").append(footerDistance)
                 .append("\" w:gutter=\"0\"/>")
-            if (pageNumberStart != null && pageNumberStart > 0) {
+            if (emitPageNumberStart && pageNumberStart != null && pageNumberStart > 0) {
                 append("<w:pgNumType w:start=\"").append(pageNumberStart).append("\"/>")
             }
             val count = columns.count.coerceAtLeast(1)
@@ -1009,6 +1031,7 @@ object DocxWriter {
     private fun buildTable(
         table: DocxBlock.Table,
         pageBreakBefore: Boolean,
+        usableHeightTwips: Int,
         nextImage: (Boolean, Boolean) -> String?
     ): String {
         if (table.rows.isEmpty()) return ""
@@ -1038,13 +1061,12 @@ object DocxWriter {
             append("</w:tblGrid>")
             for ((rowIndex, row) in table.rows.withIndex()) {
                 append("<w:tr>")
-                append("<w:trPr><w:cantSplit/></w:trPr>")
+                val rowHeightTwips = estimateTableRowHeightTwips(row, grid)
+                if (usableHeightTwips <= 0 || rowHeightTwips <= usableHeightTwips) {
+                    append("<w:trPr><w:cantSplit/></w:trPr>")
+                }
                 for ((cellIndex, cell) in row.cells.withIndex()) {
-                    val cellWidth = when {
-                        cell.widthTwips > 0 -> cell.widthTwips
-                        cellIndex < grid.size -> grid[cellIndex]
-                        else -> grid.lastOrNull() ?: 1
-                    }.coerceAtLeast(1)
+                    val cellWidth = tableCellWidthTwips(grid, cell, cellIndex)
                     append("<w:tc>")
                     append("<w:tcPr>")
                     append("<w:tcW w:w=\"").append(cellWidth)
@@ -1060,7 +1082,14 @@ object DocxWriter {
                     val rowPageBreak = row.pageBreakBefore ||
                         (pageBreakBefore && rowIndex == 0)
                     val cellPageBreak = rowPageBreak && cellIndex == 0
-                    append(buildTableCellContent(cell, cellPageBreak, nextImage))
+                    append(
+                        buildTableCellContent(
+                            cell,
+                            cellPageBreak,
+                            usableHeightTwips,
+                            nextImage
+                        )
+                    )
                     append("</w:tc>")
                 }
                 append("</w:tr>")
@@ -1072,6 +1101,7 @@ object DocxWriter {
     private fun buildTableCellContent(
         cell: DocxTableCell,
         pageBreakBefore: Boolean,
+        usableHeightTwips: Int,
         nextImage: (Boolean, Boolean) -> String?
     ): String {
         val xml = ArrayList<String>()
@@ -1106,6 +1136,7 @@ object DocxWriter {
                         buildTable(
                             block,
                             pageBreakBefore = pendingPageBreak,
+                            usableHeightTwips = usableHeightTwips,
                             nextImage = nextImage
                         )
                     )
@@ -1124,6 +1155,110 @@ object DocxWriter {
             )
         }
         return xml.joinToString("")
+    }
+
+    private fun tableCellWidthTwips(
+        grid: List<Int>,
+        cell: DocxTableCell,
+        cellIndex: Int
+    ): Int {
+        return when {
+            cell.widthTwips > 0 -> cell.widthTwips
+            cellIndex < grid.size -> grid[cellIndex]
+            else -> grid.lastOrNull() ?: 1
+        }.coerceAtLeast(1)
+    }
+
+    private fun estimateTableRowHeightTwips(
+        row: DocxTableRow,
+        grid: List<Int>
+    ): Int {
+        var maxHeight = 0
+        for ((cellIndex, cell) in row.cells.withIndex()) {
+            val width = tableCellWidthTwips(grid, cell, cellIndex)
+            var cellHeight = 0
+            for (block in cell.blocks) {
+                cellHeight += estimateBlockHeightTwips(block, width, 0)
+            }
+            if (cellHeight > maxHeight) maxHeight = cellHeight
+        }
+        return maxHeight
+    }
+
+    private fun estimateBlockHeightTwips(
+        block: DocxBlock,
+        widthTwips: Int,
+        depth: Int
+    ): Int {
+        if (depth > 4) return 0
+        return when (block) {
+            is DocxBlock.Paragraph -> estimateParagraphHeightTwips(
+                block.paragraph,
+                widthTwips
+            )
+            is DocxBlock.Image -> {
+                val image = block.image
+                val heightTwips = (image.heightEmu / 635L).toInt()
+                    .coerceAtLeast(1)
+                    .coerceAtMost(Int.MAX_VALUE / 2)
+                heightTwips + image.spaceBeforeTwips.coerceAtLeast(0)
+            }
+            is DocxBlock.Rule -> block.spaceBeforeTwips.coerceAtLeast(0) + 20
+            is DocxBlock.Table -> {
+                val grid = block.columnWidthsTwips.map { it.coerceAtLeast(1) }
+                var total = 0
+                for (row in block.rows) {
+                    total += if (grid.isNotEmpty()) {
+                        estimateTableRowHeightTwips(row, grid)
+                    } else {
+                        0
+                    }
+                }
+                total
+            }
+            is DocxBlock.ColumnsStart, DocxBlock.ColumnBreak -> 0
+        }
+    }
+
+    private fun estimateParagraphHeightTwips(
+        paragraph: DocxParagraph,
+        widthTwips: Int
+    ): Int {
+        val text = paragraph.runs.joinToString("") { it.text }
+        val maxFontSize = paragraph.runs.asSequence()
+            .mapNotNull { it.sizePt }
+            .filter { it.isFinite() && it > 0f }
+            .maxOrNull() ?: 11f
+        val linePitch = if (paragraph.lineSpacingTwips > 0) {
+            paragraph.lineSpacingTwips
+        } else {
+            (maxFontSize * 1.15f * 20f).roundToInt().coerceAtLeast(1)
+        }
+        val segments = if (text.isEmpty()) listOf("") else text.split('\n')
+        var lineCount = 0
+        val charsPerLine = if (widthTwips > 0) {
+            val usableWidthTwips = (widthTwips - 180).coerceAtLeast(360)
+            val charWidthTwips = (maxFontSize * 0.5f * 20f).coerceAtLeast(1f)
+            (usableWidthTwips / charWidthTwips).toInt().coerceAtLeast(4)
+        } else {
+            80
+        }
+        for (segment in segments) {
+            val length = segment.length
+            val segmentLines = if (paragraph.wrappedLineCount > 0 && segments.size == 1) {
+                paragraph.wrappedLineCount
+            } else if (length <= 0) {
+                1
+            } else {
+                (length + charsPerLine - 1) / charsPerLine
+            }
+            lineCount += segmentLines.coerceAtLeast(1)
+        }
+        val contentHeight = lineCount.toLong() * linePitch.toLong()
+        val clamped = contentHeight.coerceIn(1L, Int.MAX_VALUE.toLong() / 4).toInt()
+        return clamped +
+            paragraph.spaceBeforeTwips.coerceAtLeast(0) +
+            paragraph.spaceAfterTwips.coerceAtLeast(0)
     }
 
     private fun buildRun(run: DocxRun): String {

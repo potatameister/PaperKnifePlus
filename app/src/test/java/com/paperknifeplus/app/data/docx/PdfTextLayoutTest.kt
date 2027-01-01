@@ -1837,7 +1837,7 @@ class PdfTextLayoutTest {
             ),
             pageWidth,
             pageHeight,
-            54f,
+            72f,
             556f
         )
 
@@ -1864,7 +1864,7 @@ class PdfTextLayoutTest {
             ),
             pageWidth,
             pageHeight,
-            54f,
+            72f,
             556f
         )
 
@@ -1917,6 +1917,46 @@ class PdfTextLayoutTest {
         val text = paragraphText(paragraph)
         assertTrue("code block must keep line breaks", text.contains("\n"))
         assertEquals(0, paragraph.wrappedLineCount)
+    }
+
+    @Test
+    fun geometryIndentedBlockKeepsLineBreaksWhenLeadingSpacesTrimmed() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("for (var i = 0; i < 10; ++i) { total += values[i]; }", 72f, 540f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+                line("total += values[i % values.size] + offsets[i];", 72f, 540f, 110f, fontSize = 9f, fontFamily = "Times New Roman"),
+                line("}", 72f, 120f, 120f, fontSize = 9f, fontFamily = "Times New Roman")
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        val text = paragraphText(paragraph)
+        assertTrue("geometry-indented block must keep line breaks", text.contains("\n"))
+        assertEquals(0, paragraph.wrappedLineCount)
+    }
+
+    @Test
+    fun geometryIndentBelowThresholdStillReflowsProse() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("This is a normal prose line that fills the column", 57f, 540f, 100f, fontSize = 9f),
+                line("and continues on the next source line without a hard break", 57f, 540f, 110f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val text = paragraphText(paragraphs[0])
+        assertFalse("small geometry offset must still reflow", text.contains("\n"))
+        assertEquals(2, paragraphs[0].wrappedLineCount)
     }
 
     @Test

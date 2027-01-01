@@ -2237,7 +2237,7 @@ class DocxWriterTest {
     }
 
     @Test
-    fun mergesAdjacentPageTablesIntoRowsWithoutCellPageBreak() {
+    fun doesNotMergeTablesAcrossPageBreak() {
         fun pageTable(leftText: String): DocxBlock.Table {
             return DocxBlock.Table(
                 columnWidthsTwips = listOf(4800, 460, 4800),
@@ -2280,19 +2280,146 @@ class DocxWriterTest {
         val entries = unzip(out.toByteArray())
         val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
         parseXml(entries["word/document.xml"]!!)
-        assertEquals("adjacent tables should merge into one", 1, Regex("<w:tbl>").findAll(documentXml).count())
-        assertEquals("merged table should contain two rows", 2, Regex("<w:tr>").findAll(documentXml).count())
         assertEquals(
-            "merged rows should not carry pageBreakBefore in cells",
-            0,
+            "tables across a page break must stay separate",
+            2,
+            Regex("<w:tbl>").findAll(documentXml).count()
+        )
+        assertEquals("each table should keep its row", 2, Regex("<w:tr>").findAll(documentXml).count())
+        assertEquals(
+            "second page table should start on a new page",
+            1,
             Regex("<w:pageBreakBefore/>").findAll(documentXml).count()
         )
         assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
         assertEquals(
-            "rows should keep cantSplit",
+            "small rows should keep cantSplit",
             2,
             Regex("<w:cantSplit/>").findAll(documentXml).count()
         )
+    }
+
+    @Test
+    fun omitsCantSplitForRowTallerThanPage() {
+        val tallParagraph = DocxParagraph(
+            runs = listOf(DocxRun(text = "Tall content", sizePt = 11f)),
+            lineSpacingTwips = 240,
+            wrappedLineCount = 80
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Table(
+                            columnWidthsTwips = listOf(5000, 5000),
+                            rows = listOf(
+                                DocxTableRow(
+                                    cells = listOf(
+                                        DocxTableCell(
+                                            blocks = listOf(
+                                                DocxBlock.Paragraph(tallParagraph)
+                                            ),
+                                            widthTwips = 5000
+                                        ),
+                                        DocxTableCell(
+                                            blocks = listOf(
+                                                DocxBlock.Paragraph(
+                                                    DocxParagraph(
+                                                        runs = listOf(DocxRun(text = "Short"))
+                                                    )
+                                                )
+                                            ),
+                                            widthTwips = 5000
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    ),
+                    pageSetup = DocxPageSetup(
+                        pageWidthTwips = 12240,
+                        pageHeightTwips = 15840,
+                        landscape = false,
+                        margins = DocxMargins(1440, 1440, 1440, 1440)
+                    )
+                )
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertEquals(
+            "row taller than usable page height must be allowed to split",
+            0,
+            Regex("<w:cantSplit/>").findAll(documentXml).count()
+        )
+    }
+
+    @Test
+    fun emitsPageNumberStartOnlyOnceForSameNumberingRun() {
+        val sharedFooter = DocxHeaderFooter(
+            paragraphs = listOf(
+                DocxParagraph(
+                    runs = listOf(DocxRun(text = "1", fieldCode = " PAGE "))
+                )
+            ),
+            pageNumberStart = 1
+        )
+        val portrait = DocxPageSetup(
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false,
+            margins = DocxMargins(1440, 1440, 1440, 1440)
+        )
+        val landscapeSetup = DocxPageSetup(
+            pageWidthTwips = 15840,
+            pageHeightTwips = 12240,
+            landscape = true,
+            margins = DocxMargins(1440, 1440, 1440, 1440)
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Portrait")))
+                        )
+                    ),
+                    pageSetup = portrait,
+                    footer = sharedFooter
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Landscape")))
+                        )
+                    ),
+                    pageSetup = landscapeSetup,
+                    footer = sharedFooter
+                )
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertEquals(
+            "shared numbering run should emit pgNumType start only on first section",
+            1,
+            Regex("<w:pgNumType w:start=\"1\"/>").findAll(documentXml).count()
+        )
+        val firstSectIndex = documentXml.indexOf("<w:sectPr>")
+        val firstPgNumIndex = documentXml.indexOf("<w:pgNumType ")
+        assertTrue(firstSectIndex >= 0 && firstPgNumIndex > firstSectIndex)
     }
 
     private fun pPrXml(documentXml: String, marker: String): String {

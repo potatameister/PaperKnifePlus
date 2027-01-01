@@ -2695,3 +2695,178 @@ object PdfPageLayout {
         return groups
     }
 }
+
+/**
+ * Pure helpers for detecting repeated header/footer text and page-number
+ * furniture. Kept separate from extraction so they can be unit-tested on the
+ * JVM without PDFBox.
+ */
+object PdfFurniture {
+
+    enum class PageNumberKind {
+        PAGE_N,
+        N_OF_M,
+        N_SLASH_M
+    }
+
+    data class PageNumberToken(
+        val start: Int,
+        val end: Int,
+        val token: String,
+        val kind: PageNumberKind
+    )
+
+    data class PageNumberCandidate(
+        val pageIndex: Int,
+        val value: Int,
+        val centerX: Float,
+        val band: Int
+    )
+
+    private val MONTH_DATE_PATTERN = Regex(
+        "(?i)\\b(?:january|february|march|april|may|june|july|august|" +
+            "september|october|november|december|jan|feb|mar|apr|jun|jul|" +
+            "aug|sept|sep|oct|nov|dec)\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+" +
+            "\\d{2,4}\\b"
+    )
+    private val PAGE_N_STRIP = Regex(
+        "(?i)(?<![A-Za-z0-9])page\\s+\\d{1,4}(?![A-Za-z0-9])"
+    )
+    private val N_OF_M_STRIP = Regex(
+        "(?i)(?<![A-Za-z0-9])\\d{1,4}\\s+of\\s+(\\d{1,4})(?![A-Za-z0-9])"
+    )
+    private val N_SLASH_M_STRIP = Regex(
+        "(?<![A-Za-z0-9])\\d{1,4}\\s*/\\s*(\\d{1,4})(?![A-Za-z0-9])"
+    )
+    private val TRAILING_DIGITS_STRIP = Regex("(?:^|\\s)\\d{1,4}\\s*$")
+
+    private val N_OF_M_TOKEN = Regex(
+        "(?i)(?<![A-Za-z0-9])(\\d{1,4})(\\s+of\\s+)(\\d{1,4})(?![A-Za-z0-9])"
+    )
+    private val N_SLASH_M_TOKEN = Regex(
+        "(?<![A-Za-z0-9])(\\d{1,4})(\\s*/\\s*)(\\d{1,4})(?![A-Za-z0-9])"
+    )
+    private val PAGE_N_TOKEN = Regex(
+        "(?i)(?<![A-Za-z0-9])page\\s+(\\d{1,4})(?![A-Za-z0-9])"
+    )
+
+    fun normalizeKey(text: String): String {
+        return buildString {
+            for (ch in text) {
+                if (ch.isLetterOrDigit()) append(ch.lowercaseChar())
+            }
+        }
+    }
+
+    /**
+     * Stable repeat key for a furniture segment: strips page-number tokens,
+     * month-date-year strings and standalone trailing digits before
+     * normalizing to lower-case letters/digits.
+     */
+    fun repeatKey(text: String): String {
+        var working = MONTH_DATE_PATTERN.replace(text, " ")
+        working = N_OF_M_STRIP.replace(working) { match ->
+            " of" + match.groupValues[1] + " "
+        }
+        working = N_SLASH_M_STRIP.replace(working) { match ->
+            " page" + match.groupValues[1] + " "
+        }
+        working = PAGE_N_STRIP.replace(working, " page ")
+        working = TRAILING_DIGITS_STRIP.replace(working, " ")
+        return normalizeKey(working)
+    }
+
+    fun isValidRepeatKey(key: String): Boolean {
+        return key.length >= 2 && key.any { it.isLetter() }
+    }
+
+    fun findPageNumberToken(text: String): PageNumberToken? {
+        val matches = ArrayList<PageNumberToken>(3)
+        N_OF_M_TOKEN.find(text)?.let { match ->
+            val group = match.groups[1] ?: return@let
+            matches.add(
+                PageNumberToken(
+                    start = group.range.first,
+                    end = group.range.last + 1,
+                    token = group.value,
+                    kind = PageNumberKind.N_OF_M
+                )
+            )
+        }
+        N_SLASH_M_TOKEN.find(text)?.let { match ->
+            val group = match.groups[1] ?: return@let
+            matches.add(
+                PageNumberToken(
+                    start = group.range.first,
+                    end = group.range.last + 1,
+                    token = group.value,
+                    kind = PageNumberKind.N_SLASH_M
+                )
+            )
+        }
+        PAGE_N_TOKEN.find(text)?.let { match ->
+            val group = match.groups[1] ?: return@let
+            matches.add(
+                PageNumberToken(
+                    start = group.range.first,
+                    end = group.range.last + 1,
+                    token = group.value,
+                    kind = PageNumberKind.PAGE_N
+                )
+            )
+        }
+        return matches.minByOrNull { it.start }
+    }
+
+    /**
+     * Selects a consistent page-number sequence: candidates must repeat on at
+     * least half the pages, sit in the same vertical band and x band, and
+     * increment by one across most pages within a plausible page-number range.
+     */
+    fun selectPageNumberSequence(
+        candidates: List<PageNumberCandidate>,
+        pageCount: Int,
+        xTolerance: Float
+    ): List<PageNumberCandidate> {
+        if (pageCount < 2 || candidates.isEmpty()) return emptyList()
+        val minPages = max(2, (pageCount + 1) / 2)
+        val tolerance = if (xTolerance.isFinite() && xTolerance > 0f) {
+            xTolerance
+        } else {
+            12f
+        }
+        var best: List<PageNumberCandidate> = emptyList()
+        for (anchor in candidates) {
+            val chosen = arrayOfNulls<PageNumberCandidate>(pageCount)
+            for (candidate in candidates) {
+                if (candidate.pageIndex !in 0 until pageCount) continue
+                if (candidate.band != anchor.band) continue
+                val dx = abs(candidate.centerX - anchor.centerX)
+                if (dx > tolerance) continue
+                val existing = chosen[candidate.pageIndex]
+                if (existing == null ||
+                    dx < abs(existing.centerX - anchor.centerX)
+                ) {
+                    chosen[candidate.pageIndex] = candidate
+                }
+            }
+            val list = chosen.filterNotNull().sortedBy { it.pageIndex }
+            if (list.size < minPages) continue
+            val spread = list.maxOf { it.centerX } - list.minOf { it.centerX }
+            if (spread > tolerance) continue
+            val dominant = list
+                .groupBy { it.value - it.pageIndex }
+                .values
+                .maxByOrNull { it.size }
+                ?: continue
+            val requiredSupport = max(2, (list.size * 3 + 3) / 4)
+            if (dominant.size < requiredSupport) continue
+            if (dominant.map { it.value }.distinct().size < 2) continue
+            if (dominant.any { it.value < 1 || it.value > pageCount + 10 }) continue
+            if (dominant.size > best.size) {
+                best = dominant
+            }
+        }
+        return best
+    }
+}

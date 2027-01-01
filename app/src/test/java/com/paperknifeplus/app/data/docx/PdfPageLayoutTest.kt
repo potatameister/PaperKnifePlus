@@ -2791,4 +2791,145 @@ class PdfPageLayoutTest {
         assertEquals(((524f - 72f) * 12700f).toLong(), imageBlock.image.widthEmu)
         assertTrue("figure should be scaled", imageBlock.image.widthEmu < image.widthEmu)
     }
+
+    @Test
+    fun furnitureRepeatKeyStripsPageNumbersAndDates() {
+        val plosA = PdfFurniture.repeatKey(
+            "PLOS ONE | https://doi.org/10.1371/journal.pone.0311248 October 11, 2024 2 / 11"
+        )
+        val plosB = PdfFurniture.repeatKey(
+            "PLOS ONE | https://doi.org/10.1371/journal.pone.0311248 October 12, 2024 3 / 11"
+        )
+        assertEquals("PLOS footer key should ignore page number and date", plosA, plosB)
+        assertTrue(plosA.contains("plosone"))
+        assertTrue(PdfFurniture.isValidRepeatKey(plosA))
+
+        val pageA = PdfFurniture.repeatKey("Form W-9 (Rev. 3-2024) Page 2")
+        val pageB = PdfFurniture.repeatKey("Form W-9 (Rev. 3-2024) Page 5")
+        assertEquals(pageA, pageB)
+        assertTrue(pageA.contains("formw9"))
+
+        val ofA = PdfFurniture.repeatKey("2 of 14")
+        val ofB = PdfFurniture.repeatKey("3 of 14")
+        assertEquals(ofA, ofB)
+        assertTrue(PdfFurniture.isValidRepeatKey(ofA))
+
+        val issue = PdfFurniture.repeatKey("Electronics 2024, 13, 1")
+        assertTrue(PdfFurniture.isValidRepeatKey(issue))
+        assertFalse("single-char footer key must be rejected", PdfFurniture.isValidRepeatKey("a"))
+        assertTrue(PdfFurniture.isValidRepeatKey("ab"))
+    }
+
+    @Test
+    fun furniturePageNumberTokenFindsVariableNumber() {
+        val pageN = PdfFurniture.findPageNumberToken(
+            "Form W-9 (Rev. 3-2024) Page 2"
+        )
+        assertTrue(pageN != null)
+        assertEquals("2", pageN!!.token)
+        assertEquals(PdfFurniture.PageNumberKind.PAGE_N, pageN.kind)
+
+        val ofM = PdfFurniture.findPageNumberToken("Electronics 2024, 13, 1 2 of 14")
+        assertTrue(ofM != null)
+        assertEquals("2", ofM!!.token)
+        assertEquals(PdfFurniture.PageNumberKind.N_OF_M, ofM.kind)
+
+        val slash = PdfFurniture.findPageNumberToken(
+            "PLOS ONE ... October 11, 2024 2 / 11"
+        )
+        assertTrue(slash != null)
+        assertEquals("2", slash!!.token)
+        assertEquals(PdfFurniture.PageNumberKind.N_SLASH_M, slash.kind)
+
+        assertNull(PdfFurniture.findPageNumberToken("October 11, 2024"))
+        assertNull(PdfFurniture.findPageNumberToken("Electronics 2024, 13, 1"))
+    }
+
+    @Test
+    fun pageNumberValidationAcceptsIncrementingBottomBandSequence() {
+        val candidates = (0 until 5).map { index ->
+            PdfFurniture.PageNumberCandidate(
+                pageIndex = index,
+                value = index + 1,
+                centerX = 500f,
+                band = 1
+            )
+        }
+        val selected = PdfFurniture.selectPageNumberSequence(
+            candidates,
+            5,
+            16f
+        )
+        assertEquals(5, selected.size)
+        assertEquals(listOf(1, 2, 3, 4, 5), selected.map { it.value })
+    }
+
+    @Test
+    fun pageNumberValidationRejectsIsolatedContentNumbers() {
+        val candidates = listOf(
+            PdfFurniture.PageNumberCandidate(
+                pageIndex = 5,
+                value = 2,
+                centerX = 520f,
+                band = 1
+            ),
+            PdfFurniture.PageNumberCandidate(
+                pageIndex = 7,
+                value = 8,
+                centerX = 520f,
+                band = 1
+            )
+        )
+        val selected = PdfFurniture.selectPageNumberSequence(
+            candidates,
+            14,
+            16f
+        )
+        assertTrue("isolated content numbers must be rejected", selected.isEmpty())
+    }
+
+    @Test
+    fun pageNumberValidationRejectsNonSequentialAndOutOfRangeValues() {
+        val randomValues = listOf(7, 3, 9, 1, 5, 2)
+        val candidates = randomValues.mapIndexed { index, value ->
+            PdfFurniture.PageNumberCandidate(
+                pageIndex = index,
+                value = value,
+                centerX = 500f,
+                band = 1
+            )
+        }
+        assertTrue(
+            PdfFurniture.selectPageNumberSequence(candidates, 6, 16f).isEmpty()
+        )
+
+        val outOfRange = (0 until 5).map { index ->
+            PdfFurniture.PageNumberCandidate(
+                pageIndex = index,
+                value = 100 + index,
+                centerX = 500f,
+                band = 0
+            )
+        }
+        assertTrue(
+            "values outside the expected page range must be rejected",
+            PdfFurniture.selectPageNumberSequence(outOfRange, 5, 16f).isEmpty()
+        )
+    }
+
+    @Test
+    fun pageNumberValidationRejectsInconsistentXBand() {
+        val candidates = (0 until 6).map { index ->
+            PdfFurniture.PageNumberCandidate(
+                pageIndex = index,
+                value = index + 1,
+                centerX = 300f + index * 45f,
+                band = 1
+            )
+        }
+        assertTrue(
+            "varying x positions must be rejected",
+            PdfFurniture.selectPageNumberSequence(candidates, 6, 16f).isEmpty()
+        )
+    }
 }
