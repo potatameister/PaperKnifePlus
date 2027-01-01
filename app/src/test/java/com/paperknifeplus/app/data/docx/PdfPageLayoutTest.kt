@@ -558,8 +558,8 @@ class PdfPageLayoutTest {
         assertTrue("mono word run missing", runs.any {
             it.text == "for" && it.fontFamily == "Courier New"
         })
-        val space = runs.firstOrNull { it.text == " " }
-        assertTrue("standalone narrow space run missing: $runs", space != null)
+        val space = runs.firstOrNull { it.text.contains(" ") && it.fontFamily == "Times New Roman" }
+        assertTrue("serif narrow space run missing: $runs", space != null)
         assertEquals("Times New Roman", space!!.fontFamily)
         assertEquals(
             PdfFontStyle.characterSpacingTwips("Times New Roman"),

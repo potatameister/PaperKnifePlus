@@ -59,8 +59,12 @@ object PdfToDocx {
     private const val FURNITURE_LINE_HEIGHT_FACTOR = 1.2f
     private const val FURNITURE_ASCENT_FACTOR = 0.8f * 1.107f
     private const val DIGITS_REGEX = "^[0-9]+$"
-    private const val TABLE_ROW_HEIGHT_SAFETY_TWIPS = 700
     private const val MIN_TABLE_LINE_SPACING_TWIPS = 160
+    // Headroom kept when relaxing the bottom margin of a page whose fixed
+    // height table row (column table) cannot shrink any further because of the
+    // 1.15x font line-pitch floor.
+    private const val TABLE_PAGE_FIT_SLACK_TWIPS = 250
+    private const val MIN_FITTED_BOTTOM_MARGIN_TWIPS = 360
 
     private data class FurnitureLine(
         val words: List<PdfWord>,
@@ -347,13 +351,14 @@ object PdfToDocx {
             val normalizedBlocks = normalizeTableGridWidths(anchoredBlocks, pageSetup)
             val fittedBlocks = shrinkOversizedTableRows(normalizedBlocks, pageSetup)
             val docsSafeBlocks = convertTableExactLineSpacingForDocs(fittedBlocks)
-            pages.add(DocxPage(blocks = docsSafeBlocks, pageSetup = pageSetup))
+            val roomyPageSetup = relaxBottomMarginForFixedTableRows(docsSafeBlocks, pageSetup)
+            pages.add(DocxPage(blocks = docsSafeBlocks, pageSetup = roomyPageSetup))
             pageDecoratives.add(decorativeRegions)
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
 
         val pagesWithFurniture = assignSectionFurniture(
-            normalizePageColumns(pages),
+            normalizePageColumns(normalizeRelaxedBottomMargins(pages)),
             pageDecoratives,
             furniture
         )
@@ -429,7 +434,7 @@ object PdfToDocx {
     ): List<DocxBlock> {
         val contentHeight = (pageSetup.pageHeightTwips -
             pageSetup.margins.topTwips - pageSetup.margins.bottomTwips).coerceAtLeast(1)
-        val targetPageHeight = (contentHeight - TABLE_ROW_HEIGHT_SAFETY_TWIPS).coerceAtLeast(1)
+        val targetPageHeight = contentHeight.coerceAtLeast(1)
         val pageHeight = estimateBlocksHeightTwips(blocks)
         if (pageHeight <= targetPageHeight) return blocks
 
@@ -553,9 +558,7 @@ object PdfToDocx {
     }
 
     private fun estimateParagraphHeightTwips(paragraph: DocxParagraph): Int {
-        val lines = 1 + paragraph.runs.sumOf { run ->
-            run.text.count { it == '\n' }
-        }
+        val lines = paragraphWrappedLineCount(paragraph)
         val lineHeight = if (paragraph.lineSpacingTwips > 0 &&
             paragraph.lineSpacingRule == DocxLineRule.EXACT
         ) {
@@ -568,6 +571,13 @@ object PdfToDocx {
         return paragraph.spaceBeforeTwips.coerceAtLeast(0) +
             paragraph.spaceAfterTwips.coerceAtLeast(0) +
             lineHeight * lines
+    }
+
+    private fun paragraphWrappedLineCount(paragraph: DocxParagraph): Int {
+        val hardLines = 1 + paragraph.runs.sumOf { run ->
+            run.text.count { it == '\n' }
+        }
+        return maxOf(hardLines, paragraph.wrappedLineCount.coerceAtLeast(0))
     }
 
     private fun estimateCellHeightTwips(blocks: List<DocxBlock>): Int {
@@ -600,33 +610,44 @@ object PdfToDocx {
         blocks: List<DocxBlock>,
         targetHeight: Int
     ): List<DocxBlock> {
+        val excess = estimateCellHeightTwips(blocks) - targetHeight
+        if (excess <= 0) return blocks
+        // Paragraph spacing is trimmed to zero before any line pitch is
+        // touched, so source gaps absorb small overflows instead of advancing
+        // line pitch.
+        var current = trimParagraphSpacing(blocks, excess)
+        var remaining = estimateCellHeightTwips(current) - targetHeight
+        if (remaining <= 0) return current
         var adjustableLines = 0
-        for (block in blocks) {
+        for (block in current) {
             val paragraph = (block as? DocxBlock.Paragraph)?.paragraph ?: continue
             if (paragraph.lineSpacingTwips <= 0 ||
                 paragraph.lineSpacingRule != DocxLineRule.EXACT
             ) {
                 continue
             }
-            adjustableLines += 1 + paragraph.runs.sumOf { run ->
-                run.text.count { it == '\n' }
+            val minLine = paragraphMinimumLinePitchTwips(paragraph)
+            if (paragraph.lineSpacingTwips > minLine) {
+                adjustableLines += paragraphWrappedLineCount(paragraph)
             }
         }
-        if (adjustableLines <= 0) return blocks
-        val currentHeight = estimateCellHeightTwips(blocks)
-        val excess = currentHeight - targetHeight
-        if (excess <= 0) return blocks
-        val perLine = (excess + adjustableLines - 1) / adjustableLines
+        if (adjustableLines <= 0) return current
+        val perLine = (remaining + adjustableLines - 1) / adjustableLines
         var changed = false
-        val result = ArrayList<DocxBlock>(blocks.size)
-        for (block in blocks) {
+        val result = ArrayList<DocxBlock>(current.size)
+        for (block in current) {
             if (block is DocxBlock.Paragraph) {
                 val paragraph = block.paragraph
                 if (paragraph.lineSpacingTwips > 0 &&
                     paragraph.lineSpacingRule == DocxLineRule.EXACT
                 ) {
-                    val newLine = (paragraph.lineSpacingTwips - perLine)
-                        .coerceAtLeast(MIN_TABLE_LINE_SPACING_TWIPS)
+                    val minLine = paragraphMinimumLinePitchTwips(paragraph)
+                    val reduced = paragraph.lineSpacingTwips - perLine
+                    val newLine = if (reduced < minLine) {
+                        minOf(paragraph.lineSpacingTwips, minLine)
+                    } else {
+                        reduced
+                    }
                     if (newLine != paragraph.lineSpacingTwips) {
                         result.add(
                             DocxBlock.Paragraph(
@@ -644,7 +665,130 @@ object PdfToDocx {
                 result.add(block)
             }
         }
+        return if (changed) result else current
+    }
+
+    private fun trimParagraphSpacing(blocks: List<DocxBlock>, amount: Int): List<DocxBlock> {
+        if (amount <= 0) return blocks
+        var remaining = amount
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for (block in blocks) {
+            if (block !is DocxBlock.Paragraph) {
+                result.add(block)
+                continue
+            }
+            val paragraph = block.paragraph
+            var after = paragraph.spaceAfterTwips.coerceAtLeast(0)
+            var before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
+            if (remaining > 0 && after > 0) {
+                val cut = minOf(after, remaining)
+                after -= cut
+                remaining -= cut
+            }
+            if (remaining > 0 && before > 0) {
+                val cut = minOf(before, remaining)
+                before -= cut
+                remaining -= cut
+            }
+            if (after != paragraph.spaceAfterTwips || before != paragraph.spaceBeforeTwips) {
+                result.add(
+                    DocxBlock.Paragraph(
+                        paragraph.copy(
+                            spaceBeforeTwips = before,
+                            spaceAfterTwips = after
+                        )
+                    )
+                )
+                changed = true
+            } else {
+                result.add(block)
+            }
+        }
         return if (changed) result else blocks
+    }
+
+    /**
+     * Column tables are fixed single-row tables (cantSplit) holding one PDF
+     * page's columns. When a row's reflowed prose cannot shrink below the 1.15x
+     * font pitch floor, the page bottom margin is relaxed instead of letting
+     * the row be pushed whole onto the next page. The top margin (content
+     * origin) is untouched.
+     */
+    private fun relaxBottomMarginForFixedTableRows(
+        blocks: List<DocxBlock>,
+        pageSetup: DocxPageSetup
+    ): DocxPageSetup {
+        val hasFixedTableRow = blocks.any { block ->
+            block is DocxBlock.Table && block.rows.size == 1 &&
+                block.columnWidthsTwips.size == 3
+        }
+        if (!hasFixedTableRow) return pageSetup
+        val contentHeight = (pageSetup.pageHeightTwips -
+            pageSetup.margins.topTwips - pageSetup.margins.bottomTwips).coerceAtLeast(1)
+        val estimated = estimateBlocksHeightTwips(blocks)
+        val target = contentHeight - TABLE_PAGE_FIT_SLACK_TWIPS
+        if (estimated <= target) return pageSetup
+        val overflow = estimated - target
+        val newBottom = (pageSetup.margins.bottomTwips - overflow)
+            .coerceAtLeast(MIN_FITTED_BOTTOM_MARGIN_TWIPS)
+        if (newBottom >= pageSetup.margins.bottomTwips) return pageSetup
+        return pageSetup.copy(
+            margins = pageSetup.margins.copy(bottomTwips = newBottom)
+        )
+    }
+
+    /**
+     * A page that needed a relaxed bottom margin shares the smallest bottom
+     * margin of its page group so the document keeps one uniform page setup
+     * (no extra per-page section breaks) while every page keeps the extra
+     * room.
+     */
+    private fun normalizeRelaxedBottomMargins(pages: List<DocxPage>): List<DocxPage> {
+        val minBottom = HashMap<Triple<Int, Int, Int>, Int>()
+        for (page in pages) {
+            val setup = page.pageSetup ?: continue
+            val key = Triple(setup.pageWidthTwips, setup.pageHeightTwips, setup.margins.topTwips)
+            val bottom = setup.margins.bottomTwips
+            val existing = minBottom[key]
+            if (existing == null || bottom < existing) minBottom[key] = bottom
+        }
+        var changed = false
+        val result = ArrayList<DocxPage>(pages.size)
+        for (page in pages) {
+            val setup = page.pageSetup
+            if (setup == null) {
+                result.add(page)
+                continue
+            }
+            val key = Triple(setup.pageWidthTwips, setup.pageHeightTwips, setup.margins.topTwips)
+            val bottom = minBottom[key] ?: setup.margins.bottomTwips
+            if (bottom < setup.margins.bottomTwips) {
+                result.add(
+                    page.copy(
+                        pageSetup = setup.copy(
+                            margins = setup.margins.copy(bottomTwips = bottom)
+                        )
+                    )
+                )
+                changed = true
+            } else {
+                result.add(page)
+            }
+        }
+        return if (changed) result else pages
+    }
+
+    /**
+     * Line pitch floors are the 1.15x font minimum that Google Docs enforces:
+     * LibreOffice honors a smaller exact/auto pitch while Docs clamps it back
+     * up, which made table rows overflow only in Docs.
+     */
+    private fun paragraphMinimumLinePitchTwips(paragraph: DocxParagraph): Int {
+        val maxSize = paragraph.runs.mapNotNull { it.sizePt }
+            .maxOrNull() ?: 11f
+        val gdFloor = (maxSize * 23f).roundToInt()
+        return maxOf(MIN_TABLE_LINE_SPACING_TWIPS, gdFloor)
     }
 
     private fun normalizePageColumns(pages: List<DocxPage>): List<DocxPage> {

@@ -62,7 +62,7 @@ class PdfTextLayoutTest {
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.LEFT, paragraph.alignment)
-        assertEquals("Hello world this is\na wrapped line", paragraphText(paragraph))
+        assertEquals("Hello world this is a wrapped line", paragraphText(paragraph))
         assertEquals(0, paragraph.spaceBeforeTwips)
         assertEquals(0, paragraph.spaceAfterTwips)
         assertEquals(0, paragraph.indentLeftTwips)
@@ -197,7 +197,7 @@ class PdfTextLayoutTest {
         val paragraph = paragraphs[0]
         assertEquals(DocxAlignment.JUSTIFY, paragraph.alignment)
         assertEquals(
-            "Full width line one\nFull width line two\nshort last line",
+            "Full width line one Full width line two short last line",
             paragraphText(paragraph)
         )
     }
@@ -241,7 +241,7 @@ class PdfTextLayoutTest {
         assertNotNull(bullet.runs.firstOrNull())
         assertTrue(paragraphText(bullet).startsWith("\u2022"))
         assertEquals(
-            "\u2022  First item\ncontinuation of first item text",
+            "\u2022  First item continuation of first item text",
             paragraphText(bullet)
         )
         assertTrue(bullet.indentLeftTwips > 0)
@@ -331,10 +331,10 @@ class PdfTextLayoutTest {
         assertEquals(0, paragraph.indentLeftTwips)
         assertEquals(240, paragraph.firstLineIndentTwips)
         assertEquals(
-            "First line starts indented\nsecond continuation line\nlast short line",
+            "First line starts indented second continuation line last short line",
             paragraphText(paragraph)
         )
-        assertEquals(200, paragraph.lineSpacingTwips)
+        assertEquals(207, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -376,8 +376,9 @@ class PdfTextLayoutTest {
     }
 
     @Test
-    fun lineSpacingPreservesSourcePitchAs199Twips() {
-        // Two-column source pitch 9.9626pt * 20 = 199 twips.
+    fun reflowedProsePitchHonorsGdClampFloor() {
+        // Two-column source pitch 9.9626pt * 20 = 199 twips, below the
+        // 1.15x font pitch (207 twips for 9pt) that Google Docs enforces.
         val paragraphs = PdfTextLayout.buildParagraphs(
             listOf(
                 line("Full width line one", 72f, 540f, 100f, fontSize = 9f),
@@ -390,7 +391,7 @@ class PdfTextLayoutTest {
 
         assertEquals(1, paragraphs.size)
         val paragraph = paragraphs[0]
-        assertEquals(199, paragraph.lineSpacingTwips)
+        assertEquals(207, paragraph.lineSpacingTwips)
         assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
     }
 
@@ -693,8 +694,8 @@ class PdfTextLayoutTest {
             target.firstLineIndentTwips in 235..245
         )
         assertTrue(
-            "line spacing expected 200, was ${target.lineSpacingTwips}",
-            target.lineSpacingTwips == 200
+            "line spacing expected 207, was ${target.lineSpacingTwips}",
+            target.lineSpacingTwips == 207
         )
     }
 
@@ -841,7 +842,7 @@ class PdfTextLayoutTest {
         )
         assertEquals("null column edge keeps existing merge behavior", 1, withoutEdge.size)
         assertEquals(
-            "First short line\nSecond short line",
+            "First short line Second short line",
             paragraphText(withoutEdge[0])
         )
     }
@@ -971,7 +972,7 @@ class PdfTextLayoutTest {
 
         assertEquals(2, paragraphs.size)
         assertEquals("Abstract", paragraphText(paragraphs[0]))
-        assertEquals(199, paragraphs[1].lineSpacingTwips)
+        assertEquals(207, paragraphs[1].lineSpacingTwips)
         assertTrue(
             "heading to body spaceAfter expected ~74, was ${paragraphs[0].spaceAfterTwips}",
             abs(paragraphs[0].spaceAfterTwips - 74) <= 10
@@ -997,7 +998,7 @@ class PdfTextLayoutTest {
         )
 
         assertEquals(2, paragraphs.size)
-        assertEquals(199, paragraphs[0].lineSpacingTwips)
+        assertEquals(207, paragraphs[0].lineSpacingTwips)
         assertEquals("1. Introduction", paragraphText(paragraphs[1]))
         assertTrue(
             "body to heading spaceAfter expected ~1110, was ${paragraphs[0].spaceAfterTwips}",
@@ -1049,8 +1050,7 @@ class PdfTextLayoutTest {
             abs(ref.firstLineIndentTwips + 256) <= 2
         )
         assertEquals(
-            "[2] Mozilla \u2014 Firefox web browser and Thunderbird email client -\n" +
-                "http://www.mozilla.com.",
+            "[2] Mozilla \u2014 Firefox web browser and Thunderbird email client - http://www.mozilla.com.",
             paragraphText(ref)
         )
         val next = paragraphs[1]
@@ -1312,21 +1312,22 @@ class PdfTextLayoutTest {
                     "PLDI line one spanning the column width",
                     72f,
                     540f,
-                    117.95f,
+                    120.95f,
                     fontSize = 8f
                 ),
-                line("PLDI line two", 72f, 500f, 125.93f, fontSize = 8f)
+                line("PLDI line two", 72f, 500f, 128.93f, fontSize = 8f)
             ),
             pageWidth,
             pageHeight
         )
 
         assertEquals(2, paragraphs.size)
-        assertEquals(160, paragraphs[0].lineSpacingTwips)
-        assertEquals(160, paragraphs[1].lineSpacingTwips)
+        // 8pt prose is floored to the 1.15x font pitch (184 twips = 9.2pt).
+        assertEquals(184, paragraphs[0].lineSpacingTwips)
+        assertEquals(184, paragraphs[1].lineSpacingTwips)
         assertTrue(
-            "small gap spaceAfter expected ~41, was ${paragraphs[0].spaceAfterTwips}",
-            abs(paragraphs[0].spaceAfterTwips - 41) <= 8
+            "small gap spaceAfter expected ~75, was ${paragraphs[0].spaceAfterTwips}",
+            abs(paragraphs[0].spaceAfterTwips - 75) <= 8
         )
     }
 
@@ -1472,7 +1473,7 @@ class PdfTextLayoutTest {
         assertEquals(DocxAlignment.CENTER, paragraphs[0].alignment)
         assertEquals(404, paragraphs[0].lineSpacingTwips)
         assertEquals(DocxAlignment.JUSTIFY, paragraphs[1].alignment)
-        assertEquals(199, paragraphs[1].lineSpacingTwips)
+        assertEquals(207, paragraphs[1].lineSpacingTwips)
         // Ratio comes only from the 9pt left body (199 / 180), not the centered
         // 16pt title (404 / 320): 1.1056 * 10 * 20 -> 221 twips.
         assertEquals(221, paragraphs[2].lineSpacingTwips)
@@ -1824,6 +1825,127 @@ class PdfTextLayoutTest {
             paragraphText(paragraphs[1])
                 .startsWith("First full width line of paragraph two")
         )
+    }
+
+    @Test
+    fun proseReflowJoinsLinesWithSpacesAndReportsWrappedLines() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("The quick brown fox jumps over the lazy dog and keeps", 72f, 540f, 100f, fontSize = 9f),
+                line("running until it reaches the far edge of the column", 72f, 540f, 109.95f, fontSize = 9f),
+                line("where it stops.", 72f, 200f, 119.9f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        val text = paragraphText(paragraph)
+        assertFalse("prose must not keep hard breaks", text.contains("\n"))
+        assertTrue(text.contains("keeps running"))
+        assertTrue(text.contains("column where"))
+        assertEquals(3, paragraph.wrappedLineCount)
+        assertEquals(207, paragraph.lineSpacingTwips)
+        assertEquals(DocxLineRule.EXACT, paragraph.lineSpacingRule)
+    }
+
+    @Test
+    fun proseReflowKeepsHyphenFragmentsWithoutSpace() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("The compiler is quite slow when it com-", 72f, 540f, 100f, fontSize = 9f),
+                line("piles large programs with mixed-", 72f, 540f, 109.95f, fontSize = 9f),
+                line("mode execution in New York: Springer-", 72f, 540f, 119.9f, fontSize = 9f),
+                line("Verlag, pages 982-", 72f, 540f, 129.85f, fontSize = 9f),
+                line("1003.", 72f, 200f, 139.8f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val text = paragraphText(paragraphs[0])
+        assertFalse("hyphen fragments must not keep hard breaks", text.contains("\n"))
+        assertTrue("hyphenated line break should keep hyphen: $text", text.contains("com-piles"))
+        assertTrue("compound hyphen should be preserved: $text", text.contains("mixed-mode"))
+        assertTrue("uppercase compound hyphen should be preserved: $text", text.contains("Springer-Verlag"))
+        assertTrue("digit range hyphen should be preserved: $text", text.contains("982-1003"))
+        assertFalse("hyphen fragments must not get an inserted space: $text", text.contains("com- piles"))
+    }
+
+    @Test
+    fun proseReflowSpacesStandaloneDashJoin() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("[2] Mozilla \u2014 Firefox web browser and Thunderbird email client -", 58f, 293.1f, 164.4f, fontSize = 8f, fontFamily = "Times New Roman"),
+                line("http://www.mozilla.com.", 70.765f, 150.171f, 173.37f, fontSize = 8f, fontFamily = "Times New Roman")
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            293.1f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val text = paragraphText(paragraphs[0])
+        assertFalse(text.contains("\n"))
+        assertTrue("standalone dash should be spaced: $text", text.contains("client - http://"))
+        assertEquals(184, paragraphs[0].lineSpacingTwips)
+    }
+
+    @Test
+    fun leadingIndentedCodeBlockKeepsLineBreaks() {
+        val paragraphs = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("  for (var i = 0; i < 10; ++i) { total += values[i]; }", 72f, 540f, 100f, fontSize = 9f, fontFamily = "Times New Roman"),
+                line("    total += values[i % values.size] + offsets[i];", 72f, 540f, 110f, fontSize = 9f, fontFamily = "Times New Roman"),
+                line("  }", 72f, 120f, 120f, fontSize = 9f, fontFamily = "Times New Roman")
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+
+        assertEquals(1, paragraphs.size)
+        val paragraph = paragraphs[0]
+        val text = paragraphText(paragraph)
+        assertTrue("code block must keep line breaks", text.contains("\n"))
+        assertEquals(0, paragraph.wrappedLineCount)
+    }
+
+    @Test
+    fun monospaceAndTabbedParagraphsDoNotReportWrappedLines() {
+        val mono = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("int x = 0;", 50f, 160f, 100f, fontSize = 9f, fontFamily = "Courier New"),
+                line("return x;", 50f, 120f, 110f, fontSize = 9f, fontFamily = "Courier New")
+            ),
+            pageWidth,
+            pageHeight
+        ).single()
+        assertEquals(0, mono.wrappedLineCount)
+        assertTrue(paragraphText(mono).contains("\n"))
+
+        val tabbed = PdfTextLayout.buildParagraphs(
+            listOf(
+                line("Tag", 54f, 80f, 100f, fontSize = 9f),
+                line("Value", 150f, 200f, 100f, fontSize = 9f),
+                line("Next", 54f, 80f, 112f, fontSize = 9f),
+                line("Row", 150f, 200f, 112f, fontSize = 9f)
+            ),
+            pageWidth,
+            pageHeight,
+            54f,
+            556f
+        )
+        assertTrue(tabbed.all { it.wrappedLineCount == 0 })
+        assertTrue("tabbed rows must keep tabs", paragraphText(tabbed[0]).contains("\t"))
     }
 
     @Test

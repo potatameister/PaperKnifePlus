@@ -91,9 +91,9 @@ class PdfFontStyleTest {
 
     @Test
     fun characterSpacingTwipsCalibratesSerifOnly() {
-        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman"))
-        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f))
-        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman", 9f))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 9f))
         assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Arial"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Arial", 18f))
@@ -116,7 +116,8 @@ class PdfFontStyleTest {
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 11f, "TimesNewRomanPSMT"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 12f, "TimesNewRomanPSMT"))
         assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "TimesNewRomanPSMT"))
-        assertEquals(-6, PdfFontStyle.characterSpacingTwips("Times New Roman", 9f, "NimbusRomNo9L-Regu"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 9f, "NimbusRomNo9L-Regu"))
+        assertEquals(0, PdfFontStyle.characterSpacingTwips("Times New Roman", 12f, "NimbusRomNo9L-Regu"))
         assertEquals(-2, PdfFontStyle.characterSpacingTwips("Times New Roman", 18f, "NimbusRomNo9L-Regu"))
         assertEquals(0, PdfFontStyle.characterSpacingTwips("Arial", 11f, "Cambria"))
     }

@@ -147,14 +147,16 @@ object PdfFontStyle {
      *   substituted Times New Roman matches source widths at body sizes, so
      *   use 0 twips, and large text by -2 twips.
      * - Names without a recognisable serif marker (for example NimbusRom):
-     *   fall back to -6 twips body / -2 twips large. This keeps Nimbus-based
-     *   sources (TraceMonkey) on their existing calibration.
+     *   fall back to 0 twips body / -2 twips large. Negative body tracking is
+     *   not honored by Google Docs, which then wraps lines wider than the
+     *   source; prose now reflows naturally instead of compensating with
+     *   tracking.
      *
      * Source font matching ignores case, spaces and hyphens so names such as
      * "Times New Roman" or "TimesNewRomanPSMT" resolve to the same calibration.
      *
-     * When [sourceFontName] is null the legacy family-based behavior is kept
-     * (Times New Roman body text -6 twips, large text -2 twips).
+     * When [sourceFontName] is null the family-based behavior is kept
+     * (Times New Roman body text 0 twips, large text -2 twips).
      */
     fun characterSpacingTwips(
         fontFamily: String?,
@@ -180,7 +182,7 @@ object PdfFontStyle {
                 return if (large) -2 else 0
             }
         }
-        return if (large) -2 else -6
+        return if (large) -2 else 0
     }
 
     /**

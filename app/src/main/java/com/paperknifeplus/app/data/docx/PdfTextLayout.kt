@@ -48,6 +48,11 @@ object PdfTextLayout {
     private const val MONO_MIN_FONT_SIZE = 4f
     private const val MONO_MAX_PITCH_FACTOR = 2.2f
     private const val MONO_MIN_MAX_GAP_PT = 18f
+    // Google Docs clamps exact/auto line pitch below 1.15x the font size up to
+    // 1.15em, so reflowed prose is pinned to at least this pitch (in twips,
+    // 1.15 * 20 = 23 per point) to render the same height in every engine.
+    private const val PROSE_MIN_PITCH_TWIPS_PER_POINT = 23f
+    private const val CODE_BLOCK_LEADING_SPACES = 2
     private const val HEADING_MAX_CHARS = 120
     private val NUMBERED_START = Regex("""^(\d{1,2}|[a-zA-Z])[.)]\s""")
     private val REFERENCE_START = Regex("""^\[\d+\]\s""")
@@ -98,7 +103,8 @@ object PdfTextLayout {
         val lineSpacingTwips: Int = 0,
         val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT,
         val tabStopsTwips: List<Int> = emptyList(),
-        val needsCommonTabStop: Boolean = false
+        val needsCommonTabStop: Boolean = false,
+        val wrappedLineCount: Int = 0
     )
 
     fun buildParagraphs(
@@ -204,7 +210,8 @@ object PdfTextLayout {
                 lineSpacingRule = draft.lineSpacingRule,
                 keepNext = heading,
                 keepLines = heading || caption,
-                tabStopsTwips = draft.tabStopsTwips
+                tabStopsTwips = draft.tabStopsTwips,
+                wrappedLineCount = draft.wrappedLineCount
             )
         }
     }
@@ -655,6 +662,7 @@ object PdfTextLayout {
         } else {
             computeAlignment(group, body)
         }
+        val reflowProse = shouldReflowProse(group, isMonoGroup, hasTabRows, alignment)
         val tabStopPositionsTwips = mutableListOf<Int>()
         if (isMonoGroup) {
             buildMonospaceGroupRuns(runs, group)
@@ -668,9 +676,17 @@ object PdfTextLayout {
                         appendTextWithStyle(runs, "\t", lineStyle)
                         val stop = ((line.left - body.left) * 20f).roundToInt()
                         if (stop >= 0) tabStopPositionsTwips.add(stop)
+                    } else if (reflowProse) {
+                        // Reflow prose paragraphs so the engine wraps the text
+                        // naturally instead of forcing every PDF source line
+                        // break (which inflates rows when a substituted font
+                        // runs wider than the original).
+                        if (!isHyphenFragmentJoin(previousLine, line)) {
+                            appendProseSpace(runs, line)
+                        }
                     } else {
-                        // Preserve the PDF line break rather than reflowing wrapped
-                        // lines into a space-joined run of text.
+                        // Preserve the PDF line break for code, tabbed rows,
+                        // centered/right blocks and other non-prose content.
                         val lineStyle = line.runs.firstOrNull { it.text.isNotEmpty() }
                             ?: line.runs.first()
                         appendTextWithStyle(runs, "\n", lineStyle)
@@ -778,6 +794,11 @@ object PdfTextLayout {
             hasTabRows -> tabbedRowSpacingTwips(maxFontSize, sourcePitchRatio)
             else -> 0
         }
+        val effectiveLineSpacingTwips = if (reflowProse) {
+            maxOf(lineSpacingTwips, proseMinLinePitchTwips(group, maxFontSize))
+        } else {
+            lineSpacingTwips
+        }
         val widenedRuns = widenBulletMarkerSpace(runs)
         val effectiveRuns = if (group.size == 1 && isSingleLineCaptionText(firstLine.text)) {
             widenedRuns.map { run ->
@@ -802,11 +823,73 @@ object PdfTextLayout {
             firstFontSize = firstLine.fontSize,
             lastFontSize = lastLine.fontSize,
             dominantFontSize = dominantFontSize(effectiveRuns, firstLine.fontSize),
-            lineSpacingTwips = lineSpacingTwips,
+            lineSpacingTwips = effectiveLineSpacingTwips,
             lineSpacingRule = DocxLineRule.EXACT,
             tabStopsTwips = tabStopsTwips,
-            needsCommonTabStop = needsCommonTabStop && tabStopsTwips.isEmpty()
+            needsCommonTabStop = needsCommonTabStop && tabStopsTwips.isEmpty(),
+            wrappedLineCount = if (reflowProse) group.size else 0
         )
+    }
+
+    /**
+     * Prose paragraphs (left/justified wrapped text) are space-joined so the
+     * DOCX engine re-wraps them naturally. Monospace code blocks, tabbed rows,
+     * centered/right blocks and leading-indented code blocks keep their hard
+     * line breaks.
+     */
+    private fun shouldReflowProse(
+        group: List<Line>,
+        isMonoGroup: Boolean,
+        hasTabRows: Boolean,
+        alignment: DocxAlignment
+    ): Boolean {
+        if (isMonoGroup || hasTabRows) return false
+        if (group.size < 2) return false
+        if (alignment != DocxAlignment.LEFT && alignment != DocxAlignment.JUSTIFY) return false
+        if (group.any { line -> line.runs.any { it.text.contains('\t') } }) return false
+        if (group.all { line -> leadingSpaceCount(line) >= CODE_BLOCK_LEADING_SPACES }) return false
+        return true
+    }
+
+    private fun leadingSpaceCount(line: Line): Int {
+        val first = line.runs.firstOrNull { it.text.isNotEmpty() } ?: return 0
+        return first.text.takeWhile { it == ' ' || it == '\u00A0' }.length
+    }
+
+    /**
+     * A true line-end hyphen fragment ("com-" + "pile", "Springer-" + "Verlag",
+     * "982-" + "1003") joins with no inserted space and keeps the hyphen, so
+     * engines can still break there and compound words are not corrupted. A
+     * standalone dash ("client -" + "http") is spaced normally.
+     */
+    private fun isHyphenFragmentJoin(previous: Line, current: Line): Boolean {
+        val prevText = previous.text.trimEnd()
+        if (prevText.length < 2) return false
+        val last = prevText[prevText.length - 1]
+        if (last != '-' && last != '\u2011') return false
+        if (!prevText[prevText.length - 2].isLetterOrDigit()) return false
+        val first = current.text.trimStart().firstOrNull() ?: return false
+        return first.isLetterOrDigit()
+    }
+
+    private fun appendProseSpace(target: MutableList<DocxRun>, line: Line) {
+        val previousRun = target.lastOrNull { it.text.isNotEmpty() }
+        val nextRun = line.runs.firstOrNull { it.text.isNotEmpty() } ?: line.runs.first()
+        val previousEndsBlank = previousRun?.text?.lastOrNull()?.isWhitespace() == true
+        val nextStartsBlank = nextRun.text.firstOrNull()?.isWhitespace() == true
+        if (previousEndsBlank || nextStartsBlank) return
+        appendTextWithStyle(target, " ", nextRun)
+    }
+
+    private fun proseMinLinePitchTwips(group: List<Line>, fallbackFontSize: Float): Int {
+        val runFontSize = group.asSequence()
+            .flatMap { it.runs.asSequence() }
+            .mapNotNull { it.sizePt }
+            .filter { it.isFinite() && it > 0f }
+            .maxOrNull()
+        val pitchFontSize = runFontSize ?: fallbackFontSize
+        if (!pitchFontSize.isFinite() || pitchFontSize <= 0f) return 0
+        return (pitchFontSize * PROSE_MIN_PITCH_TWIPS_PER_POINT).roundToInt()
     }
 
     private fun commonSiblingTabStopTwips(drafts: List<ParagraphDraft>): Int? {

@@ -36,7 +36,13 @@ data class DocxParagraph(
     val keepLines: Boolean = false,
     val tabStopsTwips: List<Int> = emptyList(),
     val pageBreakBefore: Boolean = false,
-    val rightTabStopsTwips: List<Int> = emptyList()
+    val rightTabStopsTwips: List<Int> = emptyList(),
+    /**
+     * Estimated wrapped line count for prose paragraphs whose hard line breaks
+     * were removed (0 when the paragraph keeps explicit breaks). Used only for
+     * table/page height fitting, never serialized.
+     */
+    val wrappedLineCount: Int = 0
 )
 
 data class DocxImage(
