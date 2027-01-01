@@ -116,13 +116,11 @@ class DocxWriterTest {
         assertTrue(documentXml.contains("<w:sz w:val=\"28\"/>"))
         assertTrue(documentXml.contains("<w:rFonts w:ascii=\"Roboto\""))
         assertTrue(documentXml.contains("<w:p/>"))
-        assertTrue(documentXml.contains("<w:br w:type=\"page\"/>"))
+        assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
         assertTrue(
             documentXml.contains(
-                "<w:p><w:pPr>" +
-                    "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
-                    "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
-                    "</w:pPr><w:r><w:br w:type=\"page\"/></w:r></w:p>"
+                "<w:p><w:pPr><w:pageBreakBefore/></w:pPr>" +
+                    "<w:r><w:t xml:space=\"preserve\">Second page</w:t></w:r></w:p>"
             )
         )
         assertTrue(
@@ -1713,6 +1711,271 @@ class DocxWriterTest {
             "default rule XML missing: $documentXml",
             documentXml.contains(defaultXml)
         )
+    }
+
+    @Test
+    fun writesHeaderFooterPartsWithPageFieldsAnchorsAndDistances() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val headerImage = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 1_270_000L,
+            heightEmu = 635_000L,
+            anchorXTwips = 11045,
+            anchorYTwips = 11120
+        )
+        val footerImage = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 635_000L,
+            heightEmu = 254_000L,
+            anchorXTwips = 1417,
+            anchorYTwips = 16300
+        )
+        val header = DocxHeaderFooter(
+            paragraphs = listOf(
+                DocxParagraph(
+                    runs = listOf(
+                        DocxRun(
+                            text = "Running Header\tRight",
+                            sizePt = 8.5f,
+                            fontFamily = "Times New Roman",
+                            charSpacingTwips = 2
+                        )
+                    ),
+                    lineSpacingTwips = 199,
+                    lineSpacingRule = DocxLineRule.EXACT,
+                    tabStopsTwips = listOf(7245)
+                )
+            ),
+            images = listOf(headerImage),
+            distanceTwips = 1382
+        )
+        val footer = DocxHeaderFooter(
+            paragraphs = listOf(
+                DocxParagraph(
+                    runs = listOf(
+                        DocxRun(
+                            text = "1",
+                            sizePt = 10f,
+                            fontFamily = "Arial",
+                            fieldCode = " PAGE "
+                        )
+                    ),
+                    alignment = DocxAlignment.RIGHT,
+                    lineSpacingTwips = 240,
+                    lineSpacingRule = DocxLineRule.EXACT,
+                    spaceAfterTwips = 1260
+                ),
+                DocxParagraph(
+                    runs = listOf(
+                        DocxRun(
+                            text = "Sprouts - http://sprouts.aisnet.org/9-37",
+                            sizePt = 10f,
+                            fontFamily = "Times New Roman"
+                        )
+                    ),
+                    indentLeftTwips = 760,
+                    lineSpacingTwips = 240,
+                    lineSpacingRule = DocxLineRule.EXACT
+                )
+            ),
+            images = listOf(footerImage),
+            distanceTwips = 334,
+            pageNumberStart = 1
+        )
+        val setup = DocxPageSetup(
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false,
+            margins = DocxMargins(2049, 1822, 177, 1822)
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Body"))))
+                    ),
+                    pageSetup = setup,
+                    header = header,
+                    footer = footer
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+
+        val headerXml = String(entries["word/header1.xml"]!!, Charsets.UTF_8)
+        val footerXml = String(entries["word/footer1.xml"]!!, Charsets.UTF_8)
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        val documentRels = String(entries["word/_rels/document.xml.rels"]!!, Charsets.UTF_8)
+        val headerRels = String(entries["word/_rels/header1.xml.rels"]!!, Charsets.UTF_8)
+        val footerRels = String(entries["word/_rels/footer1.xml.rels"]!!, Charsets.UTF_8)
+        val contentTypes = String(entries["[Content_Types].xml"]!!, Charsets.UTF_8)
+
+        parseXml(entries["word/header1.xml"]!!)
+        parseXml(entries["word/footer1.xml"]!!)
+        parseXml(entries["word/document.xml"]!!)
+        parseXml(entries["word/_rels/document.xml.rels"]!!)
+        parseXml(entries["word/_rels/header1.xml.rels"]!!)
+        parseXml(entries["word/_rels/footer1.xml.rels"]!!)
+        parseXml(entries["[Content_Types].xml"]!!)
+
+        assertTrue(headerXml.contains("<w:hdr "))
+        assertTrue(headerXml.contains("<w:tab w:val=\"left\" w:pos=\"7245\"/>"))
+        assertTrue(headerXml.contains("<w:spacing w:val=\"2\"/>"))
+        assertTrue(headerXml.contains("<w:tab/>"))
+        assertTrue(headerXml.contains("<wp:positionH relativeFrom=\"page\">"))
+        assertTrue(headerXml.contains("<wp:posOffset>7013575</wp:posOffset>"))
+        assertTrue(headerXml.contains("<wp:posOffset>7061200</wp:posOffset>"))
+        assertFalse(headerXml.contains("<w:p/>"))
+
+        assertTrue(footerXml.contains("<w:ftr "))
+        assertTrue(footerXml.contains("<w:fldSimple w:instr=\" PAGE \">"))
+        assertTrue(footerXml.contains("<w:jc w:val=\"right\"/>"))
+        assertTrue(footerXml.contains("<w:ind w:left=\"760\"/>"))
+        assertTrue(footerXml.contains("<w:spacing w:after=\"1260\" w:line=\"240\" w:lineRule=\"exact\"/>"))
+        assertTrue(footerXml.contains("<wp:posOffset>899795</wp:posOffset>"))
+        assertTrue(footerXml.contains("<wp:posOffset>10350500</wp:posOffset>"))
+
+        val headerRefIndex = documentXml.indexOf("<w:headerReference")
+        val footerRefIndex = documentXml.indexOf("<w:footerReference")
+        val pgSzIndex = documentXml.indexOf("<w:pgSz")
+        assertTrue(headerRefIndex >= 0 && footerRefIndex > headerRefIndex)
+        assertTrue(pgSzIndex > footerRefIndex)
+        assertTrue(documentXml.contains("w:type=\"default\" r:id=\"rId2\""))
+        assertTrue(documentXml.contains("w:type=\"default\" r:id=\"rId3\""))
+        assertTrue(documentXml.contains("w:header=\"1382\""))
+        assertTrue(documentXml.contains("w:footer=\"334\""))
+        assertTrue(documentXml.contains("<w:pgNumType w:start=\"1\"/>"))
+        assertFalse(documentXml.contains("<w:drawing>"))
+
+        assertTrue(documentRels.contains("Target=\"header1.xml\""))
+        assertTrue(documentRels.contains("Target=\"footer1.xml\""))
+        assertTrue(documentRels.contains("relationships/header"))
+        assertTrue(documentRels.contains("relationships/footer"))
+        assertFalse(documentRels.contains("media/"))
+        assertTrue(headerRels.contains("Target=\"media/image1.jpg\""))
+        assertTrue(footerRels.contains("Target=\"media/image2.jpg\""))
+        assertTrue(contentTypes.contains(
+            "PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\""
+        ))
+        assertTrue(contentTypes.contains(
+            "PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\""
+        ))
+
+        val docPrIds = Regex("<wp:docPr id=\"([0-9]+)\"").findAll(headerXml + footerXml)
+            .map { it.groupValues[1] }
+            .toList()
+        assertEquals(2, docPrIds.size)
+        assertEquals(docPrIds.toSet().size, docPrIds.size)
+    }
+
+    @Test
+    fun writesSeparateHeaderPartsWhenPagesCarryDifferentHeaderObjects() {
+        val headerA = DocxHeaderFooter(
+            paragraphs = listOf(DocxParagraph(runs = listOf(DocxRun(text = "Header A"))))
+        )
+        val headerB = DocxHeaderFooter(
+            paragraphs = listOf(DocxParagraph(runs = listOf(DocxRun(text = "Header B"))))
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Page 1"))))
+                    ),
+                    header = headerA
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Page 2"))))
+                    ),
+                    header = headerB
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val header1 = String(entries["word/header1.xml"]!!, Charsets.UTF_8)
+        val header2 = String(entries["word/header2.xml"]!!, Charsets.UTF_8)
+        assertTrue(header1.contains("Header A"))
+        assertTrue(header2.contains("Header B"))
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        assertEquals(2, Regex("<w:headerReference ").findAll(documentXml).count())
+        val parsed = parseXml(entries["word/document.xml"]!!)
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        assertEquals(2, directChildren(body, "p").size)
+        assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
+    }
+
+    @Test
+    fun writesPageBreakBeforeOnImageAndRuleAtPageStarts() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val image = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 914400L,
+            heightEmu = 457200L
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "One"))))
+                    )
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Image(image)
+                    )
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Rule(thicknessPt = 0.5f),
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Three"))))
+                    )
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 16838,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertEquals(2, Regex("<w:pageBreakBefore/>").findAll(documentXml).count())
+        assertTrue(
+            documentXml.contains(
+                "<w:p><w:pPr><w:pageBreakBefore/><w:jc w:val=\"center\"/></w:pPr>"
+            ) ||
+                Regex("<w:p><w:pPr><w:pageBreakBefore/><w:spacing[^>]*/><w:jc w:val=\"center\"/></w:pPr>")
+                    .containsMatchIn(documentXml)
+        )
+        assertTrue(
+            Regex("<w:p><w:pPr><w:pageBreakBefore/><w:pBdr>").containsMatchIn(documentXml)
+        )
+        assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
+        val threeStart = documentXml.indexOf("Three")
+        val threeParagraphStart = documentXml.lastIndexOf("<w:p>", threeStart)
+        val threeXml = documentXml.substring(threeParagraphStart, threeStart)
+        assertFalse(threeXml.contains("<w:pageBreakBefore/>"))
     }
 
     private fun pPrXml(documentXml: String, marker: String): String {

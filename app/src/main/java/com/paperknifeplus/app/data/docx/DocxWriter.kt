@@ -13,7 +13,8 @@ data class DocxRun(
     val fontFamily: String? = null,
     val charSpacingTwips: Int = 0,
     val vertAlign: DocxVertAlign? = null,
-    val positionHalfPoints: Int? = null
+    val positionHalfPoints: Int? = null,
+    val fieldCode: String? = null
 )
 
 enum class DocxVertAlign { SUPERSCRIPT, SUBSCRIPT }
@@ -33,7 +34,8 @@ data class DocxParagraph(
     val lineSpacingRule: DocxLineRule = DocxLineRule.EXACT,
     val keepNext: Boolean = false,
     val keepLines: Boolean = false,
-    val tabStopsTwips: List<Int> = emptyList()
+    val tabStopsTwips: List<Int> = emptyList(),
+    val pageBreakBefore: Boolean = false
 )
 
 data class DocxImage(
@@ -71,9 +73,18 @@ sealed class DocxBlock {
     object ColumnBreak : DocxBlock()
 }
 
+data class DocxHeaderFooter(
+    val paragraphs: List<DocxParagraph> = emptyList(),
+    val images: List<DocxImage> = emptyList(),
+    val distanceTwips: Int = 708,
+    val pageNumberStart: Int? = null
+)
+
 data class DocxPage(
     val blocks: List<DocxBlock>,
-    val pageSetup: DocxPageSetup? = null
+    val pageSetup: DocxPageSetup? = null,
+    val header: DocxHeaderFooter? = null,
+    val footer: DocxHeaderFooter? = null
 ) {
     constructor(
         paragraphs: List<DocxParagraph>,
@@ -129,6 +140,10 @@ object DocxWriter {
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
     private const val REL_STYLES =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"
+    private const val REL_HEADER =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/header"
+    private const val REL_FOOTER =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer"
 
     private const val CONTENT_TYPE_RELS = "application/vnd.openxmlformats-package.relationships+xml"
     private const val CONTENT_TYPE_XML = "application/xml"
@@ -136,6 +151,10 @@ object DocxWriter {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
     private const val CONTENT_TYPE_STYLES =
         "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"
+    private const val CONTENT_TYPE_HEADER =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"
+    private const val CONTENT_TYPE_FOOTER =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"
 
     // Break paragraphs keep a 0.05pt exact line so the break's own empty line
     // does not offset the next column/page content downward.
@@ -158,6 +177,19 @@ object DocxWriter {
         val image: DocxImage
     )
 
+    private enum class HeaderFooterKind(val rootTag: String, val contentType: String) {
+        HEADER("w:hdr", CONTENT_TYPE_HEADER),
+        FOOTER("w:ftr", CONTENT_TYPE_FOOTER)
+    }
+
+    private data class HeaderFooterPart(
+        val kind: HeaderFooterKind,
+        val partName: String,
+        val documentRelId: String,
+        val headerFooter: DocxHeaderFooter,
+        val images: List<ImageEntry>
+    )
+
     private sealed class SectionAtom {
         data class Paragraph(val paragraph: DocxParagraph) : SectionAtom()
         data class Image(val image: DocxImage) : SectionAtom()
@@ -170,14 +202,24 @@ object DocxWriter {
         val columns: DocxColumns,
         val continuous: Boolean,
         val pageSetup: DocxPageSetup,
+        val header: DocxHeaderFooter? = null,
+        val footer: DocxHeaderFooter? = null,
         val atoms: MutableList<SectionAtom> = ArrayList()
     )
 
+    private data class SectionParts(
+        val header: HeaderFooterPart? = null,
+        val footer: HeaderFooterPart? = null
+    )
+
     fun write(document: DocxDocument, outputStream: OutputStream) {
+        val sections = parseSections(document)
         val images = ArrayList<ImageEntry>()
         var nextRelId = 1
         var nextDocPrId = 1
         var nextImageNumber = 1
+        var nextHeaderNumber = 1
+        var nextFooterNumber = 1
 
         for (page in document.pages) {
             for (block in page.blocks) {
@@ -198,17 +240,102 @@ object DocxWriter {
         }
         val stylesRelId = "rId${nextRelId++}"
 
+        val headerFooterParts = ArrayList<HeaderFooterPart>()
+        val sectionParts = ArrayList<SectionParts>(sections.size)
+        for (section in sections) {
+            val headerPart = section.header?.let { headerFooter ->
+                val partNumber = nextHeaderNumber++
+                val partImages = ArrayList<ImageEntry>()
+                var localRelId = 1
+                for (image in headerFooter.images) {
+                    val extension = normalizeExtension(image.extension)
+                    partImages.add(
+                        ImageEntry(
+                            relId = "rId${localRelId++}",
+                            documentPrId = nextDocPrId++,
+                            fileName = "image${nextImageNumber++}.$extension",
+                            extension = extension,
+                            image = image
+                        )
+                    )
+                }
+                val part = HeaderFooterPart(
+                    kind = HeaderFooterKind.HEADER,
+                    partName = "header$partNumber.xml",
+                    documentRelId = "rId${nextRelId++}",
+                    headerFooter = headerFooter,
+                    images = partImages
+                )
+                headerFooterParts.add(part)
+                part
+            }
+            val footerPart = section.footer?.let { headerFooter ->
+                val partNumber = nextFooterNumber++
+                val partImages = ArrayList<ImageEntry>()
+                var localRelId = 1
+                for (image in headerFooter.images) {
+                    val extension = normalizeExtension(image.extension)
+                    partImages.add(
+                        ImageEntry(
+                            relId = "rId${localRelId++}",
+                            documentPrId = nextDocPrId++,
+                            fileName = "image${nextImageNumber++}.$extension",
+                            extension = extension,
+                            image = image
+                        )
+                    )
+                }
+                val part = HeaderFooterPart(
+                    kind = HeaderFooterKind.FOOTER,
+                    partName = "footer$partNumber.xml",
+                    documentRelId = "rId${nextRelId++}",
+                    headerFooter = headerFooter,
+                    images = partImages
+                )
+                headerFooterParts.add(part)
+                part
+            }
+            sectionParts.add(SectionParts(headerPart, footerPart))
+        }
+
         val zip = ZipOutputStream(outputStream)
-        writeEntry(zip, "[Content_Types].xml", buildContentTypesXml(images))
+        writeEntry(
+            zip,
+            "[Content_Types].xml",
+            buildContentTypesXml(images + headerFooterParts.flatMap { it.images }, headerFooterParts)
+        )
         writeEntry(zip, "_rels/.rels", buildRootRelsXml())
-        writeEntry(zip, "word/document.xml", buildDocumentXml(document, images))
+        writeEntry(
+            zip,
+            "word/document.xml",
+            buildDocumentXml(document, sections, images, sectionParts)
+        )
         writeEntry(zip, "word/styles.xml", buildStylesXml())
-        writeEntry(zip, "word/_rels/document.xml.rels", buildDocumentRelsXml(images, stylesRelId))
+        writeEntry(
+            zip,
+            "word/_rels/document.xml.rels",
+            buildDocumentRelsXml(images, stylesRelId, headerFooterParts)
+        )
 
         for (entry in images) {
             zip.putNextEntry(ZipEntry("word/media/${entry.fileName}"))
             zip.write(entry.image.bytes)
             zip.closeEntry()
+        }
+        for (part in headerFooterParts) {
+            writeEntry(zip, "word/${part.partName}", buildHeaderFooterXml(part))
+            if (part.images.isNotEmpty()) {
+                writeEntry(
+                    zip,
+                    "word/_rels/${part.partName}.rels",
+                    buildPartRelsXml(part.images)
+                )
+            }
+            for (entry in part.images) {
+                zip.putNextEntry(ZipEntry("word/media/${entry.fileName}"))
+                zip.write(entry.image.bytes)
+                zip.closeEntry()
+            }
         }
 
         zip.finish()
@@ -233,7 +360,10 @@ object DocxWriter {
         return if (extension == "png") "image/png" else "image/jpeg"
     }
 
-    private fun buildContentTypesXml(images: List<ImageEntry>): String {
+    private fun buildContentTypesXml(
+        images: List<ImageEntry>,
+        headerFooterParts: List<HeaderFooterPart> = emptyList()
+    ): String {
         val extensions = LinkedHashSet<String>()
         for (entry in images) extensions.add(entry.extension)
 
@@ -250,6 +380,10 @@ object DocxWriter {
                 .append(CONTENT_TYPE_DOCUMENT).append("\"/>")
             append("<Override PartName=\"/word/styles.xml\" ContentType=\"")
                 .append(CONTENT_TYPE_STYLES).append("\"/>")
+            for (part in headerFooterParts) {
+                append("<Override PartName=\"/word/").append(part.partName)
+                    .append("\" ContentType=\"").append(part.kind.contentType).append("\"/>")
+            }
             append("</Types>")
         }
     }
@@ -264,7 +398,11 @@ object DocxWriter {
         }
     }
 
-    private fun buildDocumentRelsXml(images: List<ImageEntry>, stylesRelId: String): String {
+    private fun buildDocumentRelsXml(
+        images: List<ImageEntry>,
+        stylesRelId: String,
+        headerFooterParts: List<HeaderFooterPart> = emptyList()
+    ): String {
         return buildString {
             append(XML_HEADER)
             append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
@@ -276,6 +414,25 @@ object DocxWriter {
             append("<Relationship Id=\"").append(stylesRelId)
                 .append("\" Type=\"").append(REL_STYLES)
                 .append("\" Target=\"styles.xml\"/>")
+            for (part in headerFooterParts) {
+                val type = if (part.kind == HeaderFooterKind.HEADER) REL_HEADER else REL_FOOTER
+                append("<Relationship Id=\"").append(part.documentRelId)
+                    .append("\" Type=\"").append(type)
+                    .append("\" Target=\"").append(part.partName).append("\"/>")
+            }
+            append("</Relationships>")
+        }
+    }
+
+    private fun buildPartRelsXml(images: List<ImageEntry>): String {
+        return buildString {
+            append(XML_HEADER)
+            append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
+            for (entry in images) {
+                append("<Relationship Id=\"").append(entry.relId)
+                    .append("\" Type=\"").append(REL_IMAGE)
+                    .append("\" Target=\"media/").append(entry.fileName).append("\"/>")
+            }
             append("</Relationships>")
         }
     }
@@ -300,8 +457,12 @@ object DocxWriter {
         }
     }
 
-    private fun buildDocumentXml(document: DocxDocument, images: List<ImageEntry>): String {
-        val sections = parseSections(document)
+    private fun buildDocumentXml(
+        document: DocxDocument,
+        sections: List<DocumentSection>,
+        images: List<ImageEntry>,
+        sectionParts: List<SectionParts>
+    ): String {
         return buildString {
             append(XML_HEADER)
             append("<w:document xmlns:w=\"").append(NS_W)
@@ -313,12 +474,24 @@ object DocxWriter {
 
             var imageIndex = 0
             val lastSectionIndex = sections.lastIndex
+            var pendingPageBreak = false
             for ((sectionIndex, section) in sections.withIndex()) {
                 val emitted = ArrayList<String>()
                 var previousAtomWasColumnBreak = false
                 for (atom in section.atoms) {
+                    if (atom is SectionAtom.PageBreak) {
+                        pendingPageBreak = true
+                        previousAtomWasColumnBreak = false
+                        continue
+                    }
                     if (atom is SectionAtom.ColumnBreak) {
                         if (!previousAtomWasColumnBreak) {
+                            if (pendingPageBreak) {
+                                emitted.add(
+                                    "<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>"
+                                )
+                                pendingPageBreak = false
+                            }
                             emitted.add(COLUMN_BREAK_PARAGRAPH)
                         }
                         previousAtomWasColumnBreak = true
@@ -327,27 +500,41 @@ object DocxWriter {
                     previousAtomWasColumnBreak = false
                     when (atom) {
                         is SectionAtom.Paragraph -> {
-                            emitted.add(buildParagraph(atom.paragraph))
+                            val paragraph = if (pendingPageBreak) {
+                                atom.paragraph.copy(pageBreakBefore = true)
+                            } else {
+                                atom.paragraph
+                            }
+                            pendingPageBreak = false
+                            emitted.add(buildParagraph(paragraph))
                         }
                         is SectionAtom.Image -> {
                             if (imageIndex < images.size) {
-                                emitted.add(buildImageParagraph(images[imageIndex++]))
+                                emitted.add(
+                                    buildImageParagraph(
+                                        images[imageIndex++],
+                                        pageBreakBefore = pendingPageBreak
+                                    )
+                                )
+                                pendingPageBreak = false
                             }
                         }
                         is SectionAtom.Rule -> {
-                            emitted.add(buildRule(atom.rule))
+                            emitted.add(
+                                buildRule(atom.rule, pageBreakBefore = pendingPageBreak)
+                            )
+                            pendingPageBreak = false
                         }
-                        SectionAtom.PageBreak -> {
-                            emitted.add(PAGE_BREAK_PARAGRAPH)
-                        }
-                        SectionAtom.ColumnBreak -> Unit
+                        SectionAtom.PageBreak, SectionAtom.ColumnBreak -> Unit
                     }
                 }
+                val parts = sectionParts.getOrNull(sectionIndex)
                 if (sectionIndex < lastSectionIndex) {
                     val sectPr = buildSectPr(
                         section.pageSetup,
                         section.columns,
-                        sectionType(sectionIndex, section)
+                        sectionType(sectionIndex, section),
+                        parts
                     )
                     if (emitted.isEmpty()) {
                         emitted.add("<w:p><w:pPr>" + sectPr + "</w:pPr></w:p>")
@@ -362,7 +549,8 @@ object DocxWriter {
                         buildSectPr(
                             section.pageSetup,
                             section.columns,
-                            sectionType(sectionIndex, section)
+                            sectionType(sectionIndex, section),
+                            parts
                         )
                     )
                 }
@@ -380,22 +568,37 @@ object DocxWriter {
             margins = document.margins
         )
         val sections = ArrayList<DocumentSection>()
-        val firstSetup = document.pages.firstOrNull()?.pageSetup ?: defaultSetup
-        var current = DocumentSection(DocxColumns(), continuous = false, pageSetup = firstSetup)
+        val firstPage = document.pages.firstOrNull()
+        val firstSetup = firstPage?.pageSetup ?: defaultSetup
+        var current = DocumentSection(
+            DocxColumns(),
+            continuous = false,
+            pageSetup = firstSetup,
+            header = firstPage?.header,
+            footer = firstPage?.footer
+        )
         var currentFromDistinctPageSetup = false
         var previousSetup = firstSetup
+        var previousHeader: DocxHeaderFooter? = firstPage?.header
+        var previousFooter: DocxHeaderFooter? = firstPage?.footer
         document.pages.forEachIndexed { pageIndex, page ->
             val effectiveSetup = page.pageSetup ?: defaultSetup
+            val pageHeader = page.header
+            val pageFooter = page.footer
             var pageStartsWithNewSetup = false
             if (pageIndex > 0) {
-                if (effectiveSetup != previousSetup) {
+                val headerFooterChanged =
+                    pageHeader !== previousHeader || pageFooter !== previousFooter
+                if (effectiveSetup != previousSetup || headerFooterChanged) {
                     sections.add(current)
                     current = DocumentSection(
                         DocxColumns(),
                         continuous = false,
-                        pageSetup = effectiveSetup
+                        pageSetup = effectiveSetup,
+                        header = pageHeader,
+                        footer = pageFooter
                     )
-                    currentFromDistinctPageSetup = true
+                    currentFromDistinctPageSetup = effectiveSetup != previousSetup
                     pageStartsWithNewSetup = true
                 } else {
                     current.atoms.add(SectionAtom.PageBreak)
@@ -411,13 +614,17 @@ object DocxWriter {
                             current = DocumentSection(
                                 block.columns,
                                 continuous = false,
-                                pageSetup = current.pageSetup
+                                pageSetup = current.pageSetup,
+                                header = pageHeader,
+                                footer = pageFooter
                             )
                         } else if (current.atoms.isEmpty() && sections.isEmpty()) {
                             current = DocumentSection(
                                 block.columns,
                                 block.continuous,
-                                pageSetup = current.pageSetup
+                                pageSetup = current.pageSetup,
+                                header = pageHeader,
+                                footer = pageFooter
                             )
                         } else {
                             if (current.atoms.isNotEmpty()) sections.add(current)
@@ -425,7 +632,9 @@ object DocxWriter {
                             current = DocumentSection(
                                 block.columns,
                                 block.continuous,
-                                pageSetup = current.pageSetup
+                                pageSetup = current.pageSetup,
+                                header = pageHeader,
+                                footer = pageFooter
                             )
                             currentFromDistinctPageSetup = false
                         }
@@ -438,6 +647,8 @@ object DocxWriter {
                 }
             }
             previousSetup = effectiveSetup
+            previousHeader = pageHeader
+            previousFooter = pageFooter
         }
         if (current.atoms.isNotEmpty() || sections.isEmpty() || currentFromDistinctPageSetup) {
             sections.add(current)
@@ -453,7 +664,8 @@ object DocxWriter {
     private fun buildSectPr(
         pageSetup: DocxPageSetup,
         columns: DocxColumns,
-        sectionType: String?
+        sectionType: String?,
+        parts: SectionParts? = null
     ): String {
         val width = pageSetup.pageWidthTwips.coerceAtLeast(1)
         val height = pageSetup.pageHeightTwips.coerceAtLeast(1)
@@ -462,8 +674,21 @@ object DocxWriter {
         val marginRight = margins.rightTwips.coerceAtLeast(0)
         val marginBottom = margins.bottomTwips.coerceAtLeast(0)
         val marginLeft = margins.leftTwips.coerceAtLeast(0)
+        val headerDistance = parts?.header?.headerFooter?.distanceTwips?.coerceAtLeast(0) ?: 708
+        val footerDistance = parts?.footer?.headerFooter?.distanceTwips?.coerceAtLeast(0) ?: 708
+        val pageNumberStart = parts?.footer?.headerFooter?.pageNumberStart
         return buildString {
             append("<w:sectPr>")
+            val headerPart = parts?.header
+            if (headerPart != null) {
+                append("<w:headerReference w:type=\"default\" r:id=\"")
+                    .append(headerPart.documentRelId).append("\"/>")
+            }
+            val footerPart = parts?.footer
+            if (footerPart != null) {
+                append("<w:footerReference w:type=\"default\" r:id=\"")
+                    .append(footerPart.documentRelId).append("\"/>")
+            }
             if (sectionType != null) {
                 append("<w:type w:val=\"").append(sectionType).append("\"/>")
             }
@@ -474,7 +699,12 @@ object DocxWriter {
                 .append("\" w:right=\"").append(marginRight)
                 .append("\" w:bottom=\"").append(marginBottom)
                 .append("\" w:left=\"").append(marginLeft)
-                .append("\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>")
+                .append("\" w:header=\"").append(headerDistance)
+                .append("\" w:footer=\"").append(footerDistance)
+                .append("\" w:gutter=\"0\"/>")
+            if (pageNumberStart != null && pageNumberStart > 0) {
+                append("<w:pgNumType w:start=\"").append(pageNumberStart).append("\"/>")
+            }
             val count = columns.count.coerceAtLeast(1)
             if (count > 1) {
                 val space = columns.spaceTwips.coerceAtLeast(0)
@@ -520,7 +750,8 @@ object DocxWriter {
             paragraph.lineSpacingTwips > 0 ||
             paragraph.keepNext ||
             paragraph.keepLines ||
-            paragraph.tabStopsTwips.isNotEmpty()
+            paragraph.tabStopsTwips.isNotEmpty() ||
+            paragraph.pageBreakBefore
         if (paragraph.runs.isEmpty() && !hasProps) {
             return "<w:p/>"
         }
@@ -530,6 +761,7 @@ object DocxWriter {
                 append("<w:pPr>")
                 if (paragraph.keepNext) append("<w:keepNext/>")
                 if (paragraph.keepLines) append("<w:keepLines/>")
+                if (paragraph.pageBreakBefore) append("<w:pageBreakBefore/>")
                 val tabStops = paragraph.tabStopsTwips
                     .filter { it > 0 }
                     .map { it.coerceAtMost(31680) }
@@ -590,13 +822,20 @@ object DocxWriter {
                 append("</w:pPr>")
             }
             for (run in paragraph.runs) {
-                append(buildRun(run))
+                val fieldCode = run.fieldCode
+                if (!fieldCode.isNullOrBlank()) {
+                    append("<w:fldSimple w:instr=\"").append(escapeXml(fieldCode)).append("\">")
+                    append(buildRun(run.copy(fieldCode = null)))
+                    append("</w:fldSimple>")
+                } else {
+                    append(buildRun(run))
+                }
             }
             append("</w:p>")
         }
     }
 
-    private fun buildRule(rule: DocxBlock.Rule): String {
+    private fun buildRule(rule: DocxBlock.Rule, pageBreakBefore: Boolean = false): String {
         val thickness = rule.thicknessPt
         val lineSize = if (thickness.isFinite()) {
             (thickness * 8f).roundToInt().coerceIn(2, 96)
@@ -609,6 +848,7 @@ object DocxWriter {
         val line = 1
         return buildString {
             append("<w:p><w:pPr>")
+            if (pageBreakBefore) append("<w:pageBreakBefore/>")
             append("<w:pBdr><w:bottom w:val=\"single\" w:sz=\"").append(lineSize)
                 .append("\" w:space=\"0\" w:color=\"auto\"/></w:pBdr>")
             append("<w:spacing w:before=\"").append(before)
@@ -705,11 +945,14 @@ object DocxWriter {
         segment.setLength(0)
     }
 
-    private fun buildImageParagraph(entry: ImageEntry): String {
+    private fun buildImageParagraph(
+        entry: ImageEntry,
+        pageBreakBefore: Boolean = false
+    ): String {
         val anchorX = entry.image.anchorXTwips
         val anchorY = entry.image.anchorYTwips
         if (anchorX != null && anchorY != null) {
-            return buildAnchoredImageParagraph(entry, anchorX, anchorY)
+            return buildAnchoredImageParagraph(entry, anchorX, anchorY, pageBreakBefore)
         }
         val cx = entry.image.widthEmu.coerceAtLeast(1L)
         val cy = entry.image.heightEmu.coerceAtLeast(1L)
@@ -717,6 +960,7 @@ object DocxWriter {
         return buildString {
             append("<w:p><w:pPr>")
             if (entry.image.keepNext) append("<w:keepNext/>")
+            if (pageBreakBefore) append("<w:pageBreakBefore/>")
             val before = entry.image.spaceBeforeTwips.coerceAtLeast(0)
             if (before > 0) {
                 append("<w:spacing w:before=\"").append(before).append("\" w:after=\"0\"/>")
@@ -755,7 +999,24 @@ object DocxWriter {
     private fun buildAnchoredImageParagraph(
         entry: ImageEntry,
         anchorXTwips: Int,
-        anchorYTwips: Int
+        anchorYTwips: Int,
+        pageBreakBefore: Boolean = false
+    ): String {
+        return buildString {
+            append("<w:p><w:pPr>")
+            if (pageBreakBefore) append("<w:pageBreakBefore/>")
+            append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>")
+            append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
+            append("</w:pPr>")
+            append(buildAnchoredImageRun(entry, anchorXTwips, anchorYTwips))
+            append("</w:p>")
+        }
+    }
+
+    private fun buildAnchoredImageRun(
+        entry: ImageEntry,
+        anchorXTwips: Int = entry.image.anchorXTwips ?: 0,
+        anchorYTwips: Int = entry.image.anchorYTwips ?: 0
     ): String {
         val cx = entry.image.widthEmu.coerceAtLeast(1L)
         val cy = entry.image.heightEmu.coerceAtLeast(1L)
@@ -764,10 +1025,7 @@ object DocxWriter {
         val offsetY = anchorYTwips.toLong() * 635L
         val relativeHeight = 251659264L + id
         return buildString {
-            append("<w:p><w:pPr>")
-            append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>")
-            append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
-            append("</w:pPr><w:r><w:drawing>")
+            append("<w:r><w:drawing>")
             append("<wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"")
                 .append(" simplePos=\"0\" relativeHeight=\"").append(relativeHeight)
                 .append("\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\">")
@@ -796,7 +1054,49 @@ object DocxWriter {
             append("</a:graphicData>")
             append("</a:graphic>")
             append("</wp:anchor>")
-            append("</w:drawing></w:r></w:p>")
+            append("</w:drawing></w:r>")
+        }
+    }
+
+    private fun buildHeaderFooterXml(part: HeaderFooterPart): String {
+        val rootTag = part.kind.rootTag
+        val imageRuns = part.images.joinToString("") { entry ->
+            buildAnchoredImageRun(entry)
+        }
+        return buildString {
+            append(XML_HEADER)
+            append("<").append(rootTag)
+                .append(" xmlns:w=\"").append(NS_W)
+                .append("\" xmlns:r=\"").append(NS_R)
+                .append("\" xmlns:wp=\"").append(NS_WP)
+                .append("\" xmlns:a=\"").append(NS_A)
+                .append("\" xmlns:pic=\"").append(NS_PIC).append("\">")
+            val paragraphs = part.headerFooter.paragraphs
+            if (paragraphs.isEmpty()) {
+                if (imageRuns.isNotEmpty()) {
+                    append("<w:p>").append(imageRuns).append("</w:p>")
+                }
+            } else {
+                for ((index, paragraph) in paragraphs.withIndex()) {
+                    val paragraphXml = buildParagraph(paragraph)
+                    if (index == paragraphs.lastIndex && imageRuns.isNotEmpty()) {
+                        append(appendRunsToParagraph(paragraphXml, imageRuns))
+                    } else {
+                        append(paragraphXml)
+                    }
+                }
+            }
+            append("</").append(rootTag).append(">")
+        }
+    }
+
+    private fun appendRunsToParagraph(paragraphXml: String, runsXml: String): String {
+        return when {
+            paragraphXml.endsWith("</w:p>") ->
+                paragraphXml.removeSuffix("</w:p>") + runsXml + "</w:p>"
+            paragraphXml == "<w:p/>" ->
+                "<w:p>" + runsXml + "</w:p>"
+            else -> paragraphXml
         }
     }
 

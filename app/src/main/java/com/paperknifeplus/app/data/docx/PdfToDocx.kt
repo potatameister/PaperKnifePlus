@@ -47,6 +47,49 @@ object PdfToDocx {
     private const val DENSE_BOTTOM_MARGIN_MIN_TWIPS = 160
     private const val SPARSE_PAGE_MAX_TEXT_CHARS = 60
     private const val TWIPS_PER_POINT = 20
+    private const val FURNITURE_TOP_BAND_FRACTION = 0.18f
+    private const val FURNITURE_BOTTOM_BAND_PT = 160f
+    private const val FURNITURE_BOTTOM_BAND_FRACTION = 0.25f
+    private const val FURNITURE_BASELINE_TOLERANCE_PT = 1.5f
+    private const val FURNITURE_FILTER_TOLERANCE_PT = 2f
+    private const val FURNITURE_MIN_REPEAT_PAGES = 2
+    private const val FURNITURE_PAGE_NUMBER_MIN_CENTER_FRACTION = 0.8f
+    private const val FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT = 2.5f
+    private const val FURNITURE_FOOTER_BAND_FRACTION = 0.75f
+    private const val FURNITURE_LINE_HEIGHT_FACTOR = 1.2f
+    private const val FURNITURE_ASCENT_FACTOR = 0.8f * 1.107f
+    private const val DIGITS_REGEX = "^[0-9]+$"
+
+    private data class FurnitureLine(
+        val words: List<PdfWord>,
+        val baselineY: Float,
+        val topY: Float,
+        val bottomY: Float,
+        val leftPt: Float,
+        val rightPt: Float,
+        val fontSizePt: Float,
+        val text: String,
+        val normalized: String
+    )
+
+    private data class PageFurniture(
+        val header: FurnitureLine? = null,
+        val footerText: FurnitureLine? = null,
+        val pageNumber: FurnitureLine? = null
+    ) {
+        val lines: List<FurnitureLine>
+            get() = listOfNotNull(header, footerText, pageNumber)
+    }
+
+    private data class FurnitureDetection(
+        val pages: List<PageFurniture>,
+        val detected: Boolean
+    )
+
+    private data class RawPageLines(
+        val topLine: FurnitureLine?,
+        val bottomLines: List<FurnitureLine>
+    )
 
     private data class RunStyle(
         val bold: Boolean,
@@ -130,7 +173,8 @@ object PdfToDocx {
         val pageWidthTwips = (displayWidthPt * 20f).roundToInt().coerceAtLeast(1)
         val pageHeightTwips = (displayHeightPt * 20f).roundToInt().coerceAtLeast(1)
 
-        val marginComputation = computeGroupedMargins(document, pageCount)
+        val furniture = detectFurniture(document, pageCount)
+        val marginComputation = computeGroupedMargins(document, pageCount, furniture)
         val groupedMargins = marginComputation.groups
         val firstPageKey = pageKey(displayWidthPt, displayHeightPt)
         val margins = groupedMargins[firstPageKey] ?: defaultMargins()
@@ -145,6 +189,7 @@ object PdfToDocx {
             .coerceAtLeast(MIN_IMAGE_EMU)
 
         val pages = ArrayList<DocxPage>(pageCount)
+        val pageDecoratives = ArrayList<List<PdfFigureRegion>>(pageCount)
         for (pageIndex in 0 until pageCount) {
             val page = try {
                 document.getPage(pageIndex)
@@ -158,6 +203,7 @@ object PdfToDocx {
                         pageSetup = buildPageSetup(displayWidthPt, displayHeightPt, margins)
                     )
                 )
+                pageDecoratives.add(emptyList())
                 onProgress?.invoke(pageIndex + 1, pageCount)
                 continue
             }
@@ -173,7 +219,11 @@ object PdfToDocx {
                 groupedMargins[currentPageKey] ?: margins,
                 marginComputation
             )
-            val pageWords = collectPageWords(document, pageIndex + 1)
+            val pageWords = filterFurnitureWords(
+                collectPageWords(document, pageIndex + 1),
+                pageIndex,
+                furniture
+            )
             val extraction = try {
                 PdfFigures.extract(
                     document,
@@ -217,8 +267,31 @@ object PdfToDocx {
                 }
             }
             var effectivePageMargins = pageMargins
-            if (decorativeBoxes.isNotEmpty()) {
-                val fallbackTopPt = pageMargins.topTwips / TWIPS_PER_POINT.toFloat()
+            val contentRects = contentRegions.mapNotNull { toPdfRectBox(it.rect) }
+            val fallbackTopPt = pageMargins.topTwips / TWIPS_PER_POINT.toFloat()
+            if (furniture.detected) {
+                val excludedTop = calibratedTopMarginPt(
+                    pageWords,
+                    heightPt,
+                    fallbackTopPt,
+                    decorativeBoxes + contentRects
+                )
+                val rectTop = contentRects.minOfOrNull { it.top }
+                val candidateTop = if (rectTop != null) {
+                    minOf(excludedTop, rectTop)
+                } else {
+                    excludedTop
+                }
+                if (candidateTop.isFinite() && abs(candidateTop - fallbackTopPt) > 0.5f) {
+                    val pageHeightTwips = (heightPt * TWIPS_PER_POINT).roundToInt().coerceAtLeast(1)
+                    val maxVertical = (pageHeightTwips - MIN_MARGIN_TWIPS)
+                        .coerceAtLeast(MIN_MARGIN_TWIPS)
+                    effectivePageMargins = pageMargins.copy(
+                        topTwips = (candidateTop * TWIPS_PER_POINT).roundToInt()
+                            .coerceIn(MIN_MARGIN_TWIPS, maxVertical)
+                    )
+                }
+            } else if (decorativeBoxes.isNotEmpty()) {
                 val baseTop = calibratedTopMarginPt(
                     pageWords,
                     heightPt,
@@ -267,16 +340,18 @@ object PdfToDocx {
                 textBlocks
             }
             val anchoredBlocks = anchorSparsePageFigures(blocks, contentRegions)
-            val decorativeBlocks = decorativeRegions.map { region ->
-                anchoredBlockForRegion(region, fullSourceRect = true)
-            }
-            val finalBlocks = anchoredBlocks + decorativeBlocks
-            pages.add(DocxPage(blocks = finalBlocks, pageSetup = pageSetup))
+            pages.add(DocxPage(blocks = anchoredBlocks, pageSetup = pageSetup))
+            pageDecoratives.add(decorativeRegions)
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
 
+        val pagesWithFurniture = assignSectionFurniture(
+            normalizePageColumns(pages),
+            pageDecoratives,
+            furniture
+        )
         return DocxDocument(
-            pages = normalizePageColumns(pages),
+            pages = pagesWithFurniture,
             pageWidthTwips = pageWidthTwips,
             pageHeightTwips = pageHeightTwips,
             landscape = landscape,
@@ -317,7 +392,14 @@ object PdfToDocx {
                 }
                 keptBlocks = blocks
             }
-            normalized.add(DocxPage(blocks = keptBlocks, pageSetup = page.pageSetup))
+            normalized.add(
+                DocxPage(
+                    blocks = keptBlocks,
+                    pageSetup = page.pageSetup,
+                    header = page.header,
+                    footer = page.footer
+                )
+            )
         }
         return normalized
     }
@@ -331,7 +413,8 @@ object PdfToDocx {
 
     private fun computeGroupedMargins(
         document: PDDocument,
-        pageCount: Int
+        pageCount: Int,
+        furniture: FurnitureDetection
     ): MarginComputation {
         val sampleCount = minOf(pageCount, MARGIN_SAMPLE_PAGES)
         val perPageSampleCount = minOf(pageCount, PER_PAGE_MARGIN_SAMPLE_PAGES)
@@ -360,30 +443,33 @@ object PdfToDocx {
             } catch (e: Exception) {
                 // Use whatever words were collected before the failure.
             }
-            val bounds = contentBounds(collector.words) ?: continue
+            val rawWords = collector.words
+            val filteredWords = filterFurnitureWords(rawWords, pageIndex, furniture)
+            val rawBounds = contentBounds(rawWords) ?: continue
+            val filteredBounds = contentBounds(filteredWords) ?: rawBounds
             if (pageIndex < sampleCount) {
                 val key = pageKey(pageWidthPt, pageHeightPt)
                 val sides = MarginPoints(
-                    leftPt = bounds.leftPt,
-                    rightPt = pageWidthPt - bounds.rightPt,
-                    topPt = bounds.topPt,
-                    bottomPt = pageHeightPt - bounds.bottomPt
+                    leftPt = rawBounds.leftPt,
+                    rightPt = pageWidthPt - rawBounds.rightPt,
+                    topPt = filteredBounds.topPt,
+                    bottomPt = pageHeightPt - rawBounds.bottomPt
                 )
                 samples.getOrPut(key) { ArrayList() }.add(sides)
             }
-            val horizontal = horizontalContentBounds(collector.words, pageHeightPt)
-            val perPageLeft = horizontal?.first ?: bounds.leftPt
-            val perPageRight = horizontal?.second ?: bounds.rightPt
+            val horizontal = horizontalContentBounds(rawWords, pageHeightPt)
+            val perPageLeft = horizontal?.first ?: rawBounds.leftPt
+            val perPageRight = horizontal?.second ?: rawBounds.rightPt
             val perPageTop = calibratedTopMarginPt(
-                collector.words,
+                filteredWords,
                 pageHeightPt,
-                bounds.topPt
+                filteredBounds.topPt
             )
             perPageMargins[pageIndex] = MarginPoints(
                 leftPt = perPageLeft,
                 rightPt = pageWidthPt - perPageRight,
                 topPt = perPageTop,
-                bottomPt = pageHeightPt - bounds.bottomPt
+                bottomPt = pageHeightPt - rawBounds.bottomPt
             )
         }
         val result = LinkedHashMap<PageKey, DocxMargins>(samples.size)
@@ -592,6 +678,485 @@ object PdfToDocx {
             bottomTwips = DEFAULT_MARGIN_TWIPS,
             leftTwips = DEFAULT_MARGIN_TWIPS
         )
+    }
+
+    private fun detectFurniture(
+        document: PDDocument,
+        pageCount: Int
+    ): FurnitureDetection {
+        if (pageCount < FURNITURE_MIN_REPEAT_PAGES) {
+            return FurnitureDetection(List(pageCount) { PageFurniture() }, false)
+        }
+        val pageLines = arrayOfNulls<RawPageLines>(pageCount)
+        val pageWidths = FloatArray(pageCount)
+        for (pageIndex in 0 until pageCount) {
+            val page = try {
+                document.getPage(pageIndex)
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            val size = displaySize(page)
+            val widthPt = size.first
+            val heightPt = size.second
+            if (!widthPt.isFinite() || !heightPt.isFinite() ||
+                widthPt <= 0f || heightPt <= 0f
+            ) {
+                continue
+            }
+            pageWidths[pageIndex] = widthPt
+            val words = collectPageWords(document, pageIndex + 1)
+            val lines = groupFurnitureLines(words)
+            if (lines.isEmpty()) {
+                pageLines[pageIndex] = RawPageLines(null, emptyList())
+                continue
+            }
+            val topLine = lines.minByOrNull { it.baselineY }
+                ?.takeIf { it.baselineY <= heightPt * FURNITURE_TOP_BAND_FRACTION }
+            val bottomBand = minOf(
+                FURNITURE_BOTTOM_BAND_PT,
+                heightPt * FURNITURE_BOTTOM_BAND_FRACTION
+            )
+            val bottomLines = lines.filter { it.baselineY >= heightPt - bottomBand }
+            pageLines[pageIndex] = RawPageLines(topLine, bottomLines)
+        }
+
+        val digitPattern = Regex(DIGITS_REGEX)
+        val headerCounts = LinkedHashMap<String, Int>()
+        for (raw in pageLines) {
+            val top = raw?.topLine ?: continue
+            if (top.normalized.isEmpty() || digitPattern.matches(top.normalized)) continue
+            headerCounts[top.normalized] = (headerCounts[top.normalized] ?: 0) + 1
+        }
+        val headerKey = headerCounts
+            .filterKeys { it.isNotEmpty() }
+            .filter { it.value >= FURNITURE_MIN_REPEAT_PAGES && it.value * 2 >= pageCount }
+            .maxByOrNull { it.value }
+            ?.key
+
+        val footerCounts = LinkedHashMap<String, Int>()
+        for (raw in pageLines) {
+            val keysOnPage = LinkedHashSet<String>()
+            for (line in raw?.bottomLines.orEmpty()) {
+                if (line.normalized.isEmpty() || digitPattern.matches(line.normalized)) continue
+                keysOnPage.add(line.normalized)
+            }
+            for (key in keysOnPage) {
+                footerCounts[key] = (footerCounts[key] ?: 0) + 1
+            }
+        }
+        val footerKey = footerCounts
+            .filter { it.value >= FURNITURE_MIN_REPEAT_PAGES && it.value * 2 >= pageCount }
+            .maxByOrNull { it.value }
+            ?.key
+
+        val pageNumberLines = arrayOfNulls<FurnitureLine>(pageCount)
+        var pageNumberPages = 0
+        val pageNumberValues = HashSet<String>()
+        for (pageIndex in 0 until pageCount) {
+            val widthPt = pageWidths[pageIndex]
+            if (!widthPt.isFinite() || widthPt <= 0f) continue
+            val candidate = pageLines[pageIndex]?.bottomLines.orEmpty()
+                .filter { line ->
+                    digitPattern.matches(line.normalized) &&
+                        (line.leftPt + line.rightPt) * 0.5f >
+                        widthPt * FURNITURE_PAGE_NUMBER_MIN_CENTER_FRACTION
+                }
+                .maxByOrNull { (it.leftPt + it.rightPt) * 0.5f }
+            if (candidate != null) {
+                pageNumberLines[pageIndex] = candidate
+                pageNumberPages++
+                pageNumberValues.add(candidate.normalized)
+            }
+        }
+        val pageNumbersEnabled = pageNumberPages >= FURNITURE_MIN_REPEAT_PAGES &&
+            pageNumberValues.size >= 2
+
+        val pages = ArrayList<PageFurniture>(pageCount)
+        var detected = false
+        for (pageIndex in 0 until pageCount) {
+            val raw = pageLines[pageIndex]
+            val header = if (headerKey != null && raw?.topLine?.normalized == headerKey) {
+                raw?.topLine
+            } else {
+                null
+            }
+            val footerText = if (footerKey != null) {
+                raw?.bottomLines.orEmpty().firstOrNull { it.normalized == footerKey }
+            } else {
+                null
+            }
+            val pageNumber = if (pageNumbersEnabled) pageNumberLines[pageIndex] else null
+            if (header != null || footerText != null || pageNumber != null) detected = true
+            pages.add(PageFurniture(header, footerText, pageNumber))
+        }
+        return FurnitureDetection(pages, detected)
+    }
+
+    private fun groupFurnitureLines(words: List<PdfWord>): List<FurnitureLine> {
+        val sorted = words
+            .filter { it.run.text.isNotBlank() }
+            .sortedWith(compareBy<PdfWord> { it.baselineY }.thenBy { it.leftPt })
+        if (sorted.isEmpty()) return emptyList()
+        val result = ArrayList<FurnitureLine>()
+        var current = ArrayList<PdfWord>()
+        var currentBaseline = Float.NaN
+
+        fun flush() {
+            if (current.isEmpty()) return
+            val lineWords = current.sortedBy { it.leftPt }
+            val text = lineWords.joinToString(" ") { it.run.text.trim() }
+            val normalized = normalizeFurnitureText(text)
+            if (normalized.isNotEmpty()) {
+                result.add(
+                    FurnitureLine(
+                        words = lineWords,
+                        baselineY = lineWords.map { it.baselineY }
+                            .average().toFloat(),
+                        topY = lineWords.minOf { it.topY },
+                        bottomY = lineWords.maxOf { it.bottomY },
+                        leftPt = lineWords.minOf { it.leftPt },
+                        rightPt = lineWords.maxOf { it.rightPt },
+                        fontSizePt = lineWords.maxOf { it.fontSizePt },
+                        text = text,
+                        normalized = normalized
+                    )
+                )
+            }
+            current = ArrayList()
+            currentBaseline = Float.NaN
+        }
+
+        for (word in sorted) {
+            val baseline = word.baselineY
+            if (!baseline.isFinite()) continue
+            if (current.isEmpty() || !currentBaseline.isFinite() ||
+                abs(baseline - currentBaseline) <= FURNITURE_BASELINE_TOLERANCE_PT
+            ) {
+                if (current.isEmpty()) currentBaseline = baseline
+                current.add(word)
+            } else {
+                flush()
+                currentBaseline = baseline
+                current.add(word)
+            }
+        }
+        flush()
+        return result
+    }
+
+    private fun normalizeFurnitureText(text: String): String {
+        return buildString {
+            for (ch in text) {
+                if (ch.isLetterOrDigit()) append(ch.lowercaseChar())
+            }
+        }
+    }
+
+    private fun filterFurnitureWords(
+        words: List<PdfWord>,
+        pageIndex: Int,
+        furniture: FurnitureDetection
+    ): List<PdfWord> {
+        if (!furniture.detected) return words
+        val pageFurniture = furniture.pages.getOrNull(pageIndex) ?: return words
+        val lines = pageFurniture.lines
+        if (lines.isEmpty()) return words
+        return words.filterNot { word ->
+            lines.any { line ->
+                abs(word.baselineY - line.baselineY) <= FURNITURE_FILTER_TOLERANCE_PT &&
+                    word.leftPt >= line.leftPt - FURNITURE_FILTER_TOLERANCE_PT &&
+                    word.rightPt <= line.rightPt + FURNITURE_FILTER_TOLERANCE_PT
+            }
+        }
+    }
+
+    private fun furnitureFontSize(line: FurnitureLine): Float {
+        return line.fontSizePt.takeIf { it.isFinite() && it > 0f } ?: 11f
+    }
+
+    private fun buildFurnitureParagraph(
+        line: FurnitureLine,
+        pageWidthPt: Float,
+        pageHeightPt: Float,
+        bodyLeftPt: Float,
+        forceRight: Boolean,
+        pageField: Boolean
+    ): DocxParagraph {
+        val built = try {
+            PdfPageLayout.buildParagraphs(
+                line.words,
+                emptyList(),
+                pageWidthPt,
+                pageHeightPt
+            ).firstOrNull()
+        } catch (e: Exception) {
+            null
+        } ?: fallbackFurnitureParagraph(line)
+        val fontSize = furnitureFontSize(line)
+        val lineHeightTwips = (fontSize * FURNITURE_LINE_HEIGHT_FACTOR * 20f)
+            .roundToInt()
+            .coerceIn(120, 960)
+        if (forceRight) {
+            val runs = if (pageField) {
+                val styleRun = built.runs.firstOrNull { it.text.isNotBlank() }
+                    ?: built.runs.firstOrNull()
+                    ?: DocxRun(text = line.text.trim())
+                listOf(
+                    styleRun.copy(
+                        text = styleRun.text.ifBlank { line.text.trim() },
+                        fieldCode = " PAGE "
+                    )
+                )
+            } else {
+                built.runs
+            }
+            return built.copy(
+                runs = runs,
+                alignment = DocxAlignment.RIGHT,
+                spaceBeforeTwips = 0,
+                spaceAfterTwips = 0,
+                indentLeftTwips = 0,
+                firstLineIndentTwips = 0,
+                lineSpacingTwips = lineHeightTwips,
+                lineSpacingRule = DocxLineRule.EXACT,
+                tabStopsTwips = emptyList(),
+                keepNext = false,
+                keepLines = false
+            )
+        }
+        val indentTwips = ((line.leftPt - bodyLeftPt) * 20f).roundToInt()
+        val indent = if (indentTwips >= 20) indentTwips.coerceIn(0, 3600) else 0
+        val tabShift = if (built.tabStopsTwips.isNotEmpty()) {
+            ((line.leftPt - bodyLeftPt) * 20f).roundToInt().coerceAtLeast(0)
+        } else {
+            0
+        }
+        val adjustedTabs = built.tabStopsTwips
+            .map { (it + tabShift).coerceAtMost(31680) }
+            .filter { it > 0 }
+            .distinct()
+            .sorted()
+        val alignment = if (adjustedTabs.isNotEmpty()) {
+            DocxAlignment.LEFT
+        } else {
+            built.alignment
+        }
+        return built.copy(
+            alignment = alignment,
+            spaceBeforeTwips = 0,
+            spaceAfterTwips = 0,
+            indentLeftTwips = indent,
+            firstLineIndentTwips = 0,
+            lineSpacingTwips = lineHeightTwips,
+            lineSpacingRule = DocxLineRule.EXACT,
+            tabStopsTwips = adjustedTabs,
+            keepNext = false,
+            keepLines = false
+        )
+    }
+
+    private fun fallbackFurnitureParagraph(line: FurnitureLine): DocxParagraph {
+        val runs = line.words.map { it.run }
+        return DocxParagraph(runs = runs)
+    }
+
+    private data class DecorativeCluster(
+        val representative: PdfFigureRegion,
+        val pages: MutableSet<Int>
+    )
+
+    private fun assignSectionFurniture(
+        pages: List<DocxPage>,
+        pageDecoratives: List<List<PdfFigureRegion>>,
+        furniture: FurnitureDetection
+    ): List<DocxPage> {
+        if (pages.isEmpty()) return pages
+        val groups = ArrayList<IntRange>()
+        var start = 0
+        for (index in 1 until pages.size) {
+            if (pages[index].pageSetup != pages[index - 1].pageSetup) {
+                groups.add(start until index)
+                start = index
+            }
+        }
+        groups.add(start until pages.size)
+
+        val result = pages.toMutableList()
+        for (range in groups) {
+            val setup = pages[range.first].pageSetup ?: continue
+            val widthPt = setup.pageWidthTwips / TWIPS_PER_POINT.toFloat()
+            val heightPt = setup.pageHeightTwips / TWIPS_PER_POINT.toFloat()
+            val bodyLeftPt = setup.margins.leftTwips / TWIPS_PER_POINT.toFloat()
+            val pageCount = range.count()
+
+            val headerOccurrences = range.mapNotNull { index ->
+                furniture.pages.getOrNull(index)?.header?.let { index to it }
+            }
+            val footerTextOccurrences = range.mapNotNull { index ->
+                furniture.pages.getOrNull(index)?.footerText?.let { index to it }
+            }
+            val pageNumberOccurrences = range.mapNotNull { index ->
+                furniture.pages.getOrNull(index)?.pageNumber?.let { index to it }
+            }
+
+            var headerParagraphs = emptyList<DocxParagraph>()
+            var headerDistanceTwips = 708
+            val headerOccurrence = headerOccurrences.firstOrNull()
+            if (headerOccurrence != null &&
+                (pageCount == 1 || headerOccurrences.size * 2 >= pageCount)
+            ) {
+                val line = headerOccurrence.second
+                val paragraph = buildFurnitureParagraph(
+                    line,
+                    widthPt,
+                    heightPt,
+                    bodyLeftPt,
+                    forceRight = false,
+                    pageField = false
+                )
+                headerParagraphs = listOf(paragraph)
+                val ascent = FURNITURE_ASCENT_FACTOR * furnitureFontSize(line)
+                headerDistanceTwips = ((line.baselineY - ascent) * TWIPS_PER_POINT.toFloat())
+                    .roundToInt()
+                    .coerceAtLeast(0)
+            }
+
+            val footerItems = ArrayList<Pair<FurnitureLine, DocxParagraph>>()
+            val includePageNumber = pageNumberOccurrences.isNotEmpty() &&
+                (pageCount == 1 || pageNumberOccurrences.size * 2 >= pageCount)
+            val includeFooterText = footerTextOccurrences.isNotEmpty() &&
+                (pageCount == 1 || footerTextOccurrences.size * 2 >= pageCount)
+            if (includePageNumber) {
+                val line = pageNumberOccurrences.first().second
+                footerItems.add(
+                    line to buildFurnitureParagraph(
+                        line,
+                        widthPt,
+                        heightPt,
+                        bodyLeftPt,
+                        forceRight = true,
+                        pageField = true
+                    )
+                )
+            }
+            if (includeFooterText) {
+                val line = footerTextOccurrences.first().second
+                footerItems.add(
+                    line to buildFurnitureParagraph(
+                        line,
+                        widthPt,
+                        heightPt,
+                        bodyLeftPt,
+                        forceRight = false,
+                        pageField = false
+                    )
+                )
+            }
+            footerItems.sortBy { it.first.baselineY }
+            val footerParagraphs = ArrayList<DocxParagraph>(footerItems.size)
+            for (index in footerItems.indices) {
+                val (line, paragraph) = footerItems[index]
+                var spaceAfter = 0
+                if (index + 1 < footerItems.size) {
+                    val nextLine = footerItems[index + 1].first
+                    val deltaTwips = ((nextLine.baselineY - line.baselineY) * TWIPS_PER_POINT)
+                        .roundToInt()
+                    val ascentDeltaTwips = (
+                        FURNITURE_ASCENT_FACTOR *
+                            (furnitureFontSize(nextLine) - furnitureFontSize(line)) *
+                            TWIPS_PER_POINT
+                        ).roundToInt()
+                    spaceAfter = (deltaTwips - paragraph.lineSpacingTwips - ascentDeltaTwips)
+                        .coerceAtLeast(0)
+                }
+                footerParagraphs.add(paragraph.copy(spaceAfterTwips = spaceAfter))
+            }
+            var footerDistanceTwips = 708
+            if (footerItems.isNotEmpty()) {
+                val lastIndex = footerItems.lastIndex
+                val lastLine = footerItems[lastIndex].first
+                val lastParagraph = footerParagraphs[lastIndex]
+                val lastAscent = FURNITURE_ASCENT_FACTOR * furnitureFontSize(lastLine)
+                val lastTopPt = lastLine.baselineY - lastAscent
+                val lastBottomPt = lastTopPt + lastParagraph.lineSpacingTwips / TWIPS_PER_POINT.toFloat()
+                footerDistanceTwips = (
+                    heightPt * TWIPS_PER_POINT.toFloat() -
+                        lastBottomPt * TWIPS_PER_POINT.toFloat()
+                    ).roundToInt().coerceAtLeast(0)
+            }
+
+            var pageNumberStart: Int? = null
+            if (includePageNumber) {
+                val representative = pageNumberOccurrences.first()
+                val captured = representative.second.normalized.toIntOrNull()
+                if (captured != null) {
+                    val offset = representative.first - range.first
+                    pageNumberStart = (captured - offset).coerceAtLeast(1)
+                }
+            }
+
+            val clusters = ArrayList<DecorativeCluster>()
+            for (pageIndex in range) {
+                val regions = pageDecoratives.getOrNull(pageIndex).orEmpty()
+                for (region in regions) {
+                    val rect = region.rect
+                    val match = clusters.firstOrNull { cluster ->
+                        val other = cluster.representative.rect
+                        abs(rect.left - other.left) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
+                            abs(rect.top - other.top) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
+                            abs(rect.right - other.right) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
+                            abs(rect.bottom - other.bottom) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT
+                    }
+                    if (match != null) {
+                        match.pages.add(pageIndex)
+                    } else {
+                        clusters.add(DecorativeCluster(region, mutableSetOf(pageIndex)))
+                    }
+                }
+            }
+            val includedClusters = clusters
+                .filter { it.pages.size * 2 > pageCount || pageCount == 1 }
+                .sortedWith(
+                    compareBy<DecorativeCluster> { it.representative.rect.top }
+                        .thenBy { it.representative.rect.left }
+                )
+            val headerImages = ArrayList<DocxImage>()
+            val footerImages = ArrayList<DocxImage>()
+            for (cluster in includedClusters) {
+                val region = cluster.representative
+                val image = anchoredBlockForRegion(region, fullSourceRect = true).image
+                val centerY = (region.rect.top + region.rect.bottom) * 0.5f
+                if (centerY >= heightPt * FURNITURE_FOOTER_BAND_FRACTION) {
+                    footerImages.add(image)
+                } else {
+                    headerImages.add(image)
+                }
+            }
+
+            val header = if (headerParagraphs.isEmpty() && headerImages.isEmpty()) {
+                null
+            } else {
+                DocxHeaderFooter(
+                    paragraphs = headerParagraphs,
+                    images = headerImages,
+                    distanceTwips = headerDistanceTwips
+                )
+            }
+            val footer = if (footerParagraphs.isEmpty() && footerImages.isEmpty()) {
+                null
+            } else {
+                DocxHeaderFooter(
+                    paragraphs = footerParagraphs,
+                    images = footerImages,
+                    distanceTwips = footerDistanceTwips,
+                    pageNumberStart = pageNumberStart
+                )
+            }
+            for (pageIndex in range) {
+                result[pageIndex] = result[pageIndex].copy(header = header, footer = footer)
+            }
+        }
+        return result
     }
 
     private fun buildPageSetup(
