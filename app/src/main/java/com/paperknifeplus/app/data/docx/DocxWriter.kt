@@ -562,9 +562,13 @@ object DocxWriter {
                                 buildTable(
                                     atom.table,
                                     pageBreakBefore = pendingPageBreak,
-                                    nextImage = { pbb ->
+                                    nextImage = { pbb, suppressKeepNext ->
                                         if (imageIndex < images.size) {
-                                            buildImageParagraph(images[imageIndex++], pbb)
+                                            buildImageParagraph(
+                                                images[imageIndex++],
+                                                pbb,
+                                                suppressKeepNext
+                                            )
                                         } else {
                                             null
                                         }
@@ -999,7 +1003,7 @@ object DocxWriter {
     private fun buildTable(
         table: DocxBlock.Table,
         pageBreakBefore: Boolean,
-        nextImage: (Boolean) -> String?
+        nextImage: (Boolean, Boolean) -> String?
     ): String {
         if (table.rows.isEmpty()) return ""
         val grid = table.columnWidthsTwips.map { it.coerceAtLeast(1) }
@@ -1062,23 +1066,28 @@ object DocxWriter {
     private fun buildTableCellContent(
         cell: DocxTableCell,
         pageBreakBefore: Boolean,
-        nextImage: (Boolean) -> String?
+        nextImage: (Boolean, Boolean) -> String?
     ): String {
         val xml = ArrayList<String>()
         var pendingPageBreak = pageBreakBefore
         for (block in cell.blocks) {
             when (block) {
                 is DocxBlock.Paragraph -> {
-                    val paragraph = if (pendingPageBreak) {
-                        block.paragraph.copy(pageBreakBefore = true)
+                    val base = if (block.paragraph.keepNext) {
+                        block.paragraph.copy(keepNext = false)
                     } else {
                         block.paragraph
+                    }
+                    val paragraph = if (pendingPageBreak) {
+                        base.copy(pageBreakBefore = true)
+                    } else {
+                        base
                     }
                     pendingPageBreak = false
                     xml.add(buildParagraph(paragraph))
                 }
                 is DocxBlock.Image -> {
-                    val imageXml = nextImage(pendingPageBreak)
+                    val imageXml = nextImage(pendingPageBreak, true)
                     pendingPageBreak = false
                     if (imageXml != null) xml.add(imageXml)
                 }
@@ -1189,7 +1198,8 @@ object DocxWriter {
 
     private fun buildImageParagraph(
         entry: ImageEntry,
-        pageBreakBefore: Boolean = false
+        pageBreakBefore: Boolean = false,
+        suppressKeepNext: Boolean = false
     ): String {
         val anchorX = entry.image.anchorXTwips
         val anchorY = entry.image.anchorYTwips
@@ -1201,7 +1211,7 @@ object DocxWriter {
         val id = entry.documentPrId
         return buildString {
             append("<w:p><w:pPr>")
-            if (entry.image.keepNext) append("<w:keepNext/>")
+            if (entry.image.keepNext && !suppressKeepNext) append("<w:keepNext/>")
             if (pageBreakBefore) append("<w:pageBreakBefore/>")
             val before = entry.image.spaceBeforeTwips.coerceAtLeast(0)
             if (before > 0) {
