@@ -715,7 +715,7 @@ object DocxWriter {
             if (last is SectionAtom.PageBreak && previous is SectionAtom.Table &&
                 canMergeTables(previous.table, table)
             ) {
-                mergeTableInto(atoms, atoms.size - 2, atoms.size - 1, table, true)
+                mergeTableInto(atoms, atoms.size - 2, atoms.size - 1, table)
                 return
             }
         }
@@ -723,7 +723,7 @@ object DocxWriter {
             val lastIndex = atoms.lastIndex
             val last = atoms[lastIndex]
             if (last is SectionAtom.Table && canMergeTables(last.table, table)) {
-                mergeTableInto(atoms, lastIndex, null, table, false)
+                mergeTableInto(atoms, lastIndex, null, table)
                 return
             }
         }
@@ -734,12 +734,11 @@ object DocxWriter {
         atoms: MutableList<SectionAtom>,
         tableIndex: Int,
         pageBreakIndex: Int?,
-        table: DocxBlock.Table,
-        pageBreakBeforeFirstRow: Boolean
+        table: DocxBlock.Table
     ) {
         val existing = (atoms[tableIndex] as SectionAtom.Table).table
         val grid = existing.columnWidthsTwips
-        val incomingRows = table.rows.mapIndexed { rowIndex, row ->
+        val incomingRows = table.rows.map { row ->
             val cells = row.cells.mapIndexed { cellIndex, cell ->
                 val width = grid.getOrNull(cellIndex)
                 if (width != null && cell.widthTwips != width) {
@@ -748,9 +747,7 @@ object DocxWriter {
                     cell
                 }
             }
-            val rowPageBreak = row.pageBreakBefore ||
-                (pageBreakBeforeFirstRow && rowIndex == 0)
-            row.copy(cells = cells, pageBreakBefore = rowPageBreak)
+            row.copy(cells = cells)
         }
         atoms[tableIndex] = SectionAtom.Table(
             existing.copy(rows = existing.rows + incomingRows)
@@ -1042,6 +1039,12 @@ object DocxWriter {
                     append("<w:tcPr>")
                     append("<w:tcW w:w=\"").append(cellWidth)
                         .append("\" w:type=\"dxa\"/>")
+                    append("<w:tcMar>")
+                    for (edge in listOf("top", "left", "bottom", "right")) {
+                        append("<w:").append(edge)
+                            .append(" w:w=\"0\" w:type=\"dxa\"/>")
+                    }
+                    append("</w:tcMar>")
                     append("<w:vAlign w:val=\"top\"/>")
                     append("</w:tcPr>")
                     val rowPageBreak = row.pageBreakBefore ||

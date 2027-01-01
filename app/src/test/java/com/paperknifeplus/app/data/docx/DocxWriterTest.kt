@@ -2147,6 +2147,12 @@ class DocxWriterTest {
             val tcW = directChildren(tcPr, "tcW").single()
             assertEquals(expectedWidths[index], tcW.getAttributeNS(NS_W, "w"))
             assertEquals("dxa", tcW.getAttributeNS(NS_W, "type"))
+            val cellMargins = directChildren(tcPr, "tcMar").single()
+            for (edge in listOf("top", "left", "bottom", "right")) {
+                val margin = directChildren(cellMargins, edge).single()
+                assertEquals("cell tcMar $edge width", "0", margin.getAttributeNS(NS_W, "w"))
+                assertEquals("cell tcMar $edge type", "dxa", margin.getAttributeNS(NS_W, "type"))
+            }
             assertEquals("top", directChildren(tcPr, "vAlign").single().getAttributeNS(NS_W, "val"))
         }
         assertTrue("left cell paragraph missing", documentXml.contains("Left cell"))
@@ -2231,7 +2237,7 @@ class DocxWriterTest {
     }
 
     @Test
-    fun mergesAdjacentPageTablesIntoRowsWithPageBreakBefore() {
+    fun mergesAdjacentPageTablesIntoRowsWithoutCellPageBreak() {
         fun pageTable(leftText: String): DocxBlock.Table {
             return DocxBlock.Table(
                 columnWidthsTwips = listOf(4800, 460, 4800),
@@ -2277,23 +2283,16 @@ class DocxWriterTest {
         assertEquals("adjacent tables should merge into one", 1, Regex("<w:tbl>").findAll(documentXml).count())
         assertEquals("merged table should contain two rows", 2, Regex("<w:tr>").findAll(documentXml).count())
         assertEquals(
-            "second row should carry one pageBreakBefore",
-            1,
+            "merged rows should not carry pageBreakBefore in cells",
+            0,
             Regex("<w:pageBreakBefore/>").findAll(documentXml).count()
         )
-        val firstIndex = documentXml.indexOf("Page one")
-        val firstParagraphStart = documentXml.lastIndexOf("<w:p>", firstIndex)
-        assertFalse(
-            "first row should not carry pageBreakBefore",
-            documentXml.substring(firstParagraphStart, firstIndex).contains("<w:pageBreakBefore/>")
-        )
-        val secondIndex = documentXml.indexOf("Page two")
-        val secondParagraphStart = documentXml.lastIndexOf("<w:p>", secondIndex)
-        assertTrue(
-            "second row first cell paragraph should carry pageBreakBefore",
-            documentXml.substring(secondParagraphStart, secondIndex).contains("<w:pageBreakBefore/>")
-        )
         assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
+        assertEquals(
+            "rows should keep cantSplit",
+            2,
+            Regex("<w:cantSplit/>").findAll(documentXml).count()
+        )
     }
 
     private fun pPrXml(documentXml: String, marker: String): String {
