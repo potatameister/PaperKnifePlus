@@ -1839,7 +1839,11 @@ class DocxWriterTest {
         assertFalse(headerXml.contains("<w:p/>"))
 
         assertTrue(footerXml.contains("<w:ftr "))
-        assertTrue(footerXml.contains("<w:fldSimple w:instr=\" PAGE \">"))
+        assertTrue(footerXml.contains("<w:fldChar w:fldCharType=\"begin\"/>"))
+        assertTrue(footerXml.contains("<w:instrText xml:space=\"preserve\"> PAGE </w:instrText>"))
+        assertTrue(footerXml.contains("<w:fldChar w:fldCharType=\"separate\"/>"))
+        assertTrue(footerXml.contains("<w:fldChar w:fldCharType=\"end\"/>"))
+        assertTrue(footerXml.contains("<w:t xml:space=\"preserve\">1</w:t>"))
         assertTrue(footerXml.contains("<w:jc w:val=\"right\"/>"))
         assertTrue(footerXml.contains("<w:ind w:left=\"760\"/>"))
         assertTrue(footerXml.contains("<w:spacing w:after=\"1260\" w:line=\"240\" w:lineRule=\"exact\"/>"))
@@ -2042,10 +2046,12 @@ class DocxWriterTest {
         assertFalse(headerXml.contains("w:line=\"1\""))
         assertTrue(footerXml.contains("<w:tab w:val=\"left\" w:pos=\"760\"/>"))
         assertTrue(footerXml.contains("<w:tab w:val=\"right\" w:pos=\"8260\"/>"))
-        val fieldIndex = footerXml.indexOf("<w:fldSimple w:instr=\" PAGE \">")
+        val fieldIndex = footerXml.indexOf("<w:fldChar w:fldCharType=\"begin\"/>")
+        val instrIndex = footerXml.indexOf("<w:instrText xml:space=\"preserve\"> PAGE </w:instrText>")
         val posIndex = footerXml.indexOf("<w:position w:val=\"150\"/>")
         val sizeIndex = footerXml.indexOf("<w:sz w:val=\"20\"/>", fieldIndex)
-        assertTrue(fieldIndex >= 0 && posIndex > fieldIndex && sizeIndex > posIndex)
+        assertTrue(fieldIndex >= 0 && instrIndex > fieldIndex)
+        assertTrue(posIndex > instrIndex && sizeIndex > posIndex)
     }
 
     private fun pPrXml(documentXml: String, marker: String): String {

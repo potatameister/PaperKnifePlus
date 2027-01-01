@@ -836,15 +836,23 @@ object DocxWriter {
             for (run in paragraph.runs) {
                 val fieldCode = run.fieldCode
                 if (!fieldCode.isNullOrBlank()) {
-                    append("<w:fldSimple w:instr=\"").append(escapeXml(fieldCode)).append("\">")
-                    append(buildRun(run.copy(fieldCode = null)))
-                    append("</w:fldSimple>")
+                    appendFieldRun(run, fieldCode)
                 } else {
                     append(buildRun(run))
                 }
             }
             append("</w:p>")
         }
+    }
+
+    private fun StringBuilder.appendFieldRun(run: DocxRun, fieldCode: String) {
+        append("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>")
+        append("<w:r><w:instrText xml:space=\"preserve\">")
+            .append(escapeXml(fieldCode))
+            .append("</w:instrText></w:r>")
+        append("<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>")
+        append(buildRun(run.copy(fieldCode = null)))
+        append("<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>")
     }
 
     private fun buildRule(rule: DocxBlock.Rule, pageBreakBefore: Boolean = false): String {
