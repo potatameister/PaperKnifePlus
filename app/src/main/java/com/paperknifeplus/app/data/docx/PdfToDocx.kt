@@ -59,7 +59,7 @@ object PdfToDocx {
     private const val FURNITURE_LINE_HEIGHT_FACTOR = 1.2f
     private const val FURNITURE_ASCENT_FACTOR = 0.8f * 1.107f
     private const val DIGITS_REGEX = "^[0-9]+$"
-    private const val TABLE_ROW_HEIGHT_SAFETY_TWIPS = 500
+    private const val TABLE_ROW_HEIGHT_SAFETY_TWIPS = 700
     private const val MIN_TABLE_LINE_SPACING_TWIPS = 160
 
     private data class FurnitureLine(
