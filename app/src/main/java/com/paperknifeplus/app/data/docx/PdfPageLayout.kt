@@ -85,6 +85,12 @@ object PdfPageLayout {
     private const val COLUMN_CANDIDATE_MIN_PEAK_BALANCE = 0.4f
     private const val COLUMN_CANDIDATE_MAX_CROSS_FRACTION = 0.25f
     private const val COLUMN_CANDIDATE_MIN_WIDTH_BALANCE = 0.55f
+    private const val COLUMN_CANDIDATE_ASYM_MIN_PEAK_BALANCE = 0.45f
+    private const val COLUMN_CANDIDATE_ASYM_MIN_WIDTH_BALANCE = 0.35f
+    private const val COLUMN_CANDIDATE_ASYM_MIN_SIDE_WIDTH_PT = 120f
+    private const val COLUMN_CANDIDATE_LOW_PEAK_MIN_BALANCE = 0.25f
+    private const val COLUMN_CANDIDATE_LOW_PEAK_MIN_WEAKER_PEAK = 8
+    private const val COLUMN_CANDIDATE_LOW_PEAK_MIN_BOTH_ROWS_FRACTION = 0.2f
     private const val COLUMN_CANDIDATE_BASELINE_TOLERANCE_PT = 2f
     private const val COLUMN_CANDIDATE_BASELINE_FONT_FACTOR = 0.75f
     private const val COLUMN_CANDIDATE_CROSS_MARGIN_PT = 1f
@@ -369,7 +375,8 @@ object PdfPageLayout {
         pageHeightPt: Float,
         rules: List<PdfRuleBox> = emptyList(),
         preserveColumns: Boolean = false,
-        exclusionRects: List<PdfRectBox> = emptyList()
+        exclusionRects: List<PdfRectBox> = emptyList(),
+        allowColumns: Boolean = true
     ): List<DocxBlock> {
         val sanitizedWords = sanitizeWords(words)
         val sanitizedFigures = sanitizeFigureBoxes(figures)
@@ -389,7 +396,7 @@ object PdfPageLayout {
         val built = if (kept.isEmpty()) {
             BuiltSegments(emptyList(), null, emptyList())
         } else {
-            buildSegments(kept)
+            buildSegments(kept, detectColumns = allowColumns)
         }
         val segments = built.segments
         if (segments.isEmpty()) {
@@ -509,6 +516,14 @@ object PdfPageLayout {
     private data class TwoColumnLayout(
         val bands: Array<Array<ArrayList<FlowItem>>>,
         val spanItems: List<SpanItem>
+    )
+
+    private data class ColumnGeometry(
+        val leftWidthPt: Float,
+        val rightWidthPt: Float,
+        val leftRightPt: Float,
+        val rightLeftPt: Float,
+        val asymmetric: Boolean
     )
 
     private fun buildTwoColumnLayout(
@@ -738,9 +753,7 @@ object PdfPageLayout {
         fallbackPitchRatio: Float? = null
     ): List<DocxBlock> {
         val layout = buildTwoColumnLayout(segments, figures, rules, split, bands)
-        val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
-        val leftColumnRight = contentLeft + colWidthPt
-        val rightColumnLeft = contentRight - colWidthPt
+        val geometry = columnGeometry(contentLeft, contentRight, split, spaceTwips)
         val blocks = ArrayList<DocxBlock>()
         var lastGroupSpan: ChunkSpan? = null
         for (band in layout.bands.indices) {
@@ -748,20 +761,20 @@ object PdfPageLayout {
             val col0 = buildFlowBlocksWithResult(
                 layout.bands[band][0],
                 contentLeft,
-                leftColumnRight,
+                geometry.leftRightPt,
                 pageWidthPt,
                 pageHeightPt,
-                colWidthPt,
+                geometry.leftWidthPt,
                 incomingSpan,
                 fallbackPitchRatio = fallbackPitchRatio
             )
             val col1 = buildFlowBlocksWithResult(
                 layout.bands[band][1],
-                rightColumnLeft,
+                geometry.rightLeftPt,
                 contentRight,
                 pageWidthPt,
                 pageHeightPt,
-                colWidthPt,
+                geometry.rightWidthPt,
                 incomingSpan,
                 fallbackPitchRatio = fallbackPitchRatio
             )
@@ -806,9 +819,7 @@ object PdfPageLayout {
         fallbackPitchRatio: Float? = null
     ): List<DocxBlock> {
         val blocks = ArrayList<DocxBlock>()
-        val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
-        val leftColumnRight = contentLeft + colWidthPt
-        val rightColumnLeft = contentRight - colWidthPt
+        val geometry = columnGeometry(contentLeft, contentRight, split, spaceTwips)
         var lastGroupSpan: ChunkSpan? = null
 
         for (band in layout.bands.indices) {
@@ -816,20 +827,20 @@ object PdfPageLayout {
             val col0 = buildFlowBlocksWithResult(
                 layout.bands[band][0],
                 contentLeft,
-                leftColumnRight,
+                geometry.leftRightPt,
                 pageWidthPt,
                 pageHeightPt,
-                colWidthPt,
+                geometry.leftWidthPt,
                 incomingSpan,
                 fallbackPitchRatio = fallbackPitchRatio
             )
             val col1 = buildFlowBlocksWithResult(
                 layout.bands[band][1],
-                rightColumnLeft,
+                geometry.rightLeftPt,
                 contentRight,
                 pageWidthPt,
                 pageHeightPt,
-                colWidthPt,
+                geometry.rightWidthPt,
                 incomingSpan,
                 fallbackPitchRatio = fallbackPitchRatio
             )
@@ -849,9 +860,23 @@ object PdfPageLayout {
                 } else {
                     emptyList()
                 }
-                val columnTwips = (colWidthPt * 20f).roundToInt().coerceAtLeast(1)
                 val gutterTwips = spaceTwips.coerceAtLeast(1)
-                val gridWidths = listOf(columnTwips, gutterTwips, columnTwips)
+                val gridWidths = if (geometry.asymmetric) {
+                    val contentWidthTwips = ((contentRight - contentLeft) * 20f)
+                        .roundToInt()
+                        .coerceAtLeast(3)
+                    val leftTwips = (geometry.leftWidthPt * 20f)
+                        .roundToInt()
+                        .coerceAtLeast(1)
+                    val rightTwips = (contentWidthTwips - gutterTwips - leftTwips)
+                        .coerceAtLeast(1)
+                    listOf(leftTwips, gutterTwips, rightTwips)
+                } else {
+                    val columnTwips = (geometry.leftWidthPt * 20f)
+                        .roundToInt()
+                        .coerceAtLeast(1)
+                    listOf(columnTwips, gutterTwips, columnTwips)
+                }
                 val row = DocxTableRow(
                     cells = listOf(
                         DocxTableCell(blocks = col0.blocks, widthTwips = gridWidths[0]),
@@ -1106,6 +1131,41 @@ object PdfPageLayout {
         val contentWidth = contentRight - contentLeft
         val columnWidth = (contentWidth - spaceTwips / 20f) / 2f
         return columnWidth.coerceAtLeast(MIN_COLUMN_IMAGE_WIDTH_PT)
+    }
+
+    private fun columnGeometry(
+        contentLeft: Float,
+        contentRight: Float,
+        split: Float,
+        spaceTwips: Int
+    ): ColumnGeometry {
+        val contentWidth = contentRight - contentLeft
+        val gutter = spaceTwips / 20f
+        val equalWidth = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
+        val center = (contentLeft + contentRight) / 2f
+        val asymmetric = split.isFinite() &&
+            contentWidth > 0f &&
+            abs(split - center) > contentWidth * 0.10f
+        if (!asymmetric) {
+            return ColumnGeometry(
+                leftWidthPt = equalWidth,
+                rightWidthPt = equalWidth,
+                leftRightPt = contentLeft + equalWidth,
+                rightLeftPt = contentRight - equalWidth,
+                asymmetric = false
+            )
+        }
+        val leftWidth = (split - contentLeft - gutter / 2f)
+            .coerceAtLeast(MIN_COLUMN_IMAGE_WIDTH_PT)
+        val rightWidth = (contentRight - split - gutter / 2f)
+            .coerceAtLeast(MIN_COLUMN_IMAGE_WIDTH_PT)
+        return ColumnGeometry(
+            leftWidthPt = leftWidth,
+            rightWidthPt = rightWidth,
+            leftRightPt = contentLeft + leftWidth,
+            rightLeftPt = contentRight - rightWidth,
+            asymmetric = true
+        )
     }
 
     private fun figureChunkBottom(
@@ -1819,7 +1879,10 @@ object PdfPageLayout {
         return false
     }
 
-    private fun buildSegments(words: List<Word>): BuiltSegments {
+    private fun buildSegments(
+        words: List<Word>,
+        detectColumns: Boolean = true
+    ): BuiltSegments {
         val rows = collectRows(words)
         if (rows.isEmpty()) return BuiltSegments(emptyList(), null, emptyList())
         val preliminary = ArrayList<Segment>()
@@ -1834,7 +1897,7 @@ object PdfPageLayout {
         }
         val prelimLeft = preliminary.minOfOrNull { it.left }
         val prelimRight = preliminary.maxOfOrNull { it.right }
-        val split = if (prelimLeft != null && prelimRight != null) {
+        val split = if (detectColumns && prelimLeft != null && prelimRight != null) {
             detectColumnSplit(preliminary, prelimLeft, prelimRight)
         } else {
             null
@@ -2508,7 +2571,7 @@ object PdfPageLayout {
         val peakMax = max(leftPeak, rightPeak).toFloat()
         if (!peakMax.isFinite() || peakMax <= 0f) return false
         val peakBalance = min(leftPeak, rightPeak).toFloat() / peakMax
-        if (peakBalance < COLUMN_CANDIDATE_MIN_PEAK_BALANCE) return false
+        if (peakBalance < COLUMN_CANDIDATE_LOW_PEAK_MIN_BALANCE) return false
 
         val sortedIndices = segments.indices
             .filter { segments[it].baseline.isFinite() }
@@ -2563,7 +2626,9 @@ object PdfPageLayout {
             }
         }
         val bothRowFraction = bothRows.toFloat() / max(1, rows.size)
-        if (bothRowFraction < COLUMN_CANDIDATE_MIN_BOTH_ROWS_FRACTION) return false
+        if (bothRowFraction < COLUMN_CANDIDATE_LOW_PEAK_MIN_BOTH_ROWS_FRACTION) {
+            return false
+        }
 
         var crossSegments = 0
         var leftMin = Float.POSITIVE_INFINITY
@@ -2606,8 +2671,22 @@ object PdfPageLayout {
                 min(leftWidth, rightWidth) / maxWidth
             }
         }
-        if (widthBalance < COLUMN_CANDIDATE_MIN_WIDTH_BALANCE) return false
-        return true
+        val defaultCandidate = peakBalance >= COLUMN_CANDIDATE_MIN_PEAK_BALANCE &&
+            bothRowFraction >= COLUMN_CANDIDATE_MIN_BOTH_ROWS_FRACTION &&
+            widthBalance >= COLUMN_CANDIDATE_MIN_WIDTH_BALANCE
+        val asymmetricSidebarCandidate =
+            peakBalance >= COLUMN_CANDIDATE_ASYM_MIN_PEAK_BALANCE &&
+                bothRowFraction >= COLUMN_CANDIDATE_MIN_BOTH_ROWS_FRACTION &&
+                widthBalance >= COLUMN_CANDIDATE_ASYM_MIN_WIDTH_BALANCE &&
+                leftWidth != null && rightWidth != null &&
+                leftWidth >= COLUMN_CANDIDATE_ASYM_MIN_SIDE_WIDTH_PT &&
+                rightWidth >= COLUMN_CANDIDATE_ASYM_MIN_SIDE_WIDTH_PT
+        val weakerPeak = min(leftPeak, rightPeak)
+        val lowPeakCandidate = peakBalance >= COLUMN_CANDIDATE_LOW_PEAK_MIN_BALANCE &&
+            weakerPeak >= COLUMN_CANDIDATE_LOW_PEAK_MIN_WEAKER_PEAK &&
+            bothRowFraction >= COLUMN_CANDIDATE_LOW_PEAK_MIN_BOTH_ROWS_FRACTION &&
+            widthBalance >= COLUMN_CANDIDATE_MIN_WIDTH_BALANCE
+        return defaultCandidate || asymmetricSidebarCandidate || lowPeakCandidate
     }
 
     private fun buildTwoColumnGroups(
@@ -3063,12 +3142,12 @@ internal object PageHeightFitter {
         var current = blocks
         var height = initialHeight
 
-        // Drop trailing empty spacer paragraphs (no runs/images/borders) that
-        // contribute to overflow; they are layout artifacts and removing them
-        // preserves the real text spacing.
+        // Drop trailing empty or border/rule-only spacer blocks that contribute
+        // to overflow; they are layout artifacts and removing them preserves
+        // the real text spacing.
         while (current.size > 1 && height > usable) {
             val last = current.lastOrNull()
-            if (last !is DocxBlock.Paragraph || !isEmptySpacerParagraph(last.paragraph)) break
+            if (!isDroppableTrailingSpacer(last)) break
             val candidate = current.subList(0, current.size - 1).toList()
             val candidateHeight = estimateBlocksHeightTwips(candidate, width)
             if (candidateHeight >= height) break
@@ -3249,6 +3328,14 @@ internal object PageHeightFitter {
 
     private fun isEmptySpacerParagraph(paragraph: DocxParagraph): Boolean {
         return paragraph.runs.all { it.text.isEmpty() }
+    }
+
+    private fun isDroppableTrailingSpacer(block: DocxBlock?): Boolean {
+        return when (block) {
+            is DocxBlock.Rule -> true
+            is DocxBlock.Paragraph -> isEmptySpacerParagraph(block.paragraph)
+            else -> false
+        }
     }
 
     private fun estimateBlockHeightTwips(block: DocxBlock, widthTwips: Int): Double {

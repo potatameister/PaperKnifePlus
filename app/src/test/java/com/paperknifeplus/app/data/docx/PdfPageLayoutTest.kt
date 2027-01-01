@@ -2496,6 +2496,42 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun columnCandidateAcceptsAsymmetricSidebarSplit() {
+        val segments = ArrayList<PdfPageLayout.ColumnCandidateSegment>()
+        for (index in 0 until 12) {
+            val baseline = 100f + index * 12f
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(36f, 186f, baseline, 9f)
+            )
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(200f, 575f, baseline, 9f)
+            )
+        }
+        assertTrue(
+            "wide asymmetric sidebar/main split should be accepted",
+            PdfPageLayout.isValidColumnCandidate(198.5f, segments, 22, 14)
+        )
+    }
+
+    @Test
+    fun columnCandidateRejectsNarrowSingleColumnBodySplit() {
+        val segments = ArrayList<PdfPageLayout.ColumnCandidateSegment>()
+        for (index in 0 until 12) {
+            val baseline = 100f + index * 12f
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(166f, 420f, baseline, 9f)
+            )
+            segments.add(
+                PdfPageLayout.ColumnCandidateSegment(428f, 545f, baseline, 9f)
+            )
+        }
+        assertFalse(
+            "narrow right extent on a single-column body should be rejected",
+            PdfPageLayout.isValidColumnCandidate(424f, segments, 18, 10)
+        )
+    }
+
+    @Test
     fun smallRaisedBulletMarkerGetsPosition() {
         val words = listOf(
             word("\u2022", 54f, 57f, baseline = 96.0f, fontSize = 8f),
@@ -3248,6 +3284,41 @@ class PdfPageLayoutTest {
         assertEquals("trailing empty spacer should be dropped", 1, fitted.size)
         val paragraph = (fitted.single() as DocxBlock.Paragraph).paragraph
         assertEquals("Keep me", paragraphText(paragraph))
+        assertTrue(PageHeightFitter.estimateBlocksHeightTwips(fitted, 6000) <= usable)
+    }
+
+    @Test
+    fun pageHeightFitterDropsTrailingBorderOnlyRule() {
+        val content = flowParagraph("Keep me", lineTwips = 960)
+        val trailingRule = DocxBlock.Rule(
+            thicknessPt = 0.5f,
+            spaceBeforeTwips = 200
+        )
+        val blocks = listOf<DocxBlock>(content, trailingRule)
+        val usable = 1000
+        val beforeHeight = PageHeightFitter.estimateBlocksHeightTwips(blocks, 6000)
+        assertTrue("precondition overflow: $beforeHeight", beforeHeight - usable > 40)
+
+        val fitted = PageHeightFitter.fitBlocksToPageHeight(blocks, usable, 6000)
+        assertEquals("trailing border-only rule should be dropped", 1, fitted.size)
+        val paragraph = (fitted.single() as DocxBlock.Paragraph).paragraph
+        assertEquals("Keep me", paragraphText(paragraph))
+        assertTrue(PageHeightFitter.estimateBlocksHeightTwips(fitted, 6000) <= usable)
+    }
+
+    @Test
+    fun pageHeightFitterTrimsRuleOnlySpacerSpaceBefore() {
+        val spacer = DocxBlock.Rule(
+            thicknessPt = 0.5f,
+            spaceBeforeTwips = 300
+        )
+        val content = flowParagraph("Keep me", lineTwips = 960)
+        val blocks = listOf<DocxBlock>(spacer, content)
+        val usable = 1000
+        val fitted = PageHeightFitter.fitBlocksToPageHeight(blocks, usable, 6000)
+        assertEquals(2, fitted.size)
+        val fittedRule = fitted.first() as DocxBlock.Rule
+        assertEquals("rule-only spacer spaceBefore should be trimmed", 0, fittedRule.spaceBeforeTwips)
         assertTrue(PageHeightFitter.estimateBlocksHeightTwips(fitted, 6000) <= usable)
     }
 

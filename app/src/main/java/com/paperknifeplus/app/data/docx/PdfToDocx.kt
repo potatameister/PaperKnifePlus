@@ -78,6 +78,15 @@ object PdfToDocx {
     private const val MIN_SIDE_MARGIN_TWIPS = 360
     private const val PAGE_BOUNDS_EPSILON_PT = 3f
     private const val FORM_CLIP_EPSILON_PT = 0.5f
+    private const val SLIDE_PAGE_ASPECT_THRESHOLD = 1.3f
+    private const val SLIDE_FIT_SAFETY_TWIPS = 450
+    private const val ANCHOR_LARGE_HEIGHT_FRACTION = 0.25f
+    private const val ANCHOR_LARGE_WIDTH_FRACTION = 0.25f
+    private const val ANCHOR_WIDE_BOTTOM_WIDTH_FRACTION = 0.75f
+    private const val ANCHOR_WIDE_BOTTOM_TOP_FRACTION = 0.6f
+    private const val ANCHOR_SIDE_EDGE_TOLERANCE_PT = 1f
+    private const val ANCHOR_SIDE_MIN_OVERLAP_PT = 0.5f
+    private const val ANCHOR_SIDE_MIN_WORDS = 1
 
     private data class FurnitureLine(
         val words: List<PdfWord>,
@@ -344,15 +353,41 @@ object PdfToDocx {
                 }
             }
             val pageSetup = buildPageSetup(widthPt, heightPt, effectivePageMargins)
+            val slideLike = widthPt > SLIDE_PAGE_ASPECT_THRESHOLD * heightPt
+            val anchorSlideContent = slideLike && contentRegions.isNotEmpty()
+            val portraitCandidates = if (slideLike) {
+                emptyList()
+            } else {
+                contentRegions.filter { region ->
+                    val rect = toPdfRectBox(region.rect) ?: return@filter false
+                    shouldAnchorPortraitFigure(rect, widthPt, heightPt, pageWords)
+                }
+            }
+            val initialFigureBlocks = if (anchorSlideContent) emptyList() else figureBlocks
+            val initialExclusions = if (anchorSlideContent) {
+                decorativeBoxes + contentRects
+            } else {
+                decorativeBoxes
+            }
             val textBlocks = extractBlocks(
                 pageWords,
                 widthPt,
                 heightPt,
-                figureBlocks,
+                initialFigureBlocks,
                 ruleBoxes,
-                decorativeBoxes
+                initialExclusions
             )
-            val blocks = if (figureRegions.isEmpty()) {
+            val slideAnchors = ArrayList<DocxBlock.Image>()
+            if (anchorSlideContent) {
+                for (region in contentRegions) {
+                    slideAnchors.add(anchoredBlockForRegion(region, fullSourceRect = true))
+                }
+            }
+            var blocks: List<DocxBlock>
+            var usedFigureBoxes = initialFigureBlocks
+            var usedExclusions = initialExclusions
+            var trailingAnchorBlocks: List<DocxBlock> = emptyList()
+            if (figureRegions.isEmpty()) {
                 val legacyImages = try {
                     extractImages(page, maxImageWidthEmu, maxImageHeightEmu)
                 } catch (o: OutOfMemoryError) {
@@ -361,17 +396,116 @@ object PdfToDocx {
                     emptyList<DocxImage>()
                 }
                 if (legacyImages.isEmpty()) {
-                    textBlocks
+                    blocks = textBlocks
+                } else if (slideLike) {
+                    val pageRect = RectF(0f, 0f, widthPt, heightPt)
+                    for (image in legacyImages) {
+                        slideAnchors.add(
+                            anchoredBlockForRegion(
+                                PdfFigureRegion(pageRect, image),
+                                fullSourceRect = true
+                            )
+                        )
+                    }
+                    blocks = textBlocks
                 } else {
-                    textBlocks + legacyImages.map { DocxBlock.Image(it) }
+                    blocks = textBlocks + legacyImages.map { DocxBlock.Image(it) }
                 }
             } else {
-                textBlocks
+                blocks = textBlocks
             }
             val pageNumberOccurrence = furniture.pages.getOrNull(pageIndex)?.pageNumber
             val blocksWithPageNumber = convertPageNumberToField(blocks, pageNumberOccurrence)
-            val anchoredBlocks = anchorSparsePageFigures(blocksWithPageNumber, contentRegions)
-            val normalizedBlocks = normalizeTableGridWidths(anchoredBlocks, pageSetup)
+            var anchoredBlocks: List<DocxBlock>
+            if (slideLike) {
+                anchoredBlocks = blocksWithPageNumber
+                trailingAnchorBlocks = slideAnchors
+                usedFigureBoxes = emptyList()
+                usedExclusions = decorativeBoxes + contentRects
+            } else {
+                val sparseAnchored = anchorSparsePageFigures(
+                    blocksWithPageNumber,
+                    contentRegions
+                )
+                if (sparseAnchored !== blocksWithPageNumber) {
+                    anchoredBlocks = sparseAnchored
+                } else if (portraitCandidates.isNotEmpty() &&
+                    !isPureColumnTablePage(blocksWithPageNumber)
+                ) {
+                    val candidateRects = portraitCandidates.mapNotNull {
+                        toPdfRectBox(it.rect)
+                    }
+                    val remainingFigureBlocks = figureBlocks.filter { box ->
+                        candidateRects.none { it == box.rect }
+                    }
+                    val rebuiltTextBlocks = extractBlocks(
+                        pageWords,
+                        widthPt,
+                        heightPt,
+                        remainingFigureBlocks,
+                        ruleBoxes,
+                        decorativeBoxes + contentRects
+                    )
+                    val rebuiltWithNumber = convertPageNumberToField(
+                        rebuiltTextBlocks,
+                        pageNumberOccurrence
+                    )
+                    trailingAnchorBlocks = portraitCandidates.map {
+                        anchoredBlockForRegion(it, fullSourceRect = true)
+                    }
+                    usedFigureBoxes = remainingFigureBlocks
+                    usedExclusions = decorativeBoxes + contentRects
+                    anchoredBlocks = rebuiltWithNumber
+                } else {
+                    anchoredBlocks = blocksWithPageNumber
+                }
+            }
+            val usableContentHeight = (pageSetup.pageHeightTwips -
+                pageSetup.margins.topTwips - pageSetup.margins.bottomTwips)
+                .coerceAtLeast(1)
+            val contentWidthTwips = (pageSetup.pageWidthTwips -
+                pageSetup.margins.leftTwips - pageSetup.margins.rightTwips)
+                .coerceAtLeast(1)
+            // Column-table pages may later relax their bottom margin and widen
+            // their columns, so judge the row against that final room.
+            val relaxedUsableHeight = (pageSetup.pageHeightTwips -
+                pageSetup.margins.topTwips - MIN_FITTED_BOTTOM_MARGIN_TWIPS)
+                .coerceAtLeast(usableContentHeight)
+            val canWidenColumns =
+                pageSetup.margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS >=
+                    MIN_SIDE_MARGIN_TWIPS &&
+                    pageSetup.margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS >=
+                    MIN_SIDE_MARGIN_TWIPS
+            if (trailingAnchorBlocks.isNotEmpty()) {
+                anchoredBlocks = anchoredBlocks + trailingAnchorBlocks
+            }
+            var normalizedBlocks = normalizeTableGridWidths(anchoredBlocks, pageSetup)
+            val guardWidensColumns =
+                hasReflowedColumnTable(normalizedBlocks) && canWidenColumns
+            if (hasOversizedColumnTableRow(
+                    normalizedBlocks,
+                    relaxedUsableHeight,
+                    contentWidthTwips,
+                    guardWidensColumns
+                )
+            ) {
+                val singleColumnText = extractBlocks(
+                    pageWords,
+                    widthPt,
+                    heightPt,
+                    usedFigureBoxes,
+                    ruleBoxes,
+                    usedExclusions,
+                    allowColumns = false
+                )
+                val numbered = convertPageNumberToField(singleColumnText, pageNumberOccurrence)
+                val fallbackBlocks = if (trailingAnchorBlocks.isEmpty()) {
+                    numbered
+                } else {
+                    numbered + trailingAnchorBlocks
+                }
+                normalizedBlocks = normalizeTableGridWidths(fallbackBlocks, pageSetup)
+            }
             val fittedBlocks = shrinkOversizedTableRows(normalizedBlocks, pageSetup)
             val docsSafeBlocks = convertTableExactLineSpacingForDocs(fittedBlocks)
             val roomyPageSetup = relaxBottomMarginForFixedTableRows(docsSafeBlocks, pageSetup)
@@ -416,9 +550,16 @@ object PdfToDocx {
                 setup.margins.topTwips - setup.margins.bottomTwips).coerceAtLeast(1)
             val contentWidth = (setup.pageWidthTwips -
                 setup.margins.leftTwips - setup.margins.rightTwips).coerceAtLeast(1)
+            val slideSafeUsable = if (
+                setup.pageWidthTwips > SLIDE_PAGE_ASPECT_THRESHOLD * setup.pageHeightTwips
+            ) {
+                (usableHeight - SLIDE_FIT_SAFETY_TWIPS).coerceAtLeast(1)
+            } else {
+                usableHeight
+            }
             val fitted = PageHeightFitter.fitBlocksToPageHeight(
                 page.blocks,
-                usableHeight,
+                slideSafeUsable,
                 contentWidth
             )
             if (fitted !== page.blocks) {
@@ -494,16 +635,26 @@ object PdfToDocx {
     ): List<DocxBlock> {
         val contentHeight = (pageSetup.pageHeightTwips -
             pageSetup.margins.topTwips - pageSetup.margins.bottomTwips).coerceAtLeast(1)
+        val contentWidth = (pageSetup.pageWidthTwips -
+            pageSetup.margins.leftTwips - pageSetup.margins.rightTwips).coerceAtLeast(1)
         val targetPageHeight = contentHeight.coerceAtLeast(1)
-        val pageHeight = estimateBlocksHeightTwips(blocks)
+        val accurateEstimator = hasAsymmetricColumnTable(blocks)
+        val pageHeight = if (accurateEstimator) {
+            PageHeightFitter.estimateBlocksHeightTwips(blocks, contentWidth)
+        } else {
+            estimateBlocksHeightTwips(blocks)
+        }
         if (pageHeight <= targetPageHeight) return blocks
 
         var tableHeight = 0
         for (block in blocks) {
             if (block !is DocxBlock.Table) continue
             for (row in block.rows) {
-                tableHeight += row.cells.maxOfOrNull {
-                    estimateCellHeightTwips(it.blocks)
+                tableHeight += row.cells.maxOfOrNull { cell ->
+                    estimateCellHeightForShrink(
+                        cell.blocks,
+                        if (accurateEstimator) cellWidthTwips(cell, contentWidth) else 0
+                    )
                 } ?: 0
             }
         }
@@ -519,15 +670,23 @@ object PdfToDocx {
                 continue
             }
             val newRows = block.rows.map { row ->
-                val rowHeight = row.cells.maxOfOrNull {
-                    estimateCellHeightTwips(it.blocks)
+                val rowHeight = row.cells.maxOfOrNull { cell ->
+                    estimateCellHeightForShrink(
+                        cell.blocks,
+                        if (accurateEstimator) cellWidthTwips(cell, contentWidth) else 0
+                    )
                 } ?: 0
                 val rowTarget = kotlin.math.floor(rowHeight.toDouble() * scale)
                     .toInt().coerceAtLeast(1)
                 val newCells = row.cells.map { cell ->
-                    val height = estimateCellHeightTwips(cell.blocks)
+                    val cellWidth = if (accurateEstimator) {
+                        cellWidthTwips(cell, contentWidth)
+                    } else {
+                        0
+                    }
+                    val height = estimateCellHeightForShrink(cell.blocks, cellWidth)
                     if (height > rowTarget) {
-                        val fitted = fitCellToTargetHeight(cell.blocks, rowTarget)
+                        val fitted = fitCellToTargetHeight(cell.blocks, rowTarget, cellWidth)
                         if (fitted !== cell.blocks) changed = true
                         cell.copy(blocks = fitted)
                     } else {
@@ -539,6 +698,28 @@ object PdfToDocx {
             result.add(block.copy(rows = newRows))
         }
         return if (changed) result else blocks
+    }
+
+    private fun hasAsymmetricColumnTable(blocks: List<DocxBlock>): Boolean {
+        return blocks.any { block ->
+            if (block !is DocxBlock.Table) return@any false
+            val grid = block.columnWidthsTwips
+            block.rows.size == 1 && grid.size == 3 && grid[1] > 0 &&
+                grid[0] != grid[2]
+        }
+    }
+
+    private fun cellWidthTwips(cell: DocxTableCell, fallbackWidth: Int): Int {
+        val width = cell.widthTwips
+        return if (width > 0) width else fallbackWidth.coerceAtLeast(1)
+    }
+
+    private fun estimateCellHeightForShrink(blocks: List<DocxBlock>, widthTwips: Int): Int {
+        return if (widthTwips > 0) {
+            PageHeightFitter.estimateBlocksHeightTwips(blocks, widthTwips)
+        } else {
+            estimateCellHeightTwips(blocks)
+        }
     }
 
     private fun estimateBlocksHeightTwips(blocks: List<DocxBlock>): Int {
@@ -668,15 +849,16 @@ object PdfToDocx {
 
     private fun fitCellToTargetHeight(
         blocks: List<DocxBlock>,
-        targetHeight: Int
+        targetHeight: Int,
+        cellWidthTwips: Int
     ): List<DocxBlock> {
-        val excess = estimateCellHeightTwips(blocks) - targetHeight
+        val excess = estimateCellHeightForShrink(blocks, cellWidthTwips) - targetHeight
         if (excess <= 0) return blocks
-        // Paragraph spacing is trimmed to zero before any line pitch is
-        // touched, so source gaps absorb small overflows instead of advancing
-        // line pitch.
-        var current = trimParagraphSpacing(blocks, excess)
-        var remaining = estimateCellHeightTwips(current) - targetHeight
+        // Paragraph or border/rule spacer spacing is trimmed to zero before
+        // any line pitch is touched, so source gaps absorb small overflows
+        // instead of advancing line pitch.
+        var current = trimParagraphSpacing(blocks, excess, cellWidthTwips > 0)
+        var remaining = estimateCellHeightForShrink(current, cellWidthTwips) - targetHeight
         if (remaining <= 0) return current
         var adjustableLines = 0
         for (block in current) {
@@ -728,12 +910,32 @@ object PdfToDocx {
         return if (changed) result else current
     }
 
-    private fun trimParagraphSpacing(blocks: List<DocxBlock>, amount: Int): List<DocxBlock> {
+    private fun trimParagraphSpacing(
+        blocks: List<DocxBlock>,
+        amount: Int,
+        trimRuleSpacers: Boolean = false
+    ): List<DocxBlock> {
         if (amount <= 0) return blocks
         var remaining = amount
         var changed = false
         val result = ArrayList<DocxBlock>(blocks.size)
         for (block in blocks) {
+            if (block is DocxBlock.Rule) {
+                if (!trimRuleSpacers || block.compact || remaining <= 0) {
+                    result.add(block)
+                    continue
+                }
+                val before = block.spaceBeforeTwips.coerceAtLeast(0)
+                if (before > 0) {
+                    val cut = minOf(before, remaining)
+                    remaining -= cut
+                    result.add(block.copy(spaceBeforeTwips = before - cut))
+                    changed = true
+                } else {
+                    result.add(block)
+                }
+                continue
+            }
             if (block !is DocxBlock.Paragraph) {
                 result.add(block)
                 continue
@@ -2439,7 +2641,8 @@ object PdfToDocx {
         pageHeightPt: Float,
         figures: List<PdfFigureBox>,
         rules: List<PdfRuleBox> = emptyList(),
-        exclusionRects: List<PdfRectBox> = emptyList()
+        exclusionRects: List<PdfRectBox> = emptyList(),
+        allowColumns: Boolean = true
     ): List<DocxBlock> {
         return PdfPageLayout.buildBlocks(
             words,
@@ -2448,8 +2651,77 @@ object PdfToDocx {
             pageHeightPt,
             rules,
             preserveColumns = true,
-            exclusionRects = exclusionRects
+            exclusionRects = exclusionRects,
+            allowColumns = allowColumns
         )
+    }
+
+    private fun shouldAnchorPortraitFigure(
+        rect: PdfRectBox,
+        pageWidthPt: Float,
+        pageHeightPt: Float,
+        words: List<PdfWord>
+    ): Boolean {
+        val width = rect.right - rect.left
+        val height = rect.bottom - rect.top
+        if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) {
+            return false
+        }
+        val large = height >= ANCHOR_LARGE_HEIGHT_FRACTION * pageHeightPt ||
+            width >= ANCHOR_LARGE_WIDTH_FRACTION * pageWidthPt
+        if (!large) return false
+        if (hasSideBySideWords(rect, words)) return true
+        return width >= ANCHOR_WIDE_BOTTOM_WIDTH_FRACTION * pageWidthPt &&
+            rect.top >= ANCHOR_WIDE_BOTTOM_TOP_FRACTION * pageHeightPt
+    }
+
+    private fun hasSideBySideWords(
+        rect: PdfRectBox,
+        words: List<PdfWord>
+    ): Boolean {
+        var sideWords = 0
+        for (word in words) {
+            val overlapTop = maxOf(word.topY, rect.top)
+            val overlapBottom = minOf(word.bottomY, rect.bottom)
+            if (overlapBottom - overlapTop < ANCHOR_SIDE_MIN_OVERLAP_PT) continue
+            if (word.rightPt <= rect.left + ANCHOR_SIDE_EDGE_TOLERANCE_PT ||
+                word.leftPt >= rect.right - ANCHOR_SIDE_EDGE_TOLERANCE_PT
+            ) {
+                sideWords++
+                if (sideWords >= ANCHOR_SIDE_MIN_WORDS) return true
+            }
+        }
+        return false
+    }
+
+    private fun isPureColumnTablePage(blocks: List<DocxBlock>): Boolean {
+        if (blocks.size != 1) return false
+        val table = blocks[0] as? DocxBlock.Table ?: return false
+        val grid = table.columnWidthsTwips
+        return table.rows.size == 1 && grid.size == 3 &&
+            grid[0] == grid[2] && grid[1] > 0
+    }
+
+    private fun hasOversizedColumnTableRow(
+        blocks: List<DocxBlock>,
+        usableHeightTwips: Int,
+        contentWidthTwips: Int,
+        widensColumns: Boolean
+    ): Boolean {
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) continue
+            val grid = block.columnWidthsTwips
+            if (block.rows.size != 1 || grid.size != 3 || grid[0] != grid[2] || grid[1] <= 0) {
+                continue
+            }
+            val candidateTable = if (widensColumns) widenColumnTable(block) else block
+            val tableHeight = PageHeightFitter.estimateBlocksHeightTwips(
+                listOf(candidateTable),
+                contentWidthTwips
+            )
+            if (tableHeight > usableHeightTwips) return true
+        }
+        return false
     }
 
     /**
