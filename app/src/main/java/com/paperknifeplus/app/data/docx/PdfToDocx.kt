@@ -59,7 +59,7 @@ object PdfToDocx {
     private const val FURNITURE_LINE_HEIGHT_FACTOR = 1.2f
     private const val FURNITURE_ASCENT_FACTOR = 0.8f * 1.107f
     private const val DIGITS_REGEX = "^[0-9]+$"
-    private const val TABLE_ROW_HEIGHT_SAFETY_TWIPS = 400
+    private const val TABLE_ROW_HEIGHT_SAFETY_TWIPS = 500
     private const val MIN_TABLE_LINE_SPACING_TWIPS = 160
 
     private data class FurnitureLine(
@@ -346,7 +346,8 @@ object PdfToDocx {
             val anchoredBlocks = anchorSparsePageFigures(blocksWithPageNumber, contentRegions)
             val normalizedBlocks = normalizeTableGridWidths(anchoredBlocks, pageSetup)
             val fittedBlocks = shrinkOversizedTableRows(normalizedBlocks, pageSetup)
-            pages.add(DocxPage(blocks = fittedBlocks, pageSetup = pageSetup))
+            val docsSafeBlocks = convertTableExactLineSpacingForDocs(fittedBlocks)
+            pages.add(DocxPage(blocks = docsSafeBlocks, pageSetup = pageSetup))
             pageDecoratives.add(decorativeRegions)
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
@@ -428,7 +429,82 @@ object PdfToDocx {
     ): List<DocxBlock> {
         val contentHeight = (pageSetup.pageHeightTwips -
             pageSetup.margins.topTwips - pageSetup.margins.bottomTwips).coerceAtLeast(1)
-        val targetHeight = (contentHeight - TABLE_ROW_HEIGHT_SAFETY_TWIPS).coerceAtLeast(1)
+        val targetPageHeight = (contentHeight - TABLE_ROW_HEIGHT_SAFETY_TWIPS).coerceAtLeast(1)
+        val pageHeight = estimateBlocksHeightTwips(blocks)
+        if (pageHeight <= targetPageHeight) return blocks
+
+        var tableHeight = 0
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) continue
+            for (row in block.rows) {
+                tableHeight += row.cells.maxOfOrNull {
+                    estimateCellHeightTwips(it.blocks)
+                } ?: 0
+            }
+        }
+        if (tableHeight <= 0) return blocks
+        val nonTableHeight = (pageHeight - tableHeight).coerceAtLeast(0)
+        val availableTableHeight = (targetPageHeight - nonTableHeight).coerceAtLeast(1)
+        val scale = availableTableHeight.toFloat() / tableHeight.toFloat()
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) {
+                result.add(block)
+                continue
+            }
+            val newRows = block.rows.map { row ->
+                val rowHeight = row.cells.maxOfOrNull {
+                    estimateCellHeightTwips(it.blocks)
+                } ?: 0
+                val rowTarget = kotlin.math.floor(rowHeight.toDouble() * scale)
+                    .toInt().coerceAtLeast(1)
+                val newCells = row.cells.map { cell ->
+                    val height = estimateCellHeightTwips(cell.blocks)
+                    if (height > rowTarget) {
+                        val fitted = fitCellToTargetHeight(cell.blocks, rowTarget)
+                        if (fitted !== cell.blocks) changed = true
+                        cell.copy(blocks = fitted)
+                    } else {
+                        cell
+                    }
+                }
+                row.copy(cells = newCells)
+            }
+            result.add(block.copy(rows = newRows))
+        }
+        return if (changed) result else blocks
+    }
+
+    private fun estimateBlocksHeightTwips(blocks: List<DocxBlock>): Int {
+        var total = 0
+        for (block in blocks) {
+            when (block) {
+                is DocxBlock.Table -> {
+                    for (row in block.rows) {
+                        total += row.cells.maxOfOrNull {
+                            estimateCellHeightTwips(it.blocks)
+                        } ?: 0
+                    }
+                }
+                is DocxBlock.Paragraph -> total += estimateParagraphHeightTwips(block.paragraph)
+                is DocxBlock.Image -> {
+                    total += (block.image.heightEmu / 635L).toInt().coerceAtLeast(1) +
+                        block.image.spaceBeforeTwips.coerceAtLeast(0)
+                }
+                is DocxBlock.Rule -> {
+                    val before = if (block.compact) 0 else block.spaceBeforeTwips.coerceAtLeast(0)
+                    total += before + 1
+                }
+                else -> Unit
+            }
+        }
+        return total
+    }
+
+    private fun convertTableExactLineSpacingForDocs(
+        blocks: List<DocxBlock>
+    ): List<DocxBlock> {
         var changed = false
         val result = ArrayList<DocxBlock>(blocks.size)
         for (block in blocks) {
@@ -438,44 +514,67 @@ object PdfToDocx {
             }
             val newRows = block.rows.map { row ->
                 val newCells = row.cells.map { cell ->
-                    val height = estimateCellHeightTwips(cell.blocks)
-                    if (height > targetHeight) {
-                        val fitted = fitCellToTargetHeight(cell.blocks, targetHeight)
-                        if (fitted !== cell.blocks) changed = true
-                        cell.copy(blocks = fitted)
+                    val newCellBlocks = cell.blocks.map { cellBlock ->
+                        if (cellBlock !is DocxBlock.Paragraph) return@map cellBlock
+                        val paragraph = cellBlock.paragraph
+                        if (paragraph.lineSpacingRule != DocxLineRule.EXACT ||
+                            paragraph.lineSpacingTwips <= 0
+                        ) {
+                            return@map cellBlock
+                        }
+                        val maxSize = paragraph.runs.mapNotNull { it.sizePt }
+                            .maxOrNull() ?: 11f
+                        val singleLineTwips = (maxSize * 23f).roundToInt()
+                            .coerceAtLeast(1)
+                        if (paragraph.lineSpacingTwips >= singleLineTwips) {
+                            return@map cellBlock
+                        }
+                        val autoLine = (paragraph.lineSpacingTwips * 240f /
+                            singleLineTwips.toFloat()).roundToInt().coerceIn(1, 2400)
+                        changed = true
+                        DocxBlock.Paragraph(
+                            paragraph.copy(
+                                lineSpacingTwips = autoLine,
+                                lineSpacingRule = DocxLineRule.AUTO
+                            )
+                        )
+                    }
+                    if (newCellBlocks !== cell.blocks) {
+                        cell.copy(blocks = newCellBlocks)
                     } else {
                         cell
                     }
                 }
                 row.copy(cells = newCells)
             }
-            result.add(if (newRows !== block.rows) block.copy(rows = newRows) else block)
+            result.add(block.copy(rows = newRows))
         }
         return if (changed) result else blocks
+    }
+
+    private fun estimateParagraphHeightTwips(paragraph: DocxParagraph): Int {
+        val lines = 1 + paragraph.runs.sumOf { run ->
+            run.text.count { it == '\n' }
+        }
+        val lineHeight = if (paragraph.lineSpacingTwips > 0 &&
+            paragraph.lineSpacingRule == DocxLineRule.EXACT
+        ) {
+            paragraph.lineSpacingTwips
+        } else {
+            val size = paragraph.runs.mapNotNull { it.sizePt }
+                .maxOrNull() ?: 11f
+            (size * 1.2f * 20f).roundToInt().coerceAtLeast(1)
+        }
+        return paragraph.spaceBeforeTwips.coerceAtLeast(0) +
+            paragraph.spaceAfterTwips.coerceAtLeast(0) +
+            lineHeight * lines
     }
 
     private fun estimateCellHeightTwips(blocks: List<DocxBlock>): Int {
         var total = 0
         for (block in blocks) {
             when (block) {
-                is DocxBlock.Paragraph -> {
-                    val paragraph = block.paragraph
-                    val lines = 1 + paragraph.runs.sumOf { run ->
-                        run.text.count { it == '\n' }
-                    }
-                    val lineHeight = if (paragraph.lineSpacingTwips > 0 &&
-                        paragraph.lineSpacingRule == DocxLineRule.EXACT
-                    ) {
-                        paragraph.lineSpacingTwips
-                    } else {
-                        val size = paragraph.runs.mapNotNull { it.sizePt }
-                            .maxOrNull() ?: 11f
-                        (size * 1.2f * 20f).roundToInt().coerceAtLeast(1)
-                    }
-                    total += paragraph.spaceBeforeTwips.coerceAtLeast(0) +
-                        paragraph.spaceAfterTwips.coerceAtLeast(0) +
-                        lineHeight * lines
-                }
+                is DocxBlock.Paragraph -> total += estimateParagraphHeightTwips(block.paragraph)
                 is DocxBlock.Image -> {
                     total += (block.image.heightEmu / 635L).toInt().coerceAtLeast(1) +
                         block.image.spaceBeforeTwips.coerceAtLeast(0)
