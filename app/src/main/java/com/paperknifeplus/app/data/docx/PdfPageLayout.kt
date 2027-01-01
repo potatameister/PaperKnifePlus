@@ -2870,3 +2870,109 @@ object PdfFurniture {
         return best
     }
 }
+
+/**
+ * Pure classification helpers shared by the PDF figure collector and tests.
+ * Keeps transparent/white background fills out of figure boxes and decides
+ * when a cluster is genuine artwork rather than a fill-only background panel.
+ */
+object PdfFigureRules {
+
+    const val FILL_ALPHA_EPSILON = 0.05f
+    const val WHITE_COLOR_THRESHOLD = 0.97f
+    const val MAX_FILL_PANEL_PAGE_FRACTION = 0.20f
+    const val MAX_WHITE_BACKPLATE_PAGE_FRACTION = 0.20f
+    const val MAX_NON_IMAGE_CLUSTER_PAGE_FRACTION = 0.35f
+    const val CLEAR_ARTWORK_MIN_BOXES = 8
+
+    fun isTransparentFill(alpha: Float): Boolean {
+        return !alpha.isFinite() || alpha <= FILL_ALPHA_EPSILON
+    }
+
+    fun isWhiteFill(components: FloatArray): Boolean {
+        if (components.isEmpty()) return false
+        val threshold = WHITE_COLOR_THRESHOLD
+        val blackThreshold = 1f - threshold
+        return when (components.size) {
+            1 -> components[0].isFinite() && components[0] >= threshold
+            3 -> components.all { it.isFinite() && it >= threshold }
+            4 -> components.all { it.isFinite() && it <= blackThreshold }
+            else -> false
+        }
+    }
+
+    fun shouldIgnoreFill(alpha: Float, components: FloatArray): Boolean {
+        return isTransparentFill(alpha) || isWhiteFill(components)
+    }
+
+    fun isArtworkPath(
+        stroked: Boolean,
+        hasCurve: Boolean,
+        hasDiagonal: Boolean,
+        segmentCount: Int
+    ): Boolean {
+        if (stroked) return true
+        if (hasCurve || hasDiagonal) return true
+        return segmentCount > 5
+    }
+
+    fun isSimpleFillRect(
+        stroked: Boolean,
+        hasCurve: Boolean,
+        hasDiagonal: Boolean,
+        segmentCount: Int,
+        pointCount: Int
+    ): Boolean {
+        if (stroked) return false
+        if (hasCurve || hasDiagonal) return false
+        return segmentCount <= 5 && pointCount <= 4
+    }
+
+    fun isFillOnlyCluster(hasImage: Boolean, hasArtwork: Boolean): Boolean {
+        return !hasImage && !hasArtwork
+    }
+
+    fun shouldDropTextForCluster(hasImage: Boolean, hasArtwork: Boolean): Boolean {
+        return hasImage || hasArtwork
+    }
+
+    fun isClearlyArtworkCluster(
+        boxCount: Int,
+        artworkBoxes: Int,
+        strokeBoxes: Int,
+        complexBoxes: Int
+    ): Boolean {
+        if (boxCount <= 0 || artworkBoxes < CLEAR_ARTWORK_MIN_BOXES) return false
+        if (artworkBoxes * 2 < boxCount) return false
+        if (strokeBoxes >= 2) return true
+        return complexBoxes >= CLEAR_ARTWORK_MIN_BOXES
+    }
+
+    fun isLargeSimpleFillPanel(area: Float, pageArea: Float): Boolean {
+        if (!area.isFinite() || !pageArea.isFinite() || pageArea <= 0f) return false
+        return area > pageArea * MAX_FILL_PANEL_PAGE_FRACTION
+    }
+
+    fun isLargeWhiteBackplate(area: Float, pageArea: Float): Boolean {
+        if (!area.isFinite() || !pageArea.isFinite() || pageArea <= 0f) return false
+        return area > pageArea * MAX_WHITE_BACKPLATE_PAGE_FRACTION
+    }
+
+    fun isOversizedNonImageCluster(
+        areaFraction: Float,
+        boxCount: Int,
+        artworkBoxes: Int,
+        strokeBoxes: Int,
+        complexBoxes: Int
+    ): Boolean {
+        if (!areaFraction.isFinite() || areaFraction <= MAX_NON_IMAGE_CLUSTER_PAGE_FRACTION) {
+            return false
+        }
+        return !isClearlyArtworkCluster(
+            boxCount,
+            artworkBoxes,
+            strokeBoxes,
+            complexBoxes
+        )
+    }
+}

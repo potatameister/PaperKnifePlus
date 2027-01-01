@@ -73,6 +73,7 @@ object PdfFigures {
     private const val MAX_BOX_PAGE_FRACTION = 0.85f
 
     private const val CLUSTER_GAP_PT = 6f
+    private const val SIMPLE_FILL_ATTACH_MARGIN_PT = 20f
     private const val SOLID_BOX_DIM_PT = 8f
     private const val MIN_CLUSTER_DIM_PT = 10f
     private const val MIN_CLUSTER_AREA_PT2 = 150f
@@ -100,7 +101,11 @@ object PdfFigures {
         val minY: Float,
         val maxX: Float,
         val maxY: Float,
-        val kind: BoxKind
+        val kind: BoxKind,
+        val artwork: Boolean = false,
+        val stroke: Boolean = false,
+        val complex: Boolean = false,
+        val white: Boolean = false
     )
 
     private data class Cluster(
@@ -108,8 +113,21 @@ object PdfFigures {
         val minY: Float,
         val maxX: Float,
         val maxY: Float,
+        val contentMinX: Float,
+        val contentMinY: Float,
+        val contentMaxX: Float,
+        val contentMaxY: Float,
+        val fillMinX: Float,
+        val fillMinY: Float,
+        val fillMaxX: Float,
+        val fillMaxY: Float,
         val hasImage: Boolean,
-        val hasSolidBox: Boolean
+        val hasArtwork: Boolean,
+        val hasSolidBox: Boolean,
+        val boxCount: Int,
+        val artworkBoxes: Int,
+        val strokeBoxes: Int,
+        val complexBoxes: Int
     )
 
     fun extract(
@@ -223,10 +241,10 @@ object PdfFigures {
         for (cluster in accepted) {
             try {
                 val displayRect = geometry.mapRect(
-                    cluster.minX,
-                    cluster.minY,
-                    cluster.maxX,
-                    cluster.maxY,
+                    cluster.contentMinX,
+                    cluster.contentMinY,
+                    cluster.contentMaxX,
+                    cluster.contentMaxY,
                     1f
                 )
                 if (displayRect.width() <= 0f || displayRect.height() <= 0f) continue
@@ -286,7 +304,7 @@ object PdfFigures {
     }
 
     private fun classifyRule(box: RawBox, geometry: PageGeometry): PdfRule? {
-        if (box.kind == BoxKind.IMAGE) return null
+        if (box.kind == BoxKind.IMAGE || box.white) return null
         if (!box.minX.isFinite() || !box.minY.isFinite() ||
             !box.maxX.isFinite() || !box.maxY.isFinite()
         ) {
@@ -465,9 +483,25 @@ object PdfFigures {
 
             val area = width * height
             if (!area.isFinite() || area > maxArea) continue
+            if (box.white && PdfFigureRules.isLargeWhiteBackplate(area, pageArea)) {
+                continue
+            }
+            if (!box.white && PdfFigureRules.isLargeSimpleFillPanel(area, pageArea) &&
+                box.kind != BoxKind.IMAGE && !box.artwork
+            ) {
+                continue
+            }
 
             if (result.size >= MAX_RAW_BOXES) break
-            result.add(RawBox(minX, minY, maxX, maxY, box.kind))
+            result.add(
+                RawBox(
+                    minX, minY, maxX, maxY, box.kind,
+                    artwork = box.artwork,
+                    stroke = box.stroke,
+                    complex = box.complex,
+                    white = box.white
+                )
+            )
         }
         return result
     }
@@ -477,14 +511,30 @@ object PdfFigures {
         for (box in boxes) {
             val width = box.maxX - box.minX
             val height = box.maxY - box.minY
+            val isImage = box.kind == BoxKind.IMAGE
+            val hasContent = isImage || box.artwork || box.white
+            val isSimpleFill = !isImage && !box.artwork && !box.white
             clusters.add(
                 Cluster(
                     minX = box.minX,
                     minY = box.minY,
                     maxX = box.maxX,
                     maxY = box.maxY,
-                    hasImage = box.kind == BoxKind.IMAGE,
-                    hasSolidBox = width >= SOLID_BOX_DIM_PT && height >= SOLID_BOX_DIM_PT
+                    contentMinX = if (hasContent) box.minX else Float.POSITIVE_INFINITY,
+                    contentMinY = if (hasContent) box.minY else Float.POSITIVE_INFINITY,
+                    contentMaxX = if (hasContent) box.maxX else Float.NEGATIVE_INFINITY,
+                    contentMaxY = if (hasContent) box.maxY else Float.NEGATIVE_INFINITY,
+                    fillMinX = if (isSimpleFill) box.minX else Float.POSITIVE_INFINITY,
+                    fillMinY = if (isSimpleFill) box.minY else Float.POSITIVE_INFINITY,
+                    fillMaxX = if (isSimpleFill) box.maxX else Float.NEGATIVE_INFINITY,
+                    fillMaxY = if (isSimpleFill) box.maxY else Float.NEGATIVE_INFINITY,
+                    hasImage = isImage,
+                    hasArtwork = box.artwork,
+                    hasSolidBox = width >= SOLID_BOX_DIM_PT && height >= SOLID_BOX_DIM_PT,
+                    boxCount = 1,
+                    artworkBoxes = if (box.artwork) 1 else 0,
+                    strokeBoxes = if (box.stroke) 1 else 0,
+                    complexBoxes = if (box.complex) 1 else 0
                 )
             )
         }
@@ -501,13 +551,70 @@ object PdfFigures {
                     val a = clusters[i]
                     val b = clusters[j]
                     if (overlapsWithGap(a, b, CLUSTER_GAP_PT)) {
+                        val aHas = a.contentMinX.isFinite() && a.contentMaxX.isFinite()
+                        val bHas = b.contentMinX.isFinite() && b.contentMaxX.isFinite()
+                        val contentMinX = when {
+                            aHas && bHas -> min(a.contentMinX, b.contentMinX)
+                            aHas -> a.contentMinX
+                            else -> b.contentMinX
+                        }
+                        val contentMinY = when {
+                            aHas && bHas -> min(a.contentMinY, b.contentMinY)
+                            aHas -> a.contentMinY
+                            else -> b.contentMinY
+                        }
+                        val contentMaxX = when {
+                            aHas && bHas -> max(a.contentMaxX, b.contentMaxX)
+                            aHas -> a.contentMaxX
+                            else -> b.contentMaxX
+                        }
+                        val contentMaxY = when {
+                            aHas && bHas -> max(a.contentMaxY, b.contentMaxY)
+                            aHas -> a.contentMaxY
+                            else -> b.contentMaxY
+                        }
+                        val aHasFill = a.fillMinX.isFinite() && a.fillMaxX.isFinite()
+                        val bHasFill = b.fillMinX.isFinite() && b.fillMaxX.isFinite()
+                        val fillMinX = when {
+                            aHasFill && bHasFill -> min(a.fillMinX, b.fillMinX)
+                            aHasFill -> a.fillMinX
+                            else -> b.fillMinX
+                        }
+                        val fillMinY = when {
+                            aHasFill && bHasFill -> min(a.fillMinY, b.fillMinY)
+                            aHasFill -> a.fillMinY
+                            else -> b.fillMinY
+                        }
+                        val fillMaxX = when {
+                            aHasFill && bHasFill -> max(a.fillMaxX, b.fillMaxX)
+                            aHasFill -> a.fillMaxX
+                            else -> b.fillMaxX
+                        }
+                        val fillMaxY = when {
+                            aHasFill && bHasFill -> max(a.fillMaxY, b.fillMaxY)
+                            aHasFill -> a.fillMaxY
+                            else -> b.fillMaxY
+                        }
                         clusters[i] = Cluster(
                             minX = min(a.minX, b.minX),
                             minY = min(a.minY, b.minY),
                             maxX = max(a.maxX, b.maxX),
                             maxY = max(a.maxY, b.maxY),
+                            contentMinX = contentMinX,
+                            contentMinY = contentMinY,
+                            contentMaxX = contentMaxX,
+                            contentMaxY = contentMaxY,
+                            fillMinX = fillMinX,
+                            fillMinY = fillMinY,
+                            fillMaxX = fillMaxX,
+                            fillMaxY = fillMaxY,
                             hasImage = a.hasImage || b.hasImage,
-                            hasSolidBox = a.hasSolidBox || b.hasSolidBox
+                            hasArtwork = a.hasArtwork || b.hasArtwork,
+                            hasSolidBox = a.hasSolidBox || b.hasSolidBox,
+                            boxCount = a.boxCount + b.boxCount,
+                            artworkBoxes = a.artworkBoxes + b.artworkBoxes,
+                            strokeBoxes = a.strokeBoxes + b.strokeBoxes,
+                            complexBoxes = a.complexBoxes + b.complexBoxes
                         )
                         clusters.removeAt(j)
                         changed = true
@@ -532,20 +639,65 @@ object PdfFigures {
         val accepted = ArrayList<Cluster>(clusters.size)
         val maxArea = pageArea * MAX_BOX_PAGE_FRACTION
         for (cluster in clusters) {
-            val width = cluster.maxX - cluster.minX
-            val height = cluster.maxY - cluster.minY
+            if (!cluster.contentMinX.isFinite() || !cluster.contentMinY.isFinite() ||
+                !cluster.contentMaxX.isFinite() || !cluster.contentMaxY.isFinite()
+            ) {
+                continue
+            }
+            if (PdfFigureRules.isFillOnlyCluster(cluster.hasImage, cluster.hasArtwork)) {
+                continue
+            }
+            if (!PdfFigureRules.shouldDropTextForCluster(cluster.hasImage, cluster.hasArtwork)) {
+                continue
+            }
+            var effMinX = cluster.contentMinX
+            var effMinY = cluster.contentMinY
+            var effMaxX = cluster.contentMaxX
+            var effMaxY = cluster.contentMaxY
+            val hasFill = cluster.fillMinX.isFinite() && cluster.fillMaxX.isFinite()
+            if (hasFill &&
+                cluster.fillMinX >= effMinX - SIMPLE_FILL_ATTACH_MARGIN_PT &&
+                cluster.fillMinY >= effMinY - SIMPLE_FILL_ATTACH_MARGIN_PT &&
+                cluster.fillMaxX <= effMaxX + SIMPLE_FILL_ATTACH_MARGIN_PT &&
+                cluster.fillMaxY <= effMaxY + SIMPLE_FILL_ATTACH_MARGIN_PT
+            ) {
+                effMinX = min(effMinX, cluster.fillMinX)
+                effMinY = min(effMinY, cluster.fillMinY)
+                effMaxX = max(effMaxX, cluster.fillMaxX)
+                effMaxY = max(effMaxY, cluster.fillMaxY)
+            }
+            val width = effMaxX - effMinX
+            val height = effMaxY - effMinY
             if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) continue
             if (isThinFilledBand(cluster.hasImage, width, height)) continue
-            if (!cluster.hasImage && !cluster.hasSolidBox) continue
             val area = width * height
             if (!area.isFinite() || area > maxArea) continue
             if (min(width, height) < MIN_CLUSTER_DIM_PT) continue
             if (area < MIN_CLUSTER_AREA_PT2) continue
-            accepted.add(cluster)
+            val areaFraction = area / pageArea
+            if (!cluster.hasImage && PdfFigureRules.isOversizedNonImageCluster(
+                    areaFraction,
+                    cluster.boxCount,
+                    cluster.artworkBoxes,
+                    cluster.strokeBoxes,
+                    cluster.complexBoxes
+                )
+            ) {
+                continue
+            }
+            accepted.add(
+                cluster.copy(
+                    contentMinX = effMinX,
+                    contentMinY = effMinY,
+                    contentMaxX = effMaxX,
+                    contentMaxY = effMaxY
+                )
+            )
         }
         if (accepted.size <= MAX_CLUSTERS_PER_PAGE) return accepted
         accepted.sortByDescending { cluster ->
-            (cluster.maxX - cluster.minX) * (cluster.maxY - cluster.minY)
+            (cluster.contentMaxX - cluster.contentMinX) *
+                (cluster.contentMaxY - cluster.contentMinY)
         }
         return accepted.take(MAX_CLUSTERS_PER_PAGE)
     }
@@ -665,9 +817,17 @@ object PdfFigures {
         private var pathMinY = 0f
         private var pathMaxX = 0f
         private var pathMaxY = 0f
+        private var pathSegments = 0
+        private var pathCurve = false
+        private var pathPointCount = 0
+        private var pathHasDiagonal = false
+        private var lastX = Float.NaN
+        private var lastY = Float.NaN
 
         override fun appendRectangle(p0: PointF, p1: PointF, p2: PointF, p3: PointF) {
             try {
+                pathSegments += 1
+                pathPointCount += 4
                 addPoint(p0.x, p0.y)
                 addPoint(p1.x, p1.y)
                 addPoint(p2.x, p2.y)
@@ -685,6 +845,7 @@ object PdfFigures {
 
         override fun drawImage(pdImage: PDImage) {
             try {
+                applyPendingClip()
                 val ctm = graphicsState.currentTransformationMatrix
                 val p0 = ctm.transformPoint(0f, 0f)
                 val p1 = ctm.transformPoint(1f, 0f)
@@ -718,6 +879,10 @@ object PdfFigures {
 
         override fun moveTo(x: Float, y: Float) {
             try {
+                pathSegments += 1
+                pathPointCount += 1
+                lastX = x
+                lastY = y
                 addPoint(x, y)
                 pendingPath.moveTo(x, y)
                 currentPoint = PointF(x, y)
@@ -728,6 +893,15 @@ object PdfFigures {
 
         override fun lineTo(x: Float, y: Float) {
             try {
+                pathSegments += 1
+                pathPointCount += 1
+                if (lastX.isFinite() && lastY.isFinite()) {
+                    val dx = kotlin.math.abs(x - lastX)
+                    val dy = kotlin.math.abs(y - lastY)
+                    if (dx > 0.01f && dy > 0.01f) pathHasDiagonal = true
+                }
+                lastX = x
+                lastY = y
                 addPoint(x, y)
                 pendingPath.lineTo(x, y)
                 currentPoint = PointF(x, y)
@@ -745,6 +919,11 @@ object PdfFigures {
             y3: Float
         ) {
             try {
+                pathCurve = true
+                pathSegments += 1
+                pathPointCount += 3
+                lastX = x3
+                lastY = y3
                 addPoint(x1, y1)
                 addPoint(x2, y2)
                 addPoint(x3, y3)
@@ -827,8 +1006,57 @@ object PdfFigures {
                     }
                 }
                 val clipped = intersectWithClip(minX, minY, maxX, maxY) ?: return
+                val state = graphicsState
+                val fillAlpha = try {
+                    state.getNonStrokeAlphaConstant().toFloat()
+                } catch (e: Exception) {
+                    1f
+                }
+                val fillComponents = try {
+                    state.nonStrokingColor.components
+                } catch (e: Exception) {
+                    floatArrayOf()
+                }
+                val fillAlphaVisible = !PdfFigureRules.isTransparentFill(fillAlpha)
+                val fillIsWhite = PdfFigureRules.isWhiteFill(fillComponents)
+                val strokeAlpha = try {
+                    state.getAlphaConstant().toFloat()
+                } catch (e: Exception) {
+                    1f
+                }
+                val strokeVisible = !PdfFigureRules.isTransparentFill(strokeAlpha)
+                val wantsFill = kind == BoxKind.FILL || kind == BoxKind.FILL_STROKE
+                val wantsStroke = kind == BoxKind.STROKE || kind == BoxKind.FILL_STROKE
+                val fillVisible = fillAlphaVisible && !fillIsWhite
+                val keepWhiteFill = wantsFill && kind == BoxKind.FILL &&
+                    fillAlphaVisible && fillIsWhite
+                val effectiveKind = when {
+                    wantsFill && fillVisible && wantsStroke && strokeVisible -> BoxKind.FILL_STROKE
+                    wantsFill && fillVisible -> BoxKind.FILL
+                    wantsStroke && strokeVisible -> BoxKind.STROKE
+                    keepWhiteFill -> BoxKind.FILL
+                    else -> return
+                }
                 if (boxes.size < MAX_RAW_BOXES) {
-                    boxes.add(RawBox(clipped[0], clipped[1], clipped[2], clipped[3], kind))
+                    val whiteFill = keepWhiteFill
+                    val strokedPath = effectiveKind == BoxKind.STROKE ||
+                        effectiveKind == BoxKind.FILL_STROKE
+                    val artwork = !whiteFill && PdfFigureRules.isArtworkPath(
+                        stroked = strokedPath,
+                        hasCurve = pathCurve,
+                        hasDiagonal = pathHasDiagonal,
+                        segmentCount = pathSegments
+                    )
+                    val complex = artwork && !strokedPath
+                    boxes.add(
+                        RawBox(
+                            clipped[0], clipped[1], clipped[2], clipped[3], effectiveKind,
+                            artwork = artwork,
+                            stroke = strokedPath,
+                            complex = complex,
+                            white = whiteFill
+                        )
+                    )
                 }
             } catch (o: OutOfMemoryError) {
                 // Skip this path box.
@@ -879,17 +1107,18 @@ object PdfFigures {
             if (right <= left || bottom <= top) return null
             try {
                 val region: Region = graphicsState.currentClippingPath
-                if (!region.isEmpty()) {
-                    val bounds = region.bounds
-                    if (bounds != null) {
-                        val width = bounds.width()
-                        val height = bounds.height()
-                        if (width > 0 && height > 0) {
-                            left = max(left, bounds.left.toFloat())
-                            top = max(top, bounds.top.toFloat())
-                            right = min(right, bounds.right.toFloat())
-                            bottom = min(bottom, bounds.bottom.toFloat())
-                        }
+                if (region.isEmpty()) return null
+                val bounds = region.bounds
+                if (bounds != null) {
+                    val width = bounds.width()
+                    val height = bounds.height()
+                    if (width > 0 && height > 0) {
+                        left = max(left, bounds.left.toFloat())
+                        top = max(top, bounds.top.toFloat())
+                        right = min(right, bounds.right.toFloat())
+                        bottom = min(bottom, bounds.bottom.toFloat())
+                    } else {
+                        return null
                     }
                 }
             } catch (e: Exception) {
@@ -910,6 +1139,12 @@ object PdfFigures {
             pathMinY = 0f
             pathMaxX = 0f
             pathMaxY = 0f
+            pathSegments = 0
+            pathCurve = false
+            pathPointCount = 0
+            pathHasDiagonal = false
+            lastX = Float.NaN
+            lastY = Float.NaN
             currentPoint = null
             try {
                 pendingPath.reset()

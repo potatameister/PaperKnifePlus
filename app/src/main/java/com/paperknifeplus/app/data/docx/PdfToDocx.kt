@@ -1000,16 +1000,16 @@ object PdfToDocx {
             if (pageIndex < sampleCount) {
                 val key = pageKey(pageWidthPt, pageHeightPt)
                 val sides = MarginPoints(
-                    leftPt = filteredBounds.leftPt,
-                    rightPt = pageWidthPt - filteredBounds.rightPt,
+                    leftPt = rawBounds.leftPt,
+                    rightPt = pageWidthPt - rawBounds.rightPt,
                     topPt = filteredBounds.topPt,
-                    bottomPt = pageHeightPt - filteredBounds.bottomPt
+                    bottomPt = pageHeightPt - rawBounds.bottomPt
                 )
                 samples.getOrPut(key) { ArrayList() }.add(sides)
             }
-            val horizontal = horizontalContentBounds(filteredWords, pageHeightPt)
-            val perPageLeft = horizontal?.first ?: filteredBounds.leftPt
-            val perPageRight = horizontal?.second ?: filteredBounds.rightPt
+            val horizontal = horizontalContentBounds(rawWords, pageHeightPt)
+            val perPageLeft = horizontal?.first ?: rawBounds.leftPt
+            val perPageRight = horizontal?.second ?: rawBounds.rightPt
             val perPageTop = calibratedTopMarginPt(
                 filteredWords,
                 pageHeightPt,
@@ -1019,7 +1019,7 @@ object PdfToDocx {
                 leftPt = perPageLeft,
                 rightPt = pageWidthPt - perPageRight,
                 topPt = perPageTop,
-                bottomPt = pageHeightPt - filteredBounds.bottomPt
+                bottomPt = pageHeightPt - rawBounds.bottomPt
             )
         }
         val result = LinkedHashMap<PageKey, DocxMargins>(samples.size)

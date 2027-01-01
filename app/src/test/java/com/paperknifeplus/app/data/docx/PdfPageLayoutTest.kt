@@ -2932,4 +2932,240 @@ class PdfPageLayoutTest {
             PdfFurniture.selectPageNumberSequence(candidates, 6, 16f).isEmpty()
         )
     }
+
+    @Test
+    fun fillWithZeroAlphaIsRejectedAsBackground() {
+        assertTrue(PdfFigureRules.isTransparentFill(0f))
+        assertTrue(PdfFigureRules.isTransparentFill(0.02f))
+        assertTrue(PdfFigureRules.shouldIgnoreFill(0f, floatArrayOf(0f, 0f, 0f)))
+        assertFalse(PdfFigureRules.isTransparentFill(1f))
+    }
+
+    @Test
+    fun fillWithWhiteRgbIsRejectedAsBackground() {
+        assertTrue(PdfFigureRules.isWhiteFill(floatArrayOf(1f, 1f, 1f)))
+        assertTrue(PdfFigureRules.isWhiteFill(floatArrayOf(0.99f, 0.98f, 1f)))
+        assertTrue(PdfFigureRules.shouldIgnoreFill(1f, floatArrayOf(1f, 1f, 1f)))
+        assertFalse(PdfFigureRules.isWhiteFill(floatArrayOf(0.2f, 0.4f, 0.8f)))
+    }
+
+    @Test
+    fun fillWithWhiteGrayOrCmykIsRejectedAsBackground() {
+        assertTrue(PdfFigureRules.isWhiteFill(floatArrayOf(1f)))
+        assertTrue(PdfFigureRules.isWhiteFill(floatArrayOf(0f, 0f, 0f, 0f)))
+        assertFalse(PdfFigureRules.isWhiteFill(floatArrayOf(0f, 0f, 0f, 1f)))
+        assertFalse(PdfFigureRules.shouldIgnoreFill(1f, floatArrayOf(0f)))
+    }
+
+    @Test
+    fun coloredOpaqueFillIsKeptForClassification() {
+        assertFalse(PdfFigureRules.shouldIgnoreFill(1f, floatArrayOf(0.1f, 0.5f, 0.9f)))
+        assertFalse(PdfFigureRules.shouldIgnoreFill(0.8f, floatArrayOf(0.5f)))
+    }
+
+    @Test
+    fun simpleAxisAlignedFillRectIsNotArtwork() {
+        assertFalse(PdfFigureRules.isArtworkPath(false, false, false, 4))
+        assertTrue(
+            PdfFigureRules.isSimpleFillRect(
+                stroked = false,
+                hasCurve = false,
+                hasDiagonal = false,
+                segmentCount = 4,
+                pointCount = 4
+            )
+        )
+    }
+
+    @Test
+    fun strokedOrComplexVectorPathIsArtwork() {
+        assertTrue(PdfFigureRules.isArtworkPath(true, false, false, 2))
+        assertTrue(PdfFigureRules.isArtworkPath(false, hasCurve = true, hasDiagonal = false, 2))
+        assertTrue(PdfFigureRules.isArtworkPath(false, hasCurve = false, hasDiagonal = true, 3))
+        assertTrue(PdfFigureRules.isArtworkPath(false, hasCurve = false, hasDiagonal = false, 9))
+        assertFalse(
+            PdfFigureRules.isSimpleFillRect(
+                stroked = false,
+                hasCurve = false,
+                hasDiagonal = true,
+                segmentCount = 4,
+                pointCount = 4
+            )
+        )
+    }
+
+    @Test
+    fun fillOnlyClusterIsRejectedRatherThanRendered() {
+        assertTrue(PdfFigureRules.isFillOnlyCluster(hasImage = false, hasArtwork = false))
+        assertFalse(PdfFigureRules.isFillOnlyCluster(hasImage = true, hasArtwork = false))
+        assertFalse(PdfFigureRules.isFillOnlyCluster(hasImage = false, hasArtwork = true))
+    }
+
+    @Test
+    fun fillOnlyClusterKeepsTextBecauseTextIsNotDroppedForIt() {
+        assertFalse(
+            PdfFigureRules.shouldDropTextForCluster(hasImage = false, hasArtwork = false)
+        )
+        val words = listOf(word("Body text kept", 72f, 220f, 120f))
+        val blocks = PdfPageLayout.buildBlocks(words, emptyList(), pageWidth, pageHeight)
+        val text = flattenBlocks(blocks).filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString(" ") { paragraphText(it.paragraph) }
+        assertTrue(text.contains("Body text kept"))
+    }
+
+    @Test
+    fun imageOrArtworkClusterDropsTextInsideFigure() {
+        assertTrue(PdfFigureRules.shouldDropTextForCluster(hasImage = true, hasArtwork = false))
+        assertTrue(PdfFigureRules.shouldDropTextForCluster(hasImage = false, hasArtwork = true))
+    }
+
+    @Test
+    fun largeSimpleFillPanelIsRejected() {
+        val pageArea = pageWidth * pageHeight
+        assertTrue(PdfFigureRules.isLargeSimpleFillPanel(pageArea * 0.3f, pageArea))
+        assertFalse(PdfFigureRules.isLargeSimpleFillPanel(pageArea * 0.05f, pageArea))
+        assertTrue(PdfFigureRules.isLargeWhiteBackplate(pageArea * 0.4f, pageArea))
+        assertFalse(PdfFigureRules.isLargeWhiteBackplate(pageArea * 0.1f, pageArea))
+    }
+
+    @Test
+    fun oversizedNonImageFillPanelClusterIsRejected() {
+        assertTrue(
+            PdfFigureRules.isOversizedNonImageCluster(
+                areaFraction = 0.62f,
+                boxCount = 2,
+                artworkBoxes = 0,
+                strokeBoxes = 0,
+                complexBoxes = 0
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isOversizedNonImageCluster(
+                areaFraction = 0.20f,
+                boxCount = 2,
+                artworkBoxes = 0,
+                strokeBoxes = 0,
+                complexBoxes = 0
+            )
+        )
+    }
+
+    @Test
+    fun largeClusterWithClearVectorArtworkIsKept() {
+        assertTrue(
+            PdfFigureRules.isClearlyArtworkCluster(
+                boxCount = 12,
+                artworkBoxes = 10,
+                strokeBoxes = 4,
+                complexBoxes = 6
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isOversizedNonImageCluster(
+                areaFraction = 0.5f,
+                boxCount = 12,
+                artworkBoxes = 10,
+                strokeBoxes = 4,
+                complexBoxes = 6
+            )
+        )
+    }
+
+    @Test
+    fun fillOnlyPanelClusterWithoutImageOrArtworkIsOversized() {
+        assertTrue(
+            PdfFigureRules.isOversizedNonImageCluster(
+                areaFraction = 0.5f,
+                boxCount = 10,
+                artworkBoxes = 0,
+                strokeBoxes = 0,
+                complexBoxes = 0
+            )
+        )
+    }
+
+    @Test
+    fun captionOutsideTightFigureBoundsIsNotSwallowed() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (200f * 12700f).toLong(),
+            heightEmu = (100f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 100f, top = 100f, right = 300f, bottom = 200f),
+            image = image
+        )
+        val words = listOf(
+            word("Figure label inside", 120f, 220f, 150f),
+            word("Figure 1. Caption below the figure", 100f, 320f, 230f)
+        )
+        val blocks = PdfPageLayout.buildBlocks(words, listOf(figure), pageWidth, pageHeight)
+        val text = flattenBlocks(blocks).filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString(" ") { paragraphText(it.paragraph) }
+        assertFalse("label inside real figure should be dropped", text.contains("inside"))
+        assertTrue("caption below figure must be kept", text.contains("Caption"))
+    }
+
+    @Test
+    fun captionInsideFigureBoundsIsDroppedForRealArtwork() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = (200f * 12700f).toLong(),
+            heightEmu = (100f * 12700f).toLong()
+        )
+        val figure = PdfFigureBox(
+            rect = PdfRectBox(left = 100f, top = 100f, right = 300f, bottom = 200f),
+            image = image
+        )
+        val words = listOf(word("X", 150f, 170f, 150f))
+        val blocks = PdfPageLayout.buildBlocks(words, listOf(figure), pageWidth, pageHeight)
+        val paragraphs = flattenBlocks(blocks).filterIsInstance<DocxBlock.Paragraph>()
+        assertTrue(
+            paragraphs.none { paragraphText(it.paragraph).contains("X") }
+        )
+    }
+
+    @Test
+    fun whiteFillOnlyFigureBoxTextIsKeptWhenNoArtworkExists() {
+        assertFalse(
+            PdfFigureRules.shouldDropTextForCluster(
+                hasImage = false,
+                hasArtwork = false
+            )
+        )
+        val words = listOf(word("Visible caption", 72f, 220f, 150f))
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            exclusionRects = emptyList()
+        )
+        val text = flattenBlocks(blocks).filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString(" ") { paragraphText(it.paragraph) }
+        assertTrue(text.contains("Visible caption"))
+    }
+
+    @Test
+    fun mixedClusterContentBoundsIgnoreBackgroundOnlyBoxes() {
+        assertFalse(
+            PdfFigureRules.isClearlyArtworkCluster(
+                boxCount = 2,
+                artworkBoxes = 1,
+                strokeBoxes = 1,
+                complexBoxes = 0
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isOversizedNonImageCluster(
+                areaFraction = 0.1f,
+                boxCount = 2,
+                artworkBoxes = 1,
+                strokeBoxes = 1,
+                complexBoxes = 0
+            )
+        )
+    }
 }
