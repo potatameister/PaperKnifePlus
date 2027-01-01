@@ -72,7 +72,21 @@ sealed class DocxBlock {
         val continuous: Boolean = true
     ) : DocxBlock()
     object ColumnBreak : DocxBlock()
+    data class Table(
+        val columnWidthsTwips: List<Int>,
+        val rows: List<DocxTableRow>
+    ) : DocxBlock()
 }
+
+data class DocxTableRow(
+    val cells: List<DocxTableCell>,
+    val pageBreakBefore: Boolean = false
+)
+
+data class DocxTableCell(
+    val blocks: List<DocxBlock>,
+    val widthTwips: Int = 0
+)
 
 data class DocxHeaderFooter(
     val paragraphs: List<DocxParagraph> = emptyList(),
@@ -195,6 +209,7 @@ object DocxWriter {
         data class Paragraph(val paragraph: DocxParagraph) : SectionAtom()
         data class Image(val image: DocxImage) : SectionAtom()
         data class Rule(val rule: DocxBlock.Rule) : SectionAtom()
+        data class Table(val table: DocxBlock.Table) : SectionAtom()
         object PageBreak : SectionAtom()
         object ColumnBreak : SectionAtom()
     }
@@ -222,22 +237,22 @@ object DocxWriter {
         var nextHeaderNumber = 1
         var nextFooterNumber = 1
 
+        val imageBlocks = ArrayList<DocxBlock.Image>()
         for (page in document.pages) {
-            for (block in page.blocks) {
-                if (block is DocxBlock.Image) {
-                    val image = block.image
-                    val extension = normalizeExtension(image.extension)
-                    images.add(
-                        ImageEntry(
-                            relId = "rId${nextRelId++}",
-                            documentPrId = nextDocPrId++,
-                            fileName = "image${nextImageNumber++}.$extension",
-                            extension = extension,
-                            image = image
-                        )
-                    )
-                }
-            }
+            collectImageBlocks(page.blocks, imageBlocks)
+        }
+        for (block in imageBlocks) {
+            val image = block.image
+            val extension = normalizeExtension(image.extension)
+            images.add(
+                ImageEntry(
+                    relId = "rId${nextRelId++}",
+                    documentPrId = nextDocPrId++,
+                    fileName = "image${nextImageNumber++}.$extension",
+                    extension = extension,
+                    image = image
+                )
+            )
         }
         val stylesRelId = "rId${nextRelId++}"
 
@@ -341,6 +356,22 @@ object DocxWriter {
 
         zip.finish()
         zip.flush()
+    }
+
+    private fun collectImageBlocks(blocks: List<DocxBlock>, out: MutableList<DocxBlock.Image>) {
+        for (block in blocks) {
+            when (block) {
+                is DocxBlock.Image -> out.add(block)
+                is DocxBlock.Table -> {
+                    for (row in block.rows) {
+                        for (cell in row.cells) {
+                            collectImageBlocks(cell.blocks, out)
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
     }
 
     private fun writeEntry(zip: ZipOutputStream, name: String, xml: String) {
@@ -526,6 +557,22 @@ object DocxWriter {
                             )
                             pendingPageBreak = false
                         }
+                        is SectionAtom.Table -> {
+                            emitted.add(
+                                buildTable(
+                                    atom.table,
+                                    pageBreakBefore = pendingPageBreak,
+                                    nextImage = { pbb ->
+                                        if (imageIndex < images.size) {
+                                            buildImageParagraph(images[imageIndex++], pbb)
+                                        } else {
+                                            null
+                                        }
+                                    }
+                                )
+                            )
+                            pendingPageBreak = false
+                        }
                         SectionAtom.PageBreak, SectionAtom.ColumnBreak -> Unit
                     }
                 }
@@ -537,7 +584,7 @@ object DocxWriter {
                         sectionType(sectionIndex, section),
                         parts
                     )
-                    if (emitted.isEmpty()) {
+                    if (emitted.isEmpty() || emitted.last().startsWith("<w:tbl>")) {
                         emitted.add("<w:p><w:pPr>" + sectPr + "</w:pPr></w:p>")
                     } else {
                         val lastIndex = emitted.lastIndex
@@ -607,6 +654,7 @@ object DocxWriter {
             }
             for (block in page.blocks) {
                 when (block) {
+                    is DocxBlock.Table -> appendTableAtom(current.atoms, block)
                     is DocxBlock.ColumnsStart -> {
                         if (current.atoms.isEmpty() &&
                             pageStartsWithNewSetup &&
@@ -655,6 +703,68 @@ object DocxWriter {
             sections.add(current)
         }
         return sections
+    }
+
+    private fun appendTableAtom(
+        atoms: MutableList<SectionAtom>,
+        table: DocxBlock.Table
+    ) {
+        if (atoms.size >= 2) {
+            val last = atoms[atoms.size - 1]
+            val previous = atoms[atoms.size - 2]
+            if (last is SectionAtom.PageBreak && previous is SectionAtom.Table &&
+                canMergeTables(previous.table, table)
+            ) {
+                mergeTableInto(atoms, atoms.size - 2, atoms.size - 1, table, true)
+                return
+            }
+        }
+        if (atoms.isNotEmpty()) {
+            val lastIndex = atoms.lastIndex
+            val last = atoms[lastIndex]
+            if (last is SectionAtom.Table && canMergeTables(last.table, table)) {
+                mergeTableInto(atoms, lastIndex, null, table, false)
+                return
+            }
+        }
+        atoms.add(SectionAtom.Table(table))
+    }
+
+    private fun mergeTableInto(
+        atoms: MutableList<SectionAtom>,
+        tableIndex: Int,
+        pageBreakIndex: Int?,
+        table: DocxBlock.Table,
+        pageBreakBeforeFirstRow: Boolean
+    ) {
+        val existing = (atoms[tableIndex] as SectionAtom.Table).table
+        val grid = existing.columnWidthsTwips
+        val incomingRows = table.rows.mapIndexed { rowIndex, row ->
+            val cells = row.cells.mapIndexed { cellIndex, cell ->
+                val width = grid.getOrNull(cellIndex)
+                if (width != null && cell.widthTwips != width) {
+                    cell.copy(widthTwips = width)
+                } else {
+                    cell
+                }
+            }
+            val rowPageBreak = row.pageBreakBefore ||
+                (pageBreakBeforeFirstRow && rowIndex == 0)
+            row.copy(cells = cells, pageBreakBefore = rowPageBreak)
+        }
+        atoms[tableIndex] = SectionAtom.Table(
+            existing.copy(rows = existing.rows + incomingRows)
+        )
+        if (pageBreakIndex != null) {
+            atoms.removeAt(pageBreakIndex)
+        }
+    }
+
+    private fun canMergeTables(first: DocxBlock.Table, second: DocxBlock.Table): Boolean {
+        if (first.columnWidthsTwips.size != second.columnWidthsTwips.size) return false
+        val firstCells = first.rows.firstOrNull()?.cells?.size
+        if (firstCells == null || firstCells != second.columnWidthsTwips.size) return false
+        return second.rows.all { it.cells.size == firstCells }
     }
 
     private fun sectionType(sectionIndex: Int, section: DocumentSection): String? {
@@ -887,6 +997,115 @@ object DocxWriter {
             append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
             append("</w:pPr></w:p>")
         }
+    }
+
+    private fun buildTable(
+        table: DocxBlock.Table,
+        pageBreakBefore: Boolean,
+        nextImage: (Boolean) -> String?
+    ): String {
+        if (table.rows.isEmpty()) return ""
+        val grid = table.columnWidthsTwips.map { it.coerceAtLeast(1) }
+        val totalWidth = grid.sum().coerceAtLeast(1)
+        return buildString {
+            append("<w:tbl>")
+            append("<w:tblPr>")
+            append("<w:tblW w:w=\"").append(totalWidth).append("\" w:type=\"dxa\"/>")
+            append("<w:tblInd w:w=\"0\" w:type=\"dxa\"/>")
+            append("<w:tblBorders>")
+            for (edge in listOf("top", "left", "bottom", "right", "insideH", "insideV")) {
+                append("<w:").append(edge).append(" w:val=\"nil\"/>")
+            }
+            append("</w:tblBorders>")
+            append("<w:tblLayout w:type=\"fixed\"/>")
+            append("<w:tblCellMar>")
+            for (edge in listOf("top", "left", "bottom", "right")) {
+                append("<w:").append(edge).append(" w:w=\"0\" w:type=\"dxa\"/>")
+            }
+            append("</w:tblCellMar>")
+            append("</w:tblPr>")
+            append("<w:tblGrid>")
+            for (width in grid) {
+                append("<w:gridCol w:w=\"").append(width).append("\"/>")
+            }
+            append("</w:tblGrid>")
+            for ((rowIndex, row) in table.rows.withIndex()) {
+                append("<w:tr>")
+                append("<w:trPr><w:cantSplit/></w:trPr>")
+                for ((cellIndex, cell) in row.cells.withIndex()) {
+                    val cellWidth = when {
+                        cell.widthTwips > 0 -> cell.widthTwips
+                        cellIndex < grid.size -> grid[cellIndex]
+                        else -> grid.lastOrNull() ?: 1
+                    }.coerceAtLeast(1)
+                    append("<w:tc>")
+                    append("<w:tcPr>")
+                    append("<w:tcW w:w=\"").append(cellWidth)
+                        .append("\" w:type=\"dxa\"/>")
+                    append("<w:vAlign w:val=\"top\"/>")
+                    append("</w:tcPr>")
+                    val rowPageBreak = row.pageBreakBefore ||
+                        (pageBreakBefore && rowIndex == 0)
+                    val cellPageBreak = rowPageBreak && cellIndex == 0
+                    append(buildTableCellContent(cell, cellPageBreak, nextImage))
+                    append("</w:tc>")
+                }
+                append("</w:tr>")
+            }
+            append("</w:tbl>")
+        }
+    }
+
+    private fun buildTableCellContent(
+        cell: DocxTableCell,
+        pageBreakBefore: Boolean,
+        nextImage: (Boolean) -> String?
+    ): String {
+        val xml = ArrayList<String>()
+        var pendingPageBreak = pageBreakBefore
+        for (block in cell.blocks) {
+            when (block) {
+                is DocxBlock.Paragraph -> {
+                    val paragraph = if (pendingPageBreak) {
+                        block.paragraph.copy(pageBreakBefore = true)
+                    } else {
+                        block.paragraph
+                    }
+                    pendingPageBreak = false
+                    xml.add(buildParagraph(paragraph))
+                }
+                is DocxBlock.Image -> {
+                    val imageXml = nextImage(pendingPageBreak)
+                    pendingPageBreak = false
+                    if (imageXml != null) xml.add(imageXml)
+                }
+                is DocxBlock.Rule -> {
+                    xml.add(buildRule(block, pageBreakBefore = pendingPageBreak))
+                    pendingPageBreak = false
+                }
+                is DocxBlock.Table -> {
+                    xml.add(
+                        buildTable(
+                            block,
+                            pageBreakBefore = pendingPageBreak,
+                            nextImage = nextImage
+                        )
+                    )
+                    pendingPageBreak = false
+                }
+                is DocxBlock.ColumnsStart, DocxBlock.ColumnBreak -> Unit
+            }
+        }
+        if (xml.isEmpty()) {
+            xml.add(
+                if (pendingPageBreak) {
+                    "<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>"
+                } else {
+                    "<w:p/>"
+                }
+            )
+        }
+        return xml.joinToString("")
     }
 
     private fun buildRun(run: DocxRun): String {

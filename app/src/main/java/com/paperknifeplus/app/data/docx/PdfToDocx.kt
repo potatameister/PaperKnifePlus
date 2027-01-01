@@ -342,7 +342,8 @@ object PdfToDocx {
             val pageNumberOccurrence = furniture.pages.getOrNull(pageIndex)?.pageNumber
             val blocksWithPageNumber = convertPageNumberToField(blocks, pageNumberOccurrence)
             val anchoredBlocks = anchorSparsePageFigures(blocksWithPageNumber, contentRegions)
-            pages.add(DocxPage(blocks = anchoredBlocks, pageSetup = pageSetup))
+            val normalizedBlocks = normalizeTableGridWidths(anchoredBlocks, pageSetup)
+            pages.add(DocxPage(blocks = normalizedBlocks, pageSetup = pageSetup))
             pageDecoratives.add(decorativeRegions)
             onProgress?.invoke(pageIndex + 1, pageCount)
         }
@@ -359,6 +360,63 @@ object PdfToDocx {
             landscape = landscape,
             margins = margins
         )
+    }
+
+    private fun normalizeTableGridWidths(
+        blocks: List<DocxBlock>,
+        pageSetup: DocxPageSetup
+    ): List<DocxBlock> {
+        val contentWidth = (pageSetup.pageWidthTwips -
+            pageSetup.margins.leftTwips - pageSetup.margins.rightTwips).coerceAtLeast(1)
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) {
+                result.add(block)
+                continue
+            }
+            val grid = block.columnWidthsTwips
+            if (grid.size != 3 || grid[0] != grid[2] || grid[1] <= 0) {
+                result.add(block)
+                continue
+            }
+            val currentTotal = grid[0] + grid[1] + grid[2]
+            if (abs(currentTotal - contentWidth) <= 2) {
+                result.add(block)
+                continue
+            }
+            val columnWidth = ((contentWidth - grid[1]) / 2).coerceAtLeast(1)
+            val newGrid = listOf(columnWidth, grid[1], columnWidth)
+            val newRows = block.rows.map { row ->
+                val cells = row.cells.mapIndexed { index, cell ->
+                    val width = newGrid.getOrNull(index) ?: cell.widthTwips
+                    val clampedBlocks = clampCellImageWidths(cell.blocks, width)
+                    cell.copy(blocks = clampedBlocks, widthTwips = width)
+                }
+                row.copy(cells = cells)
+            }
+            result.add(block.copy(columnWidthsTwips = newGrid, rows = newRows))
+            changed = true
+        }
+        return if (changed) result else blocks
+    }
+
+    private fun clampCellImageWidths(blocks: List<DocxBlock>, cellWidthTwips: Int): List<DocxBlock> {
+        val maxWidthEmu = cellWidthTwips.toLong() * 635L
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for (block in blocks) {
+            if (block is DocxBlock.Image && block.image.widthEmu > maxWidthEmu) {
+                val image = block.image
+                val scale = maxWidthEmu.toDouble() / image.widthEmu.toDouble()
+                val newHeight = (image.heightEmu.toDouble() * scale).toLong().coerceAtLeast(1L)
+                result.add(DocxBlock.Image(image.copy(widthEmu = maxWidthEmu, heightEmu = newHeight)))
+                changed = true
+            } else {
+                result.add(block)
+            }
+        }
+        return if (changed) result else blocks
     }
 
     private fun normalizePageColumns(pages: List<DocxPage>): List<DocxPage> {
@@ -1396,7 +1454,8 @@ object PdfToDocx {
         }
         val hasColumns = blocks.any { block ->
             (block is DocxBlock.ColumnsStart && block.columns.count > 1) ||
-                block is DocxBlock.ColumnBreak
+                block is DocxBlock.ColumnBreak ||
+                block is DocxBlock.Table
         }
         if (hasColumns || textChars > SPARSE_PAGE_MAX_TEXT_CHARS) return blocks
         val kept = blocks.filterNot { it is DocxBlock.Image }

@@ -806,23 +806,10 @@ object PdfPageLayout {
         fallbackPitchRatio: Float? = null
     ): List<DocxBlock> {
         val blocks = ArrayList<DocxBlock>()
-        var currentColumns: Int? = null
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
         val leftColumnRight = contentLeft + colWidthPt
         val rightColumnLeft = contentRight - colWidthPt
         var lastGroupSpan: ChunkSpan? = null
-
-        fun ensureColumns(count: Int) {
-            if (currentColumns == count) return
-            val twips = if (count == 2) spaceTwips else 720
-            blocks.add(
-                DocxBlock.ColumnsStart(
-                    columns = DocxColumns(count = count, spaceTwips = twips),
-                    continuous = true
-                )
-            )
-            currentColumns = count
-        }
 
         for (band in layout.bands.indices) {
             val incomingSpan = lastGroupSpan
@@ -847,24 +834,37 @@ object PdfPageLayout {
                 fallbackPitchRatio = fallbackPitchRatio
             )
             if (col0.blocks.isNotEmpty() || col1.blocks.isNotEmpty()) {
-                ensureColumns(2)
-                blocks.addAll(col0.blocks)
-                if (col1.blocks.isNotEmpty()) {
-                    blocks.add(DocxBlock.ColumnBreak)
+                val rightBlocks = if (col1.blocks.isNotEmpty()) {
                     val sourceLeadingTwips = sourceColumnLeadingTwips(
                         layout.bands[band][0],
                         layout.bands[band][1],
                         col0.blocks,
                         col1.blocks
                     )
-                    blocks.addAll(
-                        adjustRightColumnLeadingSpace(
-                            col0.blocks,
-                            col1.blocks,
-                            sourceLeadingTwips
-                        )
+                    adjustRightColumnLeadingSpace(
+                        col0.blocks,
+                        col1.blocks,
+                        sourceLeadingTwips
                     )
+                } else {
+                    emptyList()
                 }
+                val columnTwips = (colWidthPt * 20f).roundToInt().coerceAtLeast(1)
+                val gutterTwips = spaceTwips.coerceAtLeast(1)
+                val gridWidths = listOf(columnTwips, gutterTwips, columnTwips)
+                val row = DocxTableRow(
+                    cells = listOf(
+                        DocxTableCell(blocks = col0.blocks, widthTwips = gridWidths[0]),
+                        DocxTableCell(blocks = emptyList(), widthTwips = gridWidths[1]),
+                        DocxTableCell(blocks = rightBlocks, widthTwips = gridWidths[2])
+                    )
+                )
+                blocks.add(
+                    DocxBlock.Table(
+                        columnWidthsTwips = gridWidths,
+                        rows = listOf(row)
+                    )
+                )
                 lastGroupSpan = laterChunkSpan(col0.lastSpan, col1.lastSpan)
             }
             if (band < layout.spanItems.size) {
@@ -875,10 +875,9 @@ object PdfPageLayout {
                     pageWidthPt,
                     pageHeightPt,
                     lastGroupSpan,
-                    fallbackPitchRatio
+                    fallbackPitchRatio = fallbackPitchRatio
                 )
                 if (spanResult.blocks.isNotEmpty()) {
-                    ensureColumns(1)
                     blocks.addAll(spanResult.blocks)
                     lastGroupSpan = spanResult.lastSpan ?: lastGroupSpan
                 }
@@ -996,10 +995,38 @@ object PdfPageLayout {
                 neighborIndex += step
                 continue
             }
-            return neighbor is DocxBlock.Paragraph &&
-                isTabbedRowParagraph(neighbor.paragraph)
+            return isTabbedBlockBoundary(neighbor, step)
         }
         return false
+    }
+
+    private fun isTabbedBlockBoundary(block: DocxBlock, step: Int): Boolean {
+        return when (block) {
+            is DocxBlock.Paragraph -> isTabbedRowParagraph(block.paragraph)
+            is DocxBlock.Table -> {
+                val rows = if (step < 0) block.rows.asReversed() else block.rows
+                for (row in rows) {
+                    val cells = if (step < 0) row.cells.asReversed() else row.cells
+                    for (cell in cells) {
+                        val boundary = cellBoundaryBlock(cell.blocks, step)
+                        if (boundary != null) {
+                            return isTabbedBlockBoundary(boundary, step)
+                        }
+                    }
+                }
+                false
+            }
+            else -> false
+        }
+    }
+
+    private fun cellBoundaryBlock(blocks: List<DocxBlock>, step: Int): DocxBlock? {
+        val ordered = if (step < 0) blocks.asReversed() else blocks
+        for (block in ordered) {
+            if (block is DocxBlock.ColumnsStart || block is DocxBlock.ColumnBreak) continue
+            return block
+        }
+        return null
     }
 
     private fun isTabbedRowParagraph(paragraph: DocxParagraph): Boolean {

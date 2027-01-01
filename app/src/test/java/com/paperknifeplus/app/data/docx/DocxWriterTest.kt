@@ -2054,6 +2054,248 @@ class DocxWriterTest {
         assertTrue(posIndex > instrIndex && sizeIndex > posIndex)
     }
 
+    @Test
+    fun writesBorderlessFixedWidthTableWithNestedBlocks() {
+        val jpgBytes = byteArrayOf(
+            0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()
+        )
+        val table = DocxBlock.Table(
+            columnWidthsTwips = listOf(4800, 460, 4800),
+            rows = listOf(
+                DocxTableRow(
+                    cells = listOf(
+                        DocxTableCell(
+                            blocks = listOf(
+                                DocxBlock.Paragraph(
+                                    DocxParagraph(
+                                        runs = listOf(DocxRun(text = "Left cell")),
+                                        spaceBeforeTwips = 120
+                                    )
+                                ),
+                                DocxBlock.Image(
+                                    DocxImage(
+                                        bytes = jpgBytes,
+                                        extension = "jpg",
+                                        widthEmu = 914400L,
+                                        heightEmu = 457200L
+                                    )
+                                ),
+                                DocxBlock.Rule(thicknessPt = 0.5f)
+                            ),
+                            widthTwips = 4800
+                        ),
+                        DocxTableCell(blocks = emptyList(), widthTwips = 460),
+                        DocxTableCell(
+                            blocks = listOf(
+                                DocxBlock.Paragraph(
+                                    DocxParagraph(runs = listOf(DocxRun(text = "Right cell")))
+                                )
+                            ),
+                            widthTwips = 4800
+                        )
+                    )
+                )
+            )
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(blocks = listOf(table))
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        val parsed = parseXml(entries["word/document.xml"]!!)
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val tables = directChildren(body, "tbl")
+        assertEquals("expected one table", 1, tables.size)
+        val tbl = tables[0]
+        val tblPr = directChildren(tbl, "tblPr").single()
+        val tblW = directChildren(tblPr, "tblW").single()
+        assertEquals("10060", tblW.getAttributeNS(NS_W, "w"))
+        assertEquals("dxa", tblW.getAttributeNS(NS_W, "type"))
+        assertEquals("fixed", directChildren(tblPr, "tblLayout").single().getAttributeNS(NS_W, "type"))
+        val borders = directChildren(tblPr, "tblBorders").single()
+        for (edge in listOf("top", "left", "bottom", "right", "insideH", "insideV")) {
+            assertEquals(
+                "border $edge should be nil",
+                "nil",
+                directChildren(borders, edge).single().getAttributeNS(NS_W, "val")
+            )
+        }
+        val cellMar = directChildren(tblPr, "tblCellMar").single()
+        for (edge in listOf("top", "left", "bottom", "right")) {
+            val margin = directChildren(cellMar, edge).single()
+            assertEquals("cell margin $edge width", "0", margin.getAttributeNS(NS_W, "w"))
+            assertEquals("cell margin $edge type", "dxa", margin.getAttributeNS(NS_W, "type"))
+        }
+        val gridCols = directChildren(directChildren(tbl, "tblGrid").single(), "gridCol")
+        assertEquals(listOf("4800", "460", "4800"), gridCols.map { it.getAttributeNS(NS_W, "w") })
+        val rows = directChildren(tbl, "tr")
+        assertEquals(1, rows.size)
+        val trPr = directChildren(rows[0], "trPr").single()
+        assertEquals(1, directChildren(trPr, "cantSplit").size)
+        val cells = directChildren(rows[0], "tc")
+        assertEquals(3, cells.size)
+        val expectedWidths = listOf("4800", "460", "4800")
+        for ((index, tc) in cells.withIndex()) {
+            val tcPr = directChildren(tc, "tcPr").single()
+            val tcW = directChildren(tcPr, "tcW").single()
+            assertEquals(expectedWidths[index], tcW.getAttributeNS(NS_W, "w"))
+            assertEquals("dxa", tcW.getAttributeNS(NS_W, "type"))
+            assertEquals("top", directChildren(tcPr, "vAlign").single().getAttributeNS(NS_W, "val"))
+        }
+        assertTrue("left cell paragraph missing", documentXml.contains("Left cell"))
+        assertTrue("right cell paragraph missing", documentXml.contains("Right cell"))
+        assertTrue("nested image drawing missing", documentXml.contains("<w:drawing>"))
+        assertTrue("nested rule missing", documentXml.contains("<w:pBdr>"))
+        assertTrue("table paragraph spacing missing", documentXml.contains("w:before=\"120\""))
+        val relsXml = String(entries["word/_rels/document.xml.rels"]!!, Charsets.UTF_8)
+        assertTrue("nested table image relationship missing", relsXml.contains("media/image1.jpg"))
+        assertTrue("nested table media file missing", entries.containsKey("word/media/image1.jpg"))
+        assertFalse(documentXml.contains("w:type=\"column\""))
+    }
+
+    @Test
+    fun writesPageBreakBeforeOnFirstTableFirstCellParagraph() {
+        val table = DocxBlock.Table(
+            columnWidthsTwips = listOf(4800, 460, 4800),
+            rows = listOf(
+                DocxTableRow(
+                    cells = listOf(
+                        DocxTableCell(
+                            blocks = listOf(
+                                DocxBlock.Paragraph(
+                                    DocxParagraph(runs = listOf(DocxRun(text = "Left page two")))
+                                )
+                            ),
+                            widthTwips = 4800
+                        ),
+                        DocxTableCell(blocks = emptyList(), widthTwips = 460),
+                        DocxTableCell(
+                            blocks = listOf(
+                                DocxBlock.Paragraph(
+                                    DocxParagraph(runs = listOf(DocxRun(text = "Right page two")))
+                                )
+                            ),
+                            widthTwips = 4800
+                        )
+                    )
+                )
+            )
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Page one")))
+                        )
+                    )
+                ),
+                DocxPage(blocks = listOf(table))
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertEquals(
+            "expected one pageBreakBefore",
+            1,
+            Regex("<w:pageBreakBefore/>").findAll(documentXml).count()
+        )
+        assertTrue(
+            "first paragraph in first cell should carry pageBreakBefore",
+            Regex(
+                "<w:tc><w:tcPr>.*?</w:tcPr>" +
+                    "<w:p><w:pPr><w:pageBreakBefore/></w:pPr>" +
+                    "<w:r><w:t xml:space=\"preserve\">Left page two</w:t></w:r></w:p>"
+            ).containsMatchIn(documentXml)
+        )
+        val rightIndex = documentXml.indexOf("Right page two")
+        val rightParagraphStart = documentXml.lastIndexOf("<w:p>", rightIndex)
+        assertFalse(
+            "right cell paragraph should not carry pageBreakBefore",
+            documentXml.substring(rightParagraphStart, rightIndex).contains("<w:pageBreakBefore/>")
+        )
+        assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
+    }
+
+    @Test
+    fun mergesAdjacentPageTablesIntoRowsWithPageBreakBefore() {
+        fun pageTable(leftText: String): DocxBlock.Table {
+            return DocxBlock.Table(
+                columnWidthsTwips = listOf(4800, 460, 4800),
+                rows = listOf(
+                    DocxTableRow(
+                        cells = listOf(
+                            DocxTableCell(
+                                blocks = listOf(
+                                    DocxBlock.Paragraph(
+                                        DocxParagraph(runs = listOf(DocxRun(text = leftText)))
+                                    )
+                                ),
+                                widthTwips = 4800
+                            ),
+                            DocxTableCell(blocks = emptyList(), widthTwips = 460),
+                            DocxTableCell(
+                                blocks = listOf(
+                                    DocxBlock.Paragraph(
+                                        DocxParagraph(runs = listOf(DocxRun(text = "Right $leftText")))
+                                    )
+                                ),
+                                widthTwips = 4800
+                            )
+                        )
+                    )
+                )
+            )
+        }
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(blocks = listOf(pageTable("Page one"))),
+                DocxPage(blocks = listOf(pageTable("Page two")))
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertEquals("adjacent tables should merge into one", 1, Regex("<w:tbl>").findAll(documentXml).count())
+        assertEquals("merged table should contain two rows", 2, Regex("<w:tr>").findAll(documentXml).count())
+        assertEquals(
+            "second row should carry one pageBreakBefore",
+            1,
+            Regex("<w:pageBreakBefore/>").findAll(documentXml).count()
+        )
+        val firstIndex = documentXml.indexOf("Page one")
+        val firstParagraphStart = documentXml.lastIndexOf("<w:p>", firstIndex)
+        assertFalse(
+            "first row should not carry pageBreakBefore",
+            documentXml.substring(firstParagraphStart, firstIndex).contains("<w:pageBreakBefore/>")
+        )
+        val secondIndex = documentXml.indexOf("Page two")
+        val secondParagraphStart = documentXml.lastIndexOf("<w:p>", secondIndex)
+        assertTrue(
+            "second row first cell paragraph should carry pageBreakBefore",
+            documentXml.substring(secondParagraphStart, secondIndex).contains("<w:pageBreakBefore/>")
+        )
+        assertFalse(documentXml.contains("<w:br w:type=\"page\"/>"))
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)
