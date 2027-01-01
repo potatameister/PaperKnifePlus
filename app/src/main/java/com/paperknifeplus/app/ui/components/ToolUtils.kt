@@ -63,6 +63,15 @@ object PreferencesManager {
         return prefs.getString("default_author", "") ?: ""
     }
 
+    fun setToolsListView(context: Context, listView: Boolean) {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("tools_list_view", listView).apply()
+    }
+    fun getToolsListView(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
+        return prefs.getBoolean("tools_list_view", true)
+    }
+
     fun setTheme(context: Context, mode: Int) {
         val prefs = context.getSharedPreferences("pk_prefs", Context.MODE_PRIVATE)
         prefs.edit().putInt("theme_mode", mode).apply()

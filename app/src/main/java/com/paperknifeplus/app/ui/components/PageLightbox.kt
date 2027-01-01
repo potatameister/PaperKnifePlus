@@ -107,7 +107,7 @@ fun PageLightbox(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 pageSpacing = 16.dp,
-                beyondBoundsPageCount = 1,
+                beyondViewportPageCount = 1,
                 userScrollEnabled = !isCurrentPageZoomed && (bottomBar == null)
             ) { pageIndex ->
                 val request = remember(uri, pageIndex, password) { 
@@ -346,7 +346,7 @@ fun PageLightbox(
                     text = {
                         OutlinedTextField(
                             value = jumpPageInput,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) jumpPageInput = it },
+                            onValueChange = { jumpPageInput = it.filter { char -> char.isDigit() } },
                             label = { Text(stringResource(R.string.preview_page_number, totalCount)) },
                             singleLine = true,
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -407,6 +407,7 @@ fun PageLightbox(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(bottom = 12.dp)
                 ) {
                     bottomBar?.invoke(this, pagerState.currentPage)
@@ -418,6 +419,7 @@ fun PageLightbox(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
                         .padding(bottom = 36.dp)
                         .background(Color.Black.copy(0.5f), RoundedCornerShape(24.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),

@@ -289,7 +289,7 @@ fun RearrangeView(
                             Spacer(Modifier.height(12.dp))
                             OutlinedTextField(
                                 value = moveToInput,
-                                onValueChange = { if (it.all { c -> c.isDigit() }) moveToInput = it },
+                                onValueChange = { moveToInput = it.filter { c -> c.isDigit() } },
                                 label = { Text(stringResource(R.string.tool_rearrange_dialog_target, pageOrder.size)) },
                                 singleLine = true,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)

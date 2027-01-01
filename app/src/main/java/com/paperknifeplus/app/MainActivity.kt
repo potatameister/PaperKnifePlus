@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
                                     state = pagerState,
                                     modifier = Modifier.weight(1f),
                                     userScrollEnabled = currentTool == null,
-                                    beyondBoundsPageCount = 0
+                                    beyondViewportPageCount = 0
                                 ) { page ->
                                     when (mainScreens[page]) {
                                         "home" -> HomeView(
@@ -366,6 +366,8 @@ class MainActivity : ComponentActivity() {
                                         "pdf2img" -> PdfToImageView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "pdf2text" -> PdfToTextView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "pdf2zip" -> PdfToZipView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
+                                        "pdf2word" -> PdfToWordView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
+                                        "word2pdf" -> WordToPdfView(initialUri = toolInitialUri, onBack = { currentTool = null })
                                         "sign" -> SignView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "watermark" -> WatermarkView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })
                                         "page-numbers" -> PageNumbersView(initialUri = toolInitialUri, onBack = { currentTool = null }, onOpenPreview = { uri, name, count -> previewData = Triple(uri, name, count); currentTool = "ultra_preview" })

@@ -57,6 +57,7 @@ fun SettingsView(
     val isDarkBg = MaterialTheme.colorScheme.background == Color.Black
     
     var autoAuthor by remember { mutableStateOf(PreferencesManager.getDefaultAuthor(context)) }
+    LaunchedEffect(autoAuthor) { PreferencesManager.setDefaultAuthor(context, autoAuthor) }
     var currentTheme by remember { mutableIntStateOf(PreferencesManager.getTheme(context)) }
     var historyRetention by remember { mutableIntStateOf(PreferencesManager.getHistoryRetention(context)) }
     var currentLanguage by remember { mutableStateOf(PreferencesManager.getAppLanguage(context)) }
@@ -173,10 +174,7 @@ fun SettingsView(
                         Spacer(Modifier.height(12.dp))
                         TextField(
                             value = autoAuthor,
-                            onValueChange = { 
-                                autoAuthor = it
-                                PreferencesManager.setDefaultAuthor(context, it)
-                            },
+                            onValueChange = { autoAuthor = it },
                             placeholder = { Text(stringResource(R.string.settings_author_placeholder), fontSize = 14.sp) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = TextFieldDefaults.colors(

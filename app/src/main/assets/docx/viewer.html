@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PaperKnife DOCX Viewer</title>
+<style>
+html, body { margin: 0; padding: 0; background: #fff; }
+.docx-wrapper { background: #fff !important; padding: 0 !important; }
+@media print {
+  html, body { margin: 0 !important; padding: 0 !important; }
+  .docx-wrapper { background: #fff !important; padding: 0 !important; display: block !important; }
+  .docx-wrapper > section.docx { box-shadow: none !important; margin: 0 !important; page-break-after: always; break-after: page; }
+  .docx-wrapper > section.docx:last-child { page-break-after: auto; break-after: auto; }
+}
+</style>
+<script src="jszip.min.js"></script>
+<script src="docx-preview.min.js"></script>
+</head>
+<body>
+<div id="container"></div>
+<script>
+window.__chunks = [];
+window.__appendChunk = function (s) { window.__chunks.push(s); };
+window.__renderDocx = async function () {
+  try {
+    const b64 = window.__chunks.join(''); window.__chunks = [];
+    const bin = atob(b64); const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    const container = document.getElementById('container');
+    await docx.renderAsync(bytes.buffer, container, null, {
+      className: 'docx', inWrapper: true, breakPages: true,
+      ignoreLastRenderedPageBreak: false, hideWrapperOnPrint: true,
+      renderHeaders: true, renderFooters: true, renderFootnotes: true,
+      renderEndnotes: true, useBase64URL: true
+    });
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+    const imgs = Array.from(document.images || []);
+    await Promise.all(imgs.map(function (img) {
+      if (img.complete) return Promise.resolve();
+      return new Promise(function (res) { img.onload = res; img.onerror = res; });
+    }));
+    await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+    let w = 0, h = 0;
+    const section = container.querySelector('section.docx');
+    if (section) {
+      const st = section.style || {};
+      w = parseFloat(st.width || '0'); h = parseFloat(st.minHeight || st.height || '0');
+      if (!(w > 0) || !(h > 0)) {
+        const r = section.getBoundingClientRect(); const k = 72 / 96;
+        if (!(w > 0)) w = r.width * k;
+        if (!(h > 0)) h = r.height * k;
+      }
+    }
+    if (!(w > 0) || !(h > 0)) { w = 595.28; h = 841.89; }
+    const pages = Math.max(1, container.querySelectorAll('section.docx').length);
+    if (window.Android && Android.onRendered) Android.onRendered(w, h, pages);
+  } catch (e) {
+    if (window.Android && Android.onError) Android.onError('' + (e && e.message ? e.message : e));
+  }
+};
+</script>
+</body>
+</html>

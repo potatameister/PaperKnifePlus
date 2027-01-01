@@ -33,6 +33,10 @@ jobs:
         gradle-version: 9.3.1
         cache-disabled: true
 
+    - name: Run Unit Tests
+      run: |
+        ./gradlew testDebugUnitTest --stacktrace --no-daemon --console=plain
+
     - name: Build Release APK and AAB
       run: |
         ./gradlew clean assembleRelease bundleRelease --stacktrace --no-daemon --console=plain
