@@ -339,7 +339,9 @@ object PdfToDocx {
             } else {
                 textBlocks
             }
-            val anchoredBlocks = anchorSparsePageFigures(blocks, contentRegions)
+            val pageNumberOccurrence = furniture.pages.getOrNull(pageIndex)?.pageNumber
+            val blocksWithPageNumber = convertPageNumberToField(blocks, pageNumberOccurrence)
+            val anchoredBlocks = anchorSparsePageFigures(blocksWithPageNumber, contentRegions)
             pages.add(DocxPage(blocks = anchoredBlocks, pageSetup = pageSetup))
             pageDecoratives.add(decorativeRegions)
             onProgress?.invoke(pageIndex + 1, pageCount)
@@ -859,7 +861,7 @@ object PdfToDocx {
     ): List<PdfWord> {
         if (!furniture.detected) return words
         val pageFurniture = furniture.pages.getOrNull(pageIndex) ?: return words
-        val lines = pageFurniture.lines
+        val lines = listOfNotNull(pageFurniture.header, pageFurniture.footerText)
         if (lines.isEmpty()) return words
         return words.filterNot { word ->
             lines.any { line ->
@@ -960,6 +962,39 @@ object PdfToDocx {
         return DocxParagraph(runs = runs)
     }
 
+    private fun convertPageNumberToField(
+        blocks: List<DocxBlock>,
+        occurrence: FurnitureLine?
+    ): List<DocxBlock> {
+        if (occurrence == null) return blocks
+        val target = occurrence.normalized
+        if (target.isEmpty()) return blocks
+        var matchIndex = -1
+        for (index in blocks.indices.reversed()) {
+            val paragraph = (blocks[index] as? DocxBlock.Paragraph)?.paragraph ?: continue
+            val text = paragraph.runs.joinToString("") { it.text }
+            if (normalizeFurnitureText(text) == target) {
+                matchIndex = index
+                break
+            }
+        }
+        if (matchIndex < 0) return blocks
+        val paragraph = (blocks[matchIndex] as? DocxBlock.Paragraph)?.paragraph ?: return blocks
+        val styleRun = paragraph.runs.firstOrNull { it.text.isNotBlank() }
+            ?: paragraph.runs.firstOrNull()
+            ?: return blocks
+        val mergedText = paragraph.runs.joinToString("") { it.text }.trim()
+        val fieldRun = styleRun.copy(
+            text = mergedText,
+            fieldCode = " PAGE "
+        )
+        val updated = paragraph.copy(runs = listOf(fieldRun))
+        val result = ArrayList<DocxBlock>(blocks.size)
+        result.addAll(blocks)
+        result[matchIndex] = DocxBlock.Paragraph(updated)
+        return result
+    }
+
     private data class DecorativeCluster(
         val representative: PdfFigureRegion,
         val pages: MutableSet<Int>
@@ -1025,11 +1060,6 @@ object PdfToDocx {
                 (pageCount == 1 || pageNumberOccurrences.size * 2 >= pageCount)
             val includeFooterText = footerTextOccurrences.isNotEmpty() &&
                 (pageCount == 1 || footerTextOccurrences.size * 2 >= pageCount)
-            val pageNumberOccurrence = if (includePageNumber) {
-                pageNumberOccurrences.first().second
-            } else {
-                null
-            }
             val footerTextOccurrence = if (includeFooterText) {
                 footerTextOccurrences.first().second
             } else {
@@ -1037,96 +1067,7 @@ object PdfToDocx {
             }
             val footerParagraphs = ArrayList<DocxParagraph>()
             var footerLastLine: FurnitureLine? = null
-            if (pageNumberOccurrence != null && footerTextOccurrence != null) {
-                val pageNumberParagraph = buildFurnitureParagraph(
-                    pageNumberOccurrence,
-                    widthPt,
-                    heightPt,
-                    bodyLeftPt,
-                    forceRight = true,
-                    pageField = true
-                )
-                val footerTextParagraph = buildFurnitureParagraph(
-                    footerTextOccurrence,
-                    widthPt,
-                    heightPt,
-                    bodyLeftPt,
-                    forceRight = false,
-                    pageField = false
-                )
-                val raiseHalfPoints = (
-                    (footerTextOccurrence.baselineY - pageNumberOccurrence.baselineY) * 2f
-                    ).roundToInt().coerceAtLeast(0)
-                val indentTwips = (
-                    (footerTextOccurrence.leftPt - bodyLeftPt) * TWIPS_PER_POINT
-                    ).roundToInt().coerceAtLeast(0)
-                val contentWidthTwips = (
-                    setup.pageWidthTwips - setup.margins.leftTwips - setup.margins.rightTwips
-                    ).coerceAtLeast(1)
-                val footerStyleRun = footerTextParagraph.runs
-                    .firstOrNull { it.text.isNotBlank() }
-                    ?: footerTextParagraph.runs.firstOrNull()
-                    ?: DocxRun(text = "")
-                val runs = ArrayList<DocxRun>()
-                if (indentTwips > 0) {
-                    runs.add(
-                        footerStyleRun.copy(
-                            text = "\t",
-                            fieldCode = null,
-                            positionHalfPoints = null
-                        )
-                    )
-                }
-                for (run in footerTextParagraph.runs) {
-                    if (run.text.isNotEmpty()) {
-                        runs.add(run.copy(fieldCode = null, positionHalfPoints = null))
-                    }
-                }
-                runs.add(
-                    footerStyleRun.copy(
-                        text = "\t",
-                        fieldCode = null,
-                        positionHalfPoints = null
-                    )
-                )
-                for (run in pageNumberParagraph.runs) {
-                    if (run.text.isNotBlank() || run.fieldCode != null) {
-                        val existingPosition = run.positionHalfPoints ?: 0
-                        runs.add(
-                            run.copy(positionHalfPoints = existingPosition + raiseHalfPoints)
-                        )
-                    }
-                }
-                footerParagraphs.add(
-                    footerTextParagraph.copy(
-                        runs = runs,
-                        alignment = DocxAlignment.LEFT,
-                        indentLeftTwips = 0,
-                        firstLineIndentTwips = 0,
-                        tabStopsTwips = if (indentTwips > 0) listOf(indentTwips) else emptyList(),
-                        rightTabStopsTwips = listOf(contentWidthTwips),
-                        spaceBeforeTwips = 0,
-                        spaceAfterTwips = 0,
-                        lineSpacingTwips = footerTextParagraph.lineSpacingTwips,
-                        lineSpacingRule = DocxLineRule.EXACT,
-                        keepNext = false,
-                        keepLines = false
-                    )
-                )
-                footerLastLine = footerTextOccurrence
-            } else if (pageNumberOccurrence != null) {
-                footerParagraphs.add(
-                    buildFurnitureParagraph(
-                        pageNumberOccurrence,
-                        widthPt,
-                        heightPt,
-                        bodyLeftPt,
-                        forceRight = true,
-                        pageField = true
-                    )
-                )
-                footerLastLine = pageNumberOccurrence
-            } else if (footerTextOccurrence != null) {
+            if (footerTextOccurrence != null) {
                 footerParagraphs.add(
                     buildFurnitureParagraph(
                         footerTextOccurrence,
@@ -1209,7 +1150,9 @@ object PdfToDocx {
                     distanceTwips = headerDistanceTwips
                 )
             }
-            val footer = if (footerParagraphs.isEmpty() && footerImages.isEmpty()) {
+            val footer = if (
+                footerParagraphs.isEmpty() && footerImages.isEmpty() && pageNumberStart == null
+            ) {
                 null
             } else {
                 DocxHeaderFooter(
