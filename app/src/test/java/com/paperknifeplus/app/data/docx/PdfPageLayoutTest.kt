@@ -3416,6 +3416,64 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun gdTighteningCompactsEmptyTableCellsOnMultiTablePages() {
+        val grid = listOf(1200, 200, 1200)
+        val blankParagraph = DocxBlock.Paragraph(
+            DocxParagraph(
+                runs = emptyList(),
+                lineSpacingTwips = 253,
+                lineSpacingRule = DocxLineRule.EXACT
+            )
+        )
+        val tables = (0 until 4).map { index ->
+            DocxBlock.Table(
+                columnWidthsTwips = grid,
+                rows = listOf(
+                    DocxTableRow(
+                        cells = listOf(
+                            DocxTableCell(blocks = listOf(blankParagraph), widthTwips = 1200),
+                            DocxTableCell(blocks = emptyList(), widthTwips = 200),
+                            DocxTableCell(
+                                blocks = listOf(
+                                    DocxBlock.Paragraph(
+                                        DocxParagraph(
+                                            runs = listOf(
+                                                DocxRun(
+                                                    text = "Label $index",
+                                                    sizePt = 9f,
+                                                    fontFamily = "Times New Roman"
+                                                )
+                                            ),
+                                            lineSpacingTwips = 207,
+                                            lineSpacingRule = DocxLineRule.EXACT
+                                        )
+                                    )
+                                ),
+                                widthTwips = 1200
+                            )
+                        )
+                    )
+                )
+            )
+        }
+        val fitted = PageHeightFitter.tightenBlocksForGd(
+            tables,
+            usableHeightTwips = 1000,
+            contentWidthTwips = 2600,
+            triggerMarginTwips = 550,
+            targetMarginTwips = 800
+        )
+        val firstTable = fitted.first() as DocxBlock.Table
+        val firstCell = firstTable.rows.first().cells[0]
+        val compact = firstCell.blocks.single() as DocxBlock.Paragraph
+        assertEquals(1, compact.paragraph.lineSpacingTwips)
+        assertEquals(" ", paragraphText(compact.paragraph))
+        val middleCell = firstTable.rows.first().cells[1]
+        val middleCompact = middleCell.blocks.single() as DocxBlock.Paragraph
+        assertEquals(1, middleCompact.paragraph.lineSpacingTwips)
+    }
+
+    @Test
     fun sideBySideFigureCollapseAnchorsSharedBand() {
         val image1 = DocxImage(
             bytes = byteArrayOf(1),

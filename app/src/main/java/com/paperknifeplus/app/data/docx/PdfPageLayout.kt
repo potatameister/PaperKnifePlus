@@ -3974,6 +3974,8 @@ internal object PageHeightFitter {
             if (interior !== current) current = interior
             val reduced = reduceExactLinePitch(current, 1_000_000, width)
             if (reduced !== current) current = reduced
+            val compacted = compactEmptyTableCellParagraphs(current)
+            if (compacted !== current) current = compacted
             return current
         }
 
@@ -4002,6 +4004,66 @@ internal object PageHeightFitter {
             guard++
         }
         return current
+    }
+
+    private fun tinyGdTableCellParagraph(): DocxBlock.Paragraph {
+        return DocxBlock.Paragraph(
+            DocxParagraph(
+                runs = listOf(DocxRun(text = " ", sizePt = 1f)),
+                spaceBeforeTwips = 0,
+                spaceAfterTwips = 0,
+                lineSpacingTwips = 1,
+                lineSpacingRule = DocxLineRule.EXACT
+            )
+        )
+    }
+
+    private fun isBlankParagraph(block: DocxBlock): Boolean {
+        if (block !is DocxBlock.Paragraph) return false
+        return block.paragraph.runs.all { it.text.isBlank() }
+    }
+
+    private fun compactEmptyTableCellParagraphs(blocks: List<DocxBlock>): List<DocxBlock> {
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) {
+                result.add(block)
+                continue
+            }
+            var tableChanged = false
+            val newRows = block.rows.map { row ->
+                var rowChanged = false
+                val newCells = row.cells.map { cell ->
+                    val allBlank = cell.blocks.isEmpty() ||
+                        cell.blocks.all { isBlankParagraph(it) }
+                    if (!allBlank) {
+                        cell
+                    } else {
+                        val replacement = listOf(tinyGdTableCellParagraph())
+                        if (cell.blocks != replacement) {
+                            rowChanged = true
+                            cell.copy(blocks = replacement)
+                        } else {
+                            cell
+                        }
+                    }
+                }
+                if (rowChanged) {
+                    tableChanged = true
+                    row.copy(cells = newCells)
+                } else {
+                    row
+                }
+            }
+            if (tableChanged) {
+                changed = true
+                result.add(block.copy(rows = newRows))
+            } else {
+                result.add(block)
+            }
+        }
+        return if (changed) result else blocks
     }
 
     private fun hasMultipleSymmetricColumnTables(blocks: List<DocxBlock>): Boolean {
