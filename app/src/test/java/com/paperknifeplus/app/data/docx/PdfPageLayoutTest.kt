@@ -3323,6 +3323,87 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun gdTighteningTrimsSpacingBeforePitch() {
+        val blocks = listOf(
+            flowParagraph("A", lineTwips = 250, beforeTwips = 300, afterTwips = 0),
+            flowParagraph("B", lineTwips = 250, beforeTwips = 0, afterTwips = 0)
+        )
+        val usable = 900
+        val beforeHeight = PageHeightFitter.estimateBlocksHeightTwips(
+            blocks, 6000, ignoreStoredLines = true
+        )
+        assertTrue("precondition over trigger: $beforeHeight", beforeHeight == 800)
+        val fitted = PageHeightFitter.tightenBlocksForGd(
+            blocks, usable, 6000, triggerMarginTwips = 150, targetMarginTwips = 300
+        )
+        val fittedHeight = PageHeightFitter.estimateBlocksHeightTwips(
+            fitted, 6000, ignoreStoredLines = true
+        )
+        assertTrue("tightened page must fit target: $fittedHeight", fittedHeight <= usable - 300)
+        assertEquals(
+            "spacing should be consumed before pitch",
+            250,
+            (fitted[0] as DocxBlock.Paragraph).paragraph.lineSpacingTwips
+        )
+    }
+
+    @Test
+    fun gdTighteningReducesExactPitchToGdFloor() {
+        val blocks = (0 until 4).map {
+            flowParagraph("line $it", lineTwips = 260, sizePt = 10f)
+        }
+        val usable = 1000
+        val fitted = PageHeightFitter.tightenBlocksForGd(
+            blocks, usable, 6000, triggerMarginTwips = 150, targetMarginTwips = 200
+        )
+        val paragraphs = fitted.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        assertTrue(
+            "exact pitch should be reduced toward the 1.15x floor",
+            paragraphs.all { it.lineSpacingTwips in 230..259 }
+        )
+    }
+
+    @Test
+    fun sideBySideFigureCollapseAnchorsSharedBand() {
+        val image1 = DocxImage(
+            bytes = byteArrayOf(1),
+            extension = "jpg",
+            widthEmu = 1_905_000L,
+            heightEmu = 1_524_000L
+        )
+        val image2 = DocxImage(
+            bytes = byteArrayOf(2),
+            extension = "jpg",
+            widthEmu = 1_905_000L,
+            heightEmu = 1_524_000L
+        )
+        val figures = listOf(
+            PdfFigureBox(PdfRectBox(100f, 100f, 250f, 220f), image1),
+            PdfFigureBox(PdfRectBox(300f, 100f, 450f, 220f), image2)
+        )
+        val words = listOf(word("Caption", 100f, 180f, 300f))
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            figures,
+            600f,
+            800f,
+            collapseSideBySideFigures = true
+        )
+        val images = blocks.filterIsInstance<DocxBlock.Image>()
+        assertEquals(2, images.size)
+        assertTrue("collapsed figures should be anchored", images.all {
+            it.image.anchorXTwips != null && it.image.anchorYTwips != null
+        })
+        assertTrue(
+            "shared band should be reserved by a spacer paragraph",
+            blocks.filterIsInstance<DocxBlock.Paragraph>().any {
+                it.paragraph.runs.isEmpty() &&
+                    it.paragraph.lineSpacingTwips == 2400
+            }
+        )
+    }
+
+    @Test
     fun pageHeightFitterKeepsNonEmptyTrailingParagraph() {
         val content = flowParagraph("First", lineTwips = 400)
         val last = flowParagraph("Last", lineTwips = 800)

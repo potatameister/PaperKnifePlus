@@ -376,7 +376,8 @@ object PdfPageLayout {
         rules: List<PdfRuleBox> = emptyList(),
         preserveColumns: Boolean = false,
         exclusionRects: List<PdfRectBox> = emptyList(),
-        allowColumns: Boolean = true
+        allowColumns: Boolean = true,
+        collapseSideBySideFigures: Boolean = false
     ): List<DocxBlock> {
         val sanitizedWords = sanitizeWords(words)
         val sanitizedFigures = sanitizeFigureBoxes(figures)
@@ -411,7 +412,8 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt,
                 pageWidthPt,
-                ruleIndentBounds = null
+                ruleIndentBounds = null,
+                collapseSideBySideFigures = collapseSideBySideFigures
             ).blocks
             return if (preserveColumns && finalizedBlocks.isNotEmpty()) {
                 listOf(singleColumnStartBlock()) + finalizedBlocks
@@ -434,7 +436,8 @@ object PdfPageLayout {
                 contentRight,
                 pageWidthPt,
                 pageHeightPt,
-                pagePitchRatio
+                pagePitchRatio,
+                collapseSideBySideFigures
             )
             return if (preserveColumns && blocks.isNotEmpty()) {
                 listOf(singleColumnStartBlock()) + blocks
@@ -492,7 +495,8 @@ object PdfPageLayout {
         contentRight: Float,
         pageWidthPt: Float,
         pageHeightPt: Float,
-        fallbackPitchRatio: Float? = null
+        fallbackPitchRatio: Float? = null,
+        collapseSideBySideFigures: Boolean = false
     ): List<DocxBlock> {
         val items = ArrayList<FlowItem>(segments.size + figures.size + rules.size)
         for (segment in segments) items.add(FlowItem.Text(segment))
@@ -509,7 +513,8 @@ object PdfPageLayout {
             pageHeightPt,
             maxImageWidthPt,
             columnRightEdgePt = columnRightEdgePt,
-            fallbackPitchRatio = fallbackPitchRatio
+            fallbackPitchRatio = fallbackPitchRatio,
+            collapseSideBySideFigures = collapseSideBySideFigures
         ).blocks
     }
 
@@ -922,7 +927,8 @@ object PdfPageLayout {
         incomingSpan: ChunkSpan? = null,
         columnRightEdgePt: Float? = null,
         ruleIndentBounds: Pair<Float, Float>? = contentLeft to contentRight,
-        fallbackPitchRatio: Float? = null
+        fallbackPitchRatio: Float? = null,
+        collapseSideBySideFigures: Boolean = false
     ): FlowBuildResult {
         if (items.isEmpty()) return FlowBuildResult(emptyList(), null)
         val sorted = items.sortedWith(
@@ -961,7 +967,84 @@ object PdfPageLayout {
             emitChunk(chunkBlocks, textChunkSpan(lines))
         }
 
-        for (item in sorted) {
+        var itemIndex = 0
+        while (itemIndex < sorted.size) {
+            val item = sorted[itemIndex]
+            if (collapseSideBySideFigures &&
+                item is FlowItem.FigureItem &&
+                !isAnchoredImage(item.figure.image)
+            ) {
+                val group = ArrayList<FlowItem.FigureItem>()
+                group.add(item)
+                var groupTop = item.figure.rect.top
+                var groupBottom = item.figure.rect.bottom
+                var nextIndex = itemIndex + 1
+                while (nextIndex < sorted.size) {
+                    val next = sorted[nextIndex]
+                    if (next !is FlowItem.FigureItem ||
+                        isAnchoredImage(next.figure.image)
+                    ) {
+                        break
+                    }
+                    val nextRect = next.figure.rect
+                    val nextHeight = nextRect.bottom - nextRect.top
+                    val groupHeight = groupBottom - groupTop
+                    val overlap = min(groupBottom, nextRect.bottom) -
+                        max(groupTop, nextRect.top)
+                    val minHeight = min(groupHeight, nextHeight)
+                    val horizDisjoint = group.all { member ->
+                        val mr = member.figure.rect
+                        nextRect.left >= mr.right - 2f ||
+                            nextRect.right <= mr.left + 2f
+                    }
+                    if (minHeight <= 0f || overlap < 0.5f * minHeight ||
+                        !horizDisjoint
+                    ) {
+                        break
+                    }
+                    group.add(next)
+                    groupTop = min(groupTop, nextRect.top)
+                    groupBottom = max(groupBottom, nextRect.bottom)
+                    nextIndex++
+                }
+                if (group.size >= 2) {
+                    flushText()
+                    val bandHeightTwips = ((groupBottom - groupTop) * 20f)
+                        .roundToInt().coerceAtLeast(1)
+                    val spacer = DocxBlock.Paragraph(
+                        DocxParagraph(
+                            runs = emptyList(),
+                            lineSpacingTwips = bandHeightTwips,
+                            lineSpacingRule = DocxLineRule.EXACT
+                        )
+                    )
+                    val anchors = group.map { member ->
+                        val rect = member.figure.rect
+                        val image = member.figure.image
+                        val widthTwips = ((rect.right - rect.left) * 20f)
+                            .roundToInt().coerceAtLeast(1)
+                        val heightTwips = ((rect.bottom - rect.top) * 20f)
+                            .roundToInt().coerceAtLeast(1)
+                        DocxBlock.Image(
+                            image.copy(
+                                widthEmu = widthTwips.toLong() * 635L,
+                                heightEmu = heightTwips.toLong() * 635L,
+                                anchorXTwips = (rect.left * 20f).roundToInt(),
+                                anchorYTwips = (rect.top * 20f).roundToInt(),
+                                keepNext = false,
+                                spaceBeforeTwips = 0,
+                                indentLeftTwips = null
+                            )
+                        )
+                    }
+                    emitChunk(
+                        listOf(spacer) + anchors,
+                        ChunkSpan.Rect(groupTop, groupBottom)
+                    )
+                    itemIndex = nextIndex
+                    continue
+                }
+            }
             when (item) {
                 is FlowItem.Text -> pending.add(item.segment)
                 is FlowItem.FigureItem -> {
@@ -989,6 +1072,7 @@ object PdfPageLayout {
                     )
                 }
             }
+            itemIndex++
         }
         flushText()
         applyCaptionKeepNext(blocks)
@@ -1111,6 +1195,10 @@ object PdfPageLayout {
                 )
             }
         }
+    }
+
+    private fun isAnchoredImage(image: DocxImage): Boolean {
+        return image.anchorXTwips != null && image.anchorYTwips != null
     }
 
     private fun inlineFigureImage(figure: Figure, contentLeft: Float): DocxImage {
@@ -3118,12 +3206,13 @@ internal object PageHeightFitter {
 
     fun estimateBlocksHeightTwips(
         blocks: List<DocxBlock>,
-        contentWidthTwips: Int
+        contentWidthTwips: Int,
+        ignoreStoredLines: Boolean = false
     ): Int {
         val width = contentWidthTwips.coerceAtLeast(1)
         var total = 0.0
         for (block in blocks) {
-            total += estimateBlockHeightTwips(block, width)
+            total += estimateBlockHeightTwips(block, width, ignoreStoredLines)
         }
         return total.coerceAtLeast(0.0).roundToInt()
     }
@@ -3173,6 +3262,360 @@ internal object PageHeightFitter {
             if (capped !== current) current = capped
         }
         return current
+    }
+
+    /**
+     * Google Docs enforces slightly taller line metrics than LibreOffice and
+     * clamps line pitch to 1.15x the font size. Trim flexible spacing first,
+     * then interior table-cell spacing on table-heavy pages, and finally exact
+     * line pitch down to the same 1.15x floor so tight pages keep a safety
+     * margin in both renderers.
+     */
+    fun tightenBlocksForGd(
+        blocks: List<DocxBlock>,
+        usableHeightTwips: Int,
+        contentWidthTwips: Int,
+        triggerMarginTwips: Int,
+        targetMarginTwips: Int = triggerMarginTwips
+    ): List<DocxBlock> {
+        if (blocks.isEmpty() || triggerMarginTwips <= 0) return blocks
+        val usable = usableHeightTwips.coerceAtLeast(1)
+        val width = contentWidthTwips.coerceAtLeast(1)
+        val hasTable = blocks.any { it is DocxBlock.Table }
+        val effectiveTriggerMargin = if (hasTable) {
+            triggerMarginTwips
+        } else {
+            maxOf(triggerMarginTwips, targetMarginTwips)
+        }
+        val triggerTarget = (usable - effectiveTriggerMargin).coerceAtLeast(1)
+        val effectiveTargetMargin = if (hasTable) {
+            maxOf(triggerMarginTwips, targetMarginTwips) + 400
+        } else {
+            maxOf(triggerMarginTwips, targetMarginTwips)
+        }
+        val target = (usable - effectiveTargetMargin).coerceAtLeast(1)
+        var current = blocks
+        var height = estimateBlocksHeightTwips(current, width, ignoreStoredLines = true)
+        if (height - triggerTarget <= PAGE_FIT_TRIGGER_TWIPS) return blocks
+
+        val trimmed = trimFlexibleSpacing(current, height - target)
+        if (trimmed !== current) {
+            current = trimmed
+            height = estimateBlocksHeightTwips(current, width, ignoreStoredLines = true)
+        }
+        if (height <= target) return current
+
+        if (interiorSpacingTotal(current) > 1000) {
+            val interiorTrimmed = trimInteriorTableSpacing(current, height - target)
+            if (interiorTrimmed !== current) {
+                current = interiorTrimmed
+                height = estimateBlocksHeightTwips(current, width, ignoreStoredLines = true)
+            }
+        }
+        if (height <= target) return current
+
+        var guard = 0
+        while (height > target && guard < 40) {
+            val reduced = reduceExactLinePitch(current, height - target, width)
+            if (reduced === current) break
+            current = reduced
+            height = estimateBlocksHeightTwips(current, width, ignoreStoredLines = true)
+            guard++
+        }
+        return current
+    }
+
+    private data class InteriorSpacingCut(
+        val tableIndex: Int,
+        val rowIndex: Int,
+        val cellIndex: Int,
+        val blockIndex: Int,
+        val after: Boolean,
+        val amount: Int
+    )
+
+    private data class InteriorSpacingKey(
+        val tableIndex: Int,
+        val rowIndex: Int,
+        val cellIndex: Int,
+        val blockIndex: Int,
+        val after: Boolean
+    )
+
+    private fun collectInteriorSpacingCuts(blocks: List<DocxBlock>): List<InteriorSpacingCut> {
+        val cuts = ArrayList<InteriorSpacingCut>()
+        for ((tableIndex, block) in blocks.withIndex()) {
+            if (block !is DocxBlock.Table) continue
+            for ((rowIndex, row) in block.rows.withIndex()) {
+                for ((cellIndex, cell) in row.cells.withIndex()) {
+                    for ((blockIndex, cellBlock) in cell.blocks.withIndex()) {
+                        when (cellBlock) {
+                            is DocxBlock.Paragraph -> {
+                                val paragraph = cellBlock.paragraph
+                                val before = paragraph.spaceBeforeTwips.coerceAtLeast(0)
+                                val after = paragraph.spaceAfterTwips.coerceAtLeast(0)
+                                if (before > 0) cuts.add(
+                                    InteriorSpacingCut(
+                                        tableIndex, rowIndex, cellIndex, blockIndex,
+                                        after = false, amount = before
+                                    )
+                                )
+                                if (after > 0) cuts.add(
+                                    InteriorSpacingCut(
+                                        tableIndex, rowIndex, cellIndex, blockIndex,
+                                        after = true, amount = after
+                                    )
+                                )
+                            }
+                            is DocxBlock.Rule -> {
+                                val before = if (cellBlock.compact) {
+                                    0
+                                } else {
+                                    cellBlock.spaceBeforeTwips.coerceAtLeast(0)
+                                }
+                                if (before > 0) cuts.add(
+                                    InteriorSpacingCut(
+                                        tableIndex, rowIndex, cellIndex, blockIndex,
+                                        after = false, amount = before
+                                    )
+                                )
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+        return cuts
+    }
+
+    private fun interiorSpacingTotal(blocks: List<DocxBlock>): Int {
+        return collectInteriorSpacingCuts(blocks).sumOf { it.amount }
+    }
+
+    private fun trimInteriorTableSpacing(
+        blocks: List<DocxBlock>,
+        amount: Int
+    ): List<DocxBlock> {
+        if (amount <= 0) return blocks
+        val cuts = collectInteriorSpacingCuts(blocks)
+        if (cuts.isEmpty()) return blocks
+        val sorted = cuts.sortedWith(
+            compareByDescending<InteriorSpacingCut> { it.amount }
+                .thenBy { it.tableIndex }
+                .thenBy { it.rowIndex }
+                .thenBy { it.cellIndex }
+                .thenBy { it.blockIndex }
+        )
+        var remaining = amount
+        val applied = HashMap<InteriorSpacingKey, Int>()
+        for (cut in sorted) {
+            if (remaining <= 0) break
+            val take = minOf(cut.amount, remaining)
+            if (take <= 0) continue
+            applied[InteriorSpacingKey(
+                cut.tableIndex, cut.rowIndex, cut.cellIndex, cut.blockIndex, cut.after
+            )] = take
+            remaining -= take
+        }
+        if (applied.isEmpty()) return blocks
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for ((tableIndex, block) in blocks.withIndex()) {
+            if (block !is DocxBlock.Table) {
+                result.add(block)
+                continue
+            }
+            val newRows = block.rows.mapIndexed { rowIndex, row ->
+                val newCells = row.cells.mapIndexed { cellIndex, cell ->
+                    val newCellBlocks = cell.blocks.mapIndexed { blockIndex, cellBlock ->
+                        when (cellBlock) {
+                            is DocxBlock.Paragraph -> {
+                                val beforeCut = applied[InteriorSpacingKey(
+                                    tableIndex, rowIndex, cellIndex, blockIndex, false
+                                )] ?: 0
+                                val afterCut = applied[InteriorSpacingKey(
+                                    tableIndex, rowIndex, cellIndex, blockIndex, true
+                                )] ?: 0
+                                if (beforeCut == 0 && afterCut == 0) {
+                                    cellBlock
+                                } else {
+                                    val paragraph = cellBlock.paragraph
+                                    val newBefore = (paragraph.spaceBeforeTwips.coerceAtLeast(0) -
+                                        beforeCut).coerceAtLeast(0)
+                                    val newAfter = (paragraph.spaceAfterTwips.coerceAtLeast(0) -
+                                        afterCut).coerceAtLeast(0)
+                                    changed = true
+                                    DocxBlock.Paragraph(
+                                        paragraph.copy(
+                                            spaceBeforeTwips = newBefore,
+                                            spaceAfterTwips = newAfter
+                                        )
+                                    )
+                                }
+                            }
+                            is DocxBlock.Rule -> {
+                                val beforeCut = applied[InteriorSpacingKey(
+                                    tableIndex, rowIndex, cellIndex, blockIndex, false
+                                )] ?: 0
+                                if (beforeCut == 0) {
+                                    cellBlock
+                                } else {
+                                    changed = true
+                                    cellBlock.copy(
+                                        spaceBeforeTwips =
+                                            (cellBlock.spaceBeforeTwips.coerceAtLeast(0) -
+                                                beforeCut).coerceAtLeast(0)
+                                    )
+                                }
+                            }
+                            else -> cellBlock
+                        }
+                    }
+                    if (newCellBlocks === cell.blocks) cell else cell.copy(blocks = newCellBlocks)
+                }
+                if (newCells === row.cells) row else row.copy(cells = newCells)
+            }
+            result.add(if (newRows === block.rows) block else block.copy(rows = newRows))
+        }
+        return if (changed) result else blocks
+    }
+
+    private fun cellWidthForEstimate(
+        grid: List<Int>,
+        cell: DocxTableCell,
+        index: Int,
+        widthTwips: Int
+    ): Int {
+        return when {
+            cell.widthTwips > 0 -> cell.widthTwips
+            index < grid.size && grid[index] > 0 -> grid[index]
+            grid.isNotEmpty() -> maxOf(1, widthTwips / grid.size)
+            else -> widthTwips
+        }
+    }
+
+    private fun linePitchFloorTwips(paragraph: DocxParagraph): Int {
+        val maxFontSize = paragraph.runs.mapNotNull { it.sizePt }
+            .filter { it.isFinite() && it > 0f }
+            .maxOrNull() ?: DEFAULT_FONT_SIZE_PT
+        val gdFloor = (maxFontSize * 23f).roundToInt()
+        return maxOf(160, gdFloor)
+    }
+
+    private fun countAdjustableLines(blocks: List<DocxBlock>, widthTwips: Int): Int {
+        var total = 0
+        for (block in blocks) {
+            when (block) {
+                is DocxBlock.Paragraph -> {
+                    val paragraph = block.paragraph
+                    if (paragraph.lineSpacingRule == DocxLineRule.EXACT &&
+                        paragraph.lineSpacingTwips > linePitchFloorTwips(paragraph)
+                    ) {
+                        total += estimateWrappedLineCount(paragraph, widthTwips)
+                            .coerceAtLeast(1)
+                    }
+                }
+                is DocxBlock.Table -> {
+                    val grid = block.columnWidthsTwips
+                    for (row in block.rows) {
+                        for ((index, cell) in row.cells.withIndex()) {
+                            val cellWidth = cellWidthForEstimate(
+                                grid, cell, index, widthTwips
+                            )
+                            total += countAdjustableLines(cell.blocks, cellWidth)
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        return total
+    }
+
+    private fun reduceExactLinePitch(
+        blocks: List<DocxBlock>,
+        amount: Int,
+        widthTwips: Int
+    ): List<DocxBlock> {
+        if (amount <= 0) return blocks
+        val adjustableLines = countAdjustableLines(blocks, widthTwips)
+        if (adjustableLines <= 0) return blocks
+        val perLine = ceil(amount.toDouble() / adjustableLines.toDouble())
+            .toInt().coerceAtLeast(1)
+        var changed = false
+
+        fun reduceList(list: List<DocxBlock>, width: Int): List<DocxBlock> {
+            var listChanged = false
+            val mapped = ArrayList<DocxBlock>(list.size)
+            for (block in list) {
+                when (block) {
+                    is DocxBlock.Paragraph -> {
+                        val paragraph = block.paragraph
+                        if (paragraph.lineSpacingRule == DocxLineRule.EXACT &&
+                            paragraph.lineSpacingTwips > 0
+                        ) {
+                            val floorTwips = linePitchFloorTwips(paragraph)
+                            val reduced = paragraph.lineSpacingTwips - perLine
+                            val newLine = if (reduced < floorTwips) {
+                                minOf(paragraph.lineSpacingTwips, floorTwips)
+                            } else {
+                                reduced
+                            }
+                            if (newLine != paragraph.lineSpacingTwips) {
+                                mapped.add(
+                                    DocxBlock.Paragraph(
+                                        paragraph.copy(lineSpacingTwips = newLine)
+                                    )
+                                )
+                                listChanged = true
+                            } else {
+                                mapped.add(block)
+                            }
+                        } else {
+                            mapped.add(block)
+                        }
+                    }
+                    is DocxBlock.Table -> {
+                        val grid = block.columnWidthsTwips
+                        var tableChanged = false
+                        val newRows = block.rows.map { row ->
+                            var rowChanged = false
+                            val newCells = row.cells.mapIndexed { index, cell ->
+                                val cellWidth = cellWidthForEstimate(
+                                    grid, cell, index, width
+                                )
+                                val newBlocks = reduceList(cell.blocks, cellWidth)
+                                if (newBlocks !== cell.blocks) {
+                                    rowChanged = true
+                                    cell.copy(blocks = newBlocks)
+                                } else {
+                                    cell
+                                }
+                            }
+                            if (rowChanged) {
+                                tableChanged = true
+                                row.copy(cells = newCells)
+                            } else {
+                                row
+                            }
+                        }
+                        if (tableChanged) {
+                            listChanged = true
+                            mapped.add(block.copy(rows = newRows))
+                        } else {
+                            mapped.add(block)
+                        }
+                    }
+                    else -> mapped.add(block)
+                }
+            }
+            return if (listChanged) mapped else list
+        }
+
+        val result = reduceList(blocks, widthTwips)
+        if (result !== blocks) changed = true
+        return if (changed) result else blocks
     }
 
     private fun trimFlexibleSpacing(
@@ -3338,15 +3781,21 @@ internal object PageHeightFitter {
         }
     }
 
-    private fun estimateBlockHeightTwips(block: DocxBlock, widthTwips: Int): Double {
+    private fun estimateBlockHeightTwips(
+        block: DocxBlock,
+        widthTwips: Int,
+        ignoreStoredLines: Boolean = false
+    ): Double {
         return when (block) {
-            is DocxBlock.Paragraph -> estimateParagraphHeightTwips(block.paragraph, widthTwips)
+            is DocxBlock.Paragraph -> estimateParagraphHeightTwips(
+                block.paragraph, widthTwips, ignoreStoredLines
+            )
             is DocxBlock.Image -> estimateImageHeightTwips(block.image)
             is DocxBlock.Rule -> {
                 val before = if (block.compact) 0 else block.spaceBeforeTwips.coerceAtLeast(0)
                 before + 1.0
             }
-            is DocxBlock.Table -> estimateTableHeightTwips(block, widthTwips)
+            is DocxBlock.Table -> estimateTableHeightTwips(block, widthTwips, ignoreStoredLines)
             is DocxBlock.ColumnsStart, DocxBlock.ColumnBreak -> 0.0
         }
     }
@@ -3359,7 +3808,11 @@ internal object PageHeightFitter {
         return before + maxOf(height, DEFAULT_IMAGE_LINE_PITCH_TWIPS.toDouble())
     }
 
-    private fun estimateTableHeightTwips(table: DocxBlock.Table, widthTwips: Int): Double {
+    private fun estimateTableHeightTwips(
+        table: DocxBlock.Table,
+        widthTwips: Int,
+        ignoreStoredLines: Boolean = false
+    ): Double {
         val grid = table.columnWidthsTwips
         var total = 0.0
         for (row in table.rows) {
@@ -3373,7 +3826,9 @@ internal object PageHeightFitter {
                 }
                 var cellHeight = 0.0
                 for (cellBlock in cell.blocks) {
-                    cellHeight += estimateBlockHeightTwips(cellBlock, cellWidth)
+                    cellHeight += estimateBlockHeightTwips(
+                        cellBlock, cellWidth, ignoreStoredLines
+                    )
                 }
                 if (cellHeight > rowHeight) rowHeight = cellHeight
             }
@@ -3384,7 +3839,8 @@ internal object PageHeightFitter {
 
     private fun estimateParagraphHeightTwips(
         paragraph: DocxParagraph,
-        widthTwips: Int
+        widthTwips: Int,
+        ignoreStoredLines: Boolean = false
     ): Double {
         val runs = paragraph.runs
         val maxFontSize = runs.mapNotNull { it.sizePt }
@@ -3398,7 +3854,11 @@ internal object PageHeightFitter {
         }
         val computedLines = estimateWrappedLineCount(paragraph, widthTwips)
         val storedLines = paragraph.wrappedLineCount.coerceAtLeast(0)
-        val lines = maxOf(1, computedLines, storedLines)
+        val lines = if (ignoreStoredLines) {
+            maxOf(1, computedLines)
+        } else {
+            maxOf(1, computedLines, storedLines)
+        }
         return before + after + pitchTwips * lines
     }
 

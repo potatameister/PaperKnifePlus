@@ -542,12 +542,17 @@ object DocxWriter {
                 val sectionUsableHeightTwips = (section.pageSetup.pageHeightTwips -
                     section.pageSetup.margins.topTwips -
                     section.pageSetup.margins.bottomTwips).coerceAtLeast(1)
+                val slideSection = section.pageSetup.pageWidthTwips * 10 >
+                    section.pageSetup.pageHeightTwips * 13
                 val emitted = ArrayList<String>()
                 var previousAtomWasColumnBreak = false
-                for (atom in section.atoms) {
+                var atomIndex = 0
+                while (atomIndex < section.atoms.size) {
+                    val atom = section.atoms[atomIndex]
                     if (atom is SectionAtom.PageBreak) {
                         pendingPageBreak = true
                         previousAtomWasColumnBreak = false
+                        atomIndex++
                         continue
                     }
                     if (atom is SectionAtom.ColumnBreak) {
@@ -561,6 +566,7 @@ object DocxWriter {
                             emitted.add(COLUMN_BREAK_PARAGRAPH)
                         }
                         previousAtomWasColumnBreak = true
+                        atomIndex++
                         continue
                     }
                     previousAtomWasColumnBreak = false
@@ -575,7 +581,34 @@ object DocxWriter {
                             emitted.add(buildParagraph(paragraph))
                         }
                         is SectionAtom.Image -> {
-                            if (imageIndex < images.size) {
+                            if (slideSection &&
+                                isAnchoredImage(atom.image) &&
+                                imageIndex < images.size
+                            ) {
+                                val entries = ArrayList<ImageEntry>()
+                                var nextIndex = atomIndex
+                                while (nextIndex < section.atoms.size) {
+                                    val nextAtom = section.atoms[nextIndex]
+                                    if (nextAtom !is SectionAtom.Image ||
+                                        !isAnchoredImage(nextAtom.image) ||
+                                        imageIndex >= images.size
+                                    ) {
+                                        break
+                                    }
+                                    entries.add(images[imageIndex++])
+                                    nextIndex++
+                                }
+                                if (entries.isNotEmpty()) {
+                                    emitted.add(
+                                        buildAnchoredImageParagraph(
+                                            entries,
+                                            pageBreakBefore = pendingPageBreak
+                                        )
+                                    )
+                                    pendingPageBreak = false
+                                    atomIndex = nextIndex - 1
+                                }
+                            } else if (imageIndex < images.size) {
                                 emitted.add(
                                     buildImageParagraph(
                                         images[imageIndex++],
@@ -614,6 +647,7 @@ object DocxWriter {
                         }
                         SectionAtom.PageBreak, SectionAtom.ColumnBreak -> Unit
                     }
+                    atomIndex++
                 }
                 if (sectionIndex < lastSectionIndex) {
                     val sectPr = buildSectPr(
@@ -624,7 +658,7 @@ object DocxWriter {
                         emitPageNumberStart
                     )
                     if (emitted.isEmpty() || emitted.last().startsWith("<w:tbl>")) {
-                        emitted.add("<w:p><w:pPr>" + sectPr + "</w:pPr></w:p>")
+                        emitted.add(buildMinimalSectionParagraph(sectPr))
                     } else {
                         val lastIndex = emitted.lastIndex
                         emitted[lastIndex] = attachSectPr(emitted[lastIndex], sectPr)
@@ -1389,11 +1423,37 @@ object DocxWriter {
         }
     }
 
+    private fun isAnchoredImage(image: DocxImage): Boolean {
+        return image.anchorXTwips != null && image.anchorYTwips != null
+    }
+
+    private fun buildMinimalSectionParagraph(sectPr: String): String {
+        return "<w:p><w:pPr>" +
+            "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>" +
+            "<w:rPr><w:sz w:val=\"2\"/></w:rPr>" +
+            sectPr +
+            "</w:pPr></w:p>"
+    }
+
     private fun buildAnchoredImageParagraph(
         entry: ImageEntry,
         anchorXTwips: Int,
         anchorYTwips: Int,
         pageBreakBefore: Boolean = false
+    ): String {
+        return buildAnchoredImageParagraph(
+            listOf(entry),
+            pageBreakBefore,
+            anchorXTwips,
+            anchorYTwips
+        )
+    }
+
+    private fun buildAnchoredImageParagraph(
+        entries: List<ImageEntry>,
+        pageBreakBefore: Boolean = false,
+        overrideAnchorX: Int? = null,
+        overrideAnchorY: Int? = null
     ): String {
         return buildString {
             append("<w:p><w:pPr>")
@@ -1401,7 +1461,11 @@ object DocxWriter {
             append("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"1\" w:lineRule=\"exact\"/>")
             append("<w:rPr><w:sz w:val=\"2\"/></w:rPr>")
             append("</w:pPr>")
-            append(buildAnchoredImageRun(entry, anchorXTwips, anchorYTwips))
+            for (entry in entries) {
+                val anchorX = overrideAnchorX ?: entry.image.anchorXTwips ?: 0
+                val anchorY = overrideAnchorY ?: entry.image.anchorYTwips ?: 0
+                append(buildAnchoredImageRun(entry, anchorX, anchorY))
+            }
             append("</w:p>")
         }
     }

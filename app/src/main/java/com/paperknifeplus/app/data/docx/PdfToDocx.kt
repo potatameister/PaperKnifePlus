@@ -80,6 +80,8 @@ object PdfToDocx {
     private const val FORM_CLIP_EPSILON_PT = 0.5f
     private const val SLIDE_PAGE_ASPECT_THRESHOLD = 1.3f
     private const val SLIDE_FIT_SAFETY_TWIPS = 450
+    private const val GD_FIT_TRIGGER_MARGIN_TWIPS = 550
+    private const val GD_FIT_MARGIN_TWIPS = 800
     private const val ANCHOR_MIN_HEIGHT_FRACTION = 0.10f
     private const val ANCHOR_LARGE_HEIGHT_FRACTION = 0.25f
     private const val ANCHOR_LARGE_WIDTH_FRACTION = 0.25f
@@ -354,6 +356,12 @@ object PdfToDocx {
                 }
             }
             val pageSetup = buildPageSetup(widthPt, heightPt, effectivePageMargins)
+            val usableContentHeight = (pageSetup.pageHeightTwips -
+                pageSetup.margins.topTwips - pageSetup.margins.bottomTwips)
+                .coerceAtLeast(1)
+            val contentWidthTwips = (pageSetup.pageWidthTwips -
+                pageSetup.margins.leftTwips - pageSetup.margins.rightTwips)
+                .coerceAtLeast(1)
             val slideLike = widthPt > SLIDE_PAGE_ASPECT_THRESHOLD * heightPt
             val anchorSlideContent = slideLike && contentRegions.isNotEmpty()
             val portraitCandidates = if (slideLike) {
@@ -461,12 +469,6 @@ object PdfToDocx {
                     anchoredBlocks = blocksWithPageNumber
                 }
             }
-            val usableContentHeight = (pageSetup.pageHeightTwips -
-                pageSetup.margins.topTwips - pageSetup.margins.bottomTwips)
-                .coerceAtLeast(1)
-            val contentWidthTwips = (pageSetup.pageWidthTwips -
-                pageSetup.margins.leftTwips - pageSetup.margins.rightTwips)
-                .coerceAtLeast(1)
             // Column-table pages may later relax their bottom margin and widen
             // their columns, so judge the row against that final room.
             val relaxedUsableHeight = (pageSetup.pageHeightTwips -
@@ -507,7 +509,92 @@ object PdfToDocx {
                 }
                 normalizedBlocks = normalizeTableGridWidths(fallbackBlocks, pageSetup)
             }
-            val fittedBlocks = shrinkOversizedTableRows(normalizedBlocks, pageSetup)
+            var fittedBlocks = shrinkOversizedTableRows(normalizedBlocks, pageSetup)
+            if (!slideLike &&
+                anchoredBlocks === blocksWithPageNumber &&
+                !isPureColumnTablePage(blocksWithPageNumber) &&
+                PageHeightFitter.estimateBlocksHeightTwips(
+                    fittedBlocks,
+                    contentWidthTwips
+                ) > usableContentHeight
+            ) {
+                val overflowCandidates = contentRegions.filter { region ->
+                    val rect = toPdfRectBox(region.rect) ?: return@filter false
+                    shouldAnchorOverflowSideFigure(
+                        rect,
+                        widthPt,
+                        heightPt,
+                        pageWords
+                    )
+                }
+                if (overflowCandidates.isNotEmpty()) {
+                    val candidateRects = overflowCandidates.mapNotNull {
+                        toPdfRectBox(it.rect)
+                    }
+                    val remainingFigureBlocks = figureBlocks.filter { box ->
+                        candidateRects.none { it == box.rect }
+                    }
+                    val rebuiltTextBlocks = extractBlocks(
+                        pageWords,
+                        widthPt,
+                        heightPt,
+                        remainingFigureBlocks,
+                        ruleBoxes,
+                        decorativeBoxes + contentRects
+                    )
+                    val rebuiltWithNumber = convertPageNumberToField(
+                        rebuiltTextBlocks,
+                        pageNumberOccurrence
+                    )
+                    val rebuiltBlocks = if (trailingAnchorBlocks.isEmpty()) {
+                        rebuiltWithNumber
+                    } else {
+                        rebuiltWithNumber + trailingAnchorBlocks
+                    }
+                    val normalizedRebuilt = normalizeTableGridWidths(
+                        rebuiltBlocks,
+                        pageSetup
+                    )
+                    fittedBlocks = shrinkOversizedTableRows(
+                        normalizedRebuilt,
+                        pageSetup
+                    )
+                    usedFigureBoxes = remainingFigureBlocks
+                    usedExclusions = decorativeBoxes + contentRects
+                    trailingAnchorBlocks = overflowCandidates.map {
+                        anchoredBlockForRegion(it, fullSourceRect = true)
+                    }
+                    val withAnchors = fittedBlocks + trailingAnchorBlocks
+                    fittedBlocks = withAnchors
+                } else if (figureRegions.size >= 2) {
+                    val collapsedTextBlocks = extractBlocks(
+                        pageWords,
+                        widthPt,
+                        heightPt,
+                        usedFigureBoxes,
+                        ruleBoxes,
+                        usedExclusions,
+                        collapseSideBySideFigures = true
+                    )
+                    val collapsedWithNumber = convertPageNumberToField(
+                        collapsedTextBlocks,
+                        pageNumberOccurrence
+                    )
+                    val collapsedBlocks = if (trailingAnchorBlocks.isEmpty()) {
+                        collapsedWithNumber
+                    } else {
+                        collapsedWithNumber + trailingAnchorBlocks
+                    }
+                    val normalizedRebuilt = normalizeTableGridWidths(
+                        collapsedBlocks,
+                        pageSetup
+                    )
+                    fittedBlocks = shrinkOversizedTableRows(
+                        normalizedRebuilt,
+                        pageSetup
+                    )
+                }
+            }
             val docsSafeBlocks = convertTableExactLineSpacingForDocs(fittedBlocks)
             val roomyPageSetup = relaxBottomMarginForFixedTableRows(docsSafeBlocks, pageSetup)
             if (roomyPageSetup != pageSetup) relaxedTablePageMargin = true
@@ -563,8 +650,21 @@ object PdfToDocx {
                 slideSafeUsable,
                 contentWidth
             )
-            if (fitted !== page.blocks) {
-                result.add(page.copy(blocks = fitted))
+            val tightened = if (
+                setup.pageWidthTwips <= SLIDE_PAGE_ASPECT_THRESHOLD * setup.pageHeightTwips
+            ) {
+                PageHeightFitter.tightenBlocksForGd(
+                    fitted,
+                    usableHeight,
+                    contentWidth,
+                    GD_FIT_TRIGGER_MARGIN_TWIPS,
+                    GD_FIT_MARGIN_TWIPS
+                )
+            } else {
+                fitted
+            }
+            if (tightened !== page.blocks) {
+                result.add(page.copy(blocks = tightened))
                 changed = true
             } else {
                 result.add(page)
@@ -2643,7 +2743,8 @@ object PdfToDocx {
         figures: List<PdfFigureBox>,
         rules: List<PdfRuleBox> = emptyList(),
         exclusionRects: List<PdfRectBox> = emptyList(),
-        allowColumns: Boolean = true
+        allowColumns: Boolean = true,
+        collapseSideBySideFigures: Boolean = false
     ): List<DocxBlock> {
         return PdfPageLayout.buildBlocks(
             words,
@@ -2653,8 +2754,26 @@ object PdfToDocx {
             rules,
             preserveColumns = true,
             exclusionRects = exclusionRects,
-            allowColumns = allowColumns
+            allowColumns = allowColumns,
+            collapseSideBySideFigures = collapseSideBySideFigures
         )
+    }
+
+    private fun shouldAnchorOverflowSideFigure(
+        rect: PdfRectBox,
+        pageWidthPt: Float,
+        pageHeightPt: Float,
+        words: List<PdfWord>
+    ): Boolean {
+        val width = rect.right - rect.left
+        val height = rect.bottom - rect.top
+        if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) {
+            return false
+        }
+        if (width < 0.20f * pageWidthPt || height < 0.03f * pageHeightPt) {
+            return false
+        }
+        return hasSideBySideWords(rect, words)
     }
 
     private fun shouldAnchorPortraitFigure(

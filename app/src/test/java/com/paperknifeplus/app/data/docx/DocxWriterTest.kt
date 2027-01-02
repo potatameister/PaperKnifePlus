@@ -2422,6 +2422,118 @@ class DocxWriterTest {
         assertTrue(firstSectIndex >= 0 && firstPgNumIndex > firstSectIndex)
     }
 
+    @Test
+    fun sectionEndingWithTableUsesMinimalSpacerParagraph() {
+        val table = DocxBlock.Table(
+            columnWidthsTwips = listOf(4000),
+            rows = listOf(
+                DocxTableRow(
+                    cells = listOf(
+                        DocxTableCell(
+                            blocks = listOf(
+                                DocxBlock.Paragraph(
+                                    DocxParagraph(runs = listOf(DocxRun(text = "Cell")))
+                                )
+                            ),
+                            widthTwips = 4000
+                        )
+                    )
+                )
+            )
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(blocks = listOf(table)),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(
+                            DocxParagraph(runs = listOf(DocxRun(text = "Second")))
+                        )
+                    ),
+                    pageSetup = DocxPageSetup(
+                        pageWidthTwips = 12240,
+                        pageHeightTwips = 15840,
+                        landscape = false,
+                        margins = DocxMargins(topTwips = 1000)
+                    )
+                )
+            ),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val xml = String(entries["word/document.xml"] ?: ByteArray(0))
+        val parsed = parseXml(entries["word/document.xml"] ?: ByteArray(0))
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val paragraphs = directChildren(body, "p")
+        val sectionParagraph = paragraphs.firstOrNull {
+            it.getElementsByTagNameNS(NS_W, "sectPr").length > 0
+        }
+        assertNotNull("section paragraph after table missing", sectionParagraph)
+        val spacing = sectionParagraph!!
+            .getElementsByTagNameNS(NS_W, "spacing").item(0) as Element
+        assertEquals("1", spacing.getAttributeNS(NS_W, "line"))
+        assertEquals("exact", spacing.getAttributeNS(NS_W, "lineRule"))
+        val sz = sectionParagraph.getElementsByTagNameNS(NS_W, "sz").item(0) as Element
+        assertEquals("2", sz.getAttributeNS(NS_W, "val"))
+        assertTrue(xml.contains("<w:tbl>"))
+    }
+
+    @Test
+    fun slideSectionCoalescesConsecutiveAnchoredImages() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1, 2, 3),
+            extension = "jpg",
+            widthEmu = 914400L,
+            heightEmu = 457200L,
+            anchorXTwips = 100,
+            anchorYTwips = 200
+        )
+        val slidePage = DocxPage(
+            blocks = listOf(
+                DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Slide")))),
+                DocxBlock.Image(image),
+                DocxBlock.Image(image.copy(anchorXTwips = 300)),
+                DocxBlock.Image(image.copy(anchorXTwips = 500))
+            ),
+            pageSetup = DocxPageSetup(
+                pageWidthTwips = 14400,
+                pageHeightTwips = 8100,
+                landscape = true,
+                margins = DocxMargins()
+            )
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                slidePage,
+                DocxPage(
+                    paragraphs = listOf(DocxParagraph(runs = listOf(DocxRun(text = "Next"))))
+                )
+            ),
+            pageWidthTwips = 14400,
+            pageHeightTwips = 8100,
+            landscape = true
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val parsed = parseXml(entries["word/document.xml"] ?: ByteArray(0))
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val paragraphs = directChildren(body, "p")
+        val nsWp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        val slideParagraphs = paragraphs.filter {
+            it.getElementsByTagNameNS(nsWp, "anchor").length > 0
+        }
+        assertEquals("anchored images should share one slide paragraph", 1, slideParagraphs.size)
+        assertEquals(
+            3,
+            slideParagraphs.single().getElementsByTagNameNS(nsWp, "anchor").length
+        )
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)
