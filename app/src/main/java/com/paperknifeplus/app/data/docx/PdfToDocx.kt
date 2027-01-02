@@ -94,8 +94,8 @@ object PdfToDocx {
     private const val SCAN_OCR_LINE_NUMBER_MIN_COUNT = 4
     private const val SCAN_OCR_LINE_NUMBER_CLUSTER_PT = 10f
     private const val SCAN_OCR_LINE_NUMBER_STEP_FIVE_RATIO = 0.6f
-    private const val SCAN_OCR_WIDTH_SCALE = 0.97f
-    private const val SCAN_OCR_LINE_PITCH_CAP_FACTOR = 1.5f
+    private const val SCAN_OCR_WIDTH_SCALE = 0.92f
+    private const val SCAN_OCR_LINE_PITCH_CAP_FACTOR = 1.4f
     private val SCAN_OCR_LINE_NUMBER_REGEX = Regex("""^\d{1,3}$""")
     private const val GD_FIT_TRIGGER_MARGIN_TWIPS = 550
     private const val GD_FIT_MARGIN_TWIPS = 800
@@ -483,7 +483,7 @@ object PdfToDocx {
             var usedExclusions = initialExclusions
             var trailingAnchorBlocks: List<DocxBlock> = emptyList()
             if (denseScanPage) {
-                blocks = normalizeScanOcrBlocks(textBlocks)
+                blocks = flattenScanOcrTables(normalizeScanOcrBlocks(textBlocks))
             } else if (figureRegions.isEmpty()) {
                 val legacyImages = try {
                     extractImages(page, maxImageWidthEmu, maxImageHeightEmu)
@@ -3224,6 +3224,121 @@ object PdfToDocx {
 
         val normalized = normalizeList(blocks)
         return if (changed) normalized else blocks
+    }
+
+    /**
+     * Single-row column tables with tall OCR cells break unpredictably in
+     * Google Docs and can jump whole rows in LibreOffice. Flatten each row to
+     * one tabbed paragraph per source line so ordinary paragraph pagination
+     * keeps every scanned page on a single page.
+     */
+    private fun flattenScanOcrTables(blocks: List<DocxBlock>): List<DocxBlock> {
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) {
+                result.add(block)
+                continue
+            }
+            val grid = block.columnWidthsTwips
+            if (block.rows.size != 1 || grid.size != 3 ||
+                grid[0] != grid[2] || grid[1] <= 0
+            ) {
+                result.add(block)
+                continue
+            }
+            val cells = block.rows[0].cells
+            if (cells.size != 3) {
+                result.add(block)
+                continue
+            }
+            val middleBlank = cells[1].blocks.isEmpty() || cells[1].blocks.all { cellBlock ->
+                cellBlock is DocxBlock.Paragraph &&
+                    cellBlock.paragraph.runs.all { it.text.isBlank() }
+            }
+            if (!middleBlank) {
+                result.add(block)
+                continue
+            }
+            val leftLines = scanOcrCellLines(cells[0])
+            val rightLines = scanOcrCellLines(cells[2])
+            val lineCount = maxOf(leftLines.size, rightLines.size)
+            if (lineCount == 0) {
+                result.add(block)
+                continue
+            }
+            val tabStop = grid[0] + grid[1]
+            for (index in 0 until lineCount) {
+                val left = leftLines.getOrNull(index)
+                val right = rightLines.getOrNull(index)
+                val runs = ArrayList<DocxRun>()
+                if (left != null) runs.addAll(left.first)
+                runs.add(DocxRun(text = "\t"))
+                if (right != null) runs.addAll(right.first)
+                val spacing = maxOf(left?.second ?: 0, right?.second ?: 0)
+                    .takeIf { it > 0 }
+                    ?: scanOcrDefaultLinePitchTwips(runs)
+                result.add(
+                    DocxBlock.Paragraph(
+                        DocxParagraph(
+                            runs = runs,
+                            lineSpacingTwips = spacing,
+                            lineSpacingRule = DocxLineRule.EXACT,
+                            tabStopsTwips = listOf(tabStop)
+                        )
+                    )
+                )
+            }
+            changed = true
+        }
+        return if (changed) result else blocks
+    }
+
+    private fun scanOcrCellLines(
+        cell: DocxTableCell
+    ): List<Pair<List<DocxRun>, Int>> {
+        val lines = ArrayList<Pair<List<DocxRun>, Int>>()
+        for (block in cell.blocks) {
+            val paragraph = (block as? DocxBlock.Paragraph)?.paragraph ?: continue
+            val spacing = paragraph.lineSpacingTwips
+            val current = ArrayList<DocxRun>()
+            var hasContent = false
+
+            fun flush() {
+                lines.add(current.toList() to spacing)
+                current.clear()
+                hasContent = false
+            }
+
+            for (run in paragraph.runs) {
+                val text = run.text
+                if (text.isEmpty()) continue
+                var start = 0
+                for (index in text.indices) {
+                    if (text[index] != '\n') continue
+                    if (index > start) {
+                        current.add(run.copy(text = text.substring(start, index)))
+                        hasContent = true
+                    }
+                    flush()
+                    start = index + 1
+                }
+                if (start < text.length) {
+                    current.add(run.copy(text = text.substring(start)))
+                    hasContent = true
+                }
+            }
+            if (hasContent || current.isNotEmpty()) flush()
+        }
+        return lines
+    }
+
+    private fun scanOcrDefaultLinePitchTwips(runs: List<DocxRun>): Int {
+        val maxSize = runs.mapNotNull { it.sizePt }
+            .filter { it.isFinite() && it > 0f }
+            .maxOrNull() ?: 6f
+        return (maxSize * SCAN_OCR_LINE_PITCH_CAP_FACTOR * 20f)
+            .roundToInt().coerceAtLeast(1)
     }
 
     /**
