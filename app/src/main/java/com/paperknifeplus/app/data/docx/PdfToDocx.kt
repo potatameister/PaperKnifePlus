@@ -87,6 +87,12 @@ object PdfToDocx {
     // little extra top relief to keep the final table row on the page.
     private const val GD_TABLE_PAGE_TOP_RELIEF_TWIPS = 450
     private const val GD_TABLE_PAGE_MIN_TOP_MARGIN_TWIPS = 180
+    // Dense single column-table pages (e.g. pages whose columns are filled
+    // with math fragments) have almost no flexible spacing and already sit on
+    // the 1.15x line-pitch floor, so Google Docs needs a larger top relief
+    // plus full interior spacing trim and bottom-margin relief to keep the row
+    // on one page.
+    private const val GD_TIGHT_COLUMN_TABLE_TOP_RELIEF_TWIPS = 550
     private const val ANCHOR_MIN_HEIGHT_FRACTION = 0.10f
     private const val ANCHOR_LARGE_HEIGHT_FRACTION = 0.25f
     private const val ANCHOR_LARGE_WIDTH_FRACTION = 0.25f
@@ -641,9 +647,9 @@ object PdfToDocx {
             }
             var blocks = page.blocks
             var setupChanged = false
-            if (hasManySymmetricTableRows(blocks) &&
+            val manySymmetricTables = hasManySymmetricTableRows(blocks) &&
                 blocks.firstOrNull() is DocxBlock.Table
-            ) {
+            if (manySymmetricTables) {
                 val newTop = (setup.margins.topTwips -
                     GD_TABLE_PAGE_TOP_RELIEF_TWIPS)
                     .coerceAtLeast(GD_TABLE_PAGE_MIN_TOP_MARGIN_TWIPS)
@@ -655,34 +661,62 @@ object PdfToDocx {
                 }
                 blocks = listOf(leadingGdTableParagraph()) + blocks
             }
-            val usableHeight = (setup.pageHeightTwips -
-                setup.margins.topTwips - setup.margins.bottomTwips).coerceAtLeast(1)
-            val contentWidth = (setup.pageWidthTwips -
-                setup.margins.leftTwips - setup.margins.rightTwips).coerceAtLeast(1)
-            val slideSafeUsable = if (
-                setup.pageWidthTwips > SLIDE_PAGE_ASPECT_THRESHOLD * setup.pageHeightTwips
+            var tightened = fitBlocksForSetup(blocks, setup)
+            if (!manySymmetricTables &&
+                page.blocks.firstOrNull() is DocxBlock.Table &&
+                hasSymmetricColumnTable(page.blocks)
             ) {
-                (usableHeight - SLIDE_FIT_SAFETY_TWIPS).coerceAtLeast(1)
-            } else {
-                usableHeight
-            }
-            val fitted = PageHeightFitter.fitBlocksToPageHeight(
-                blocks,
-                slideSafeUsable,
-                contentWidth
-            )
-            val tightened = if (
-                setup.pageWidthTwips <= SLIDE_PAGE_ASPECT_THRESHOLD * setup.pageHeightTwips
-            ) {
-                PageHeightFitter.tightenBlocksForGd(
-                    fitted,
-                    usableHeight,
-                    contentWidth,
-                    GD_FIT_TRIGGER_MARGIN_TWIPS,
-                    GD_FIT_MARGIN_TWIPS
+                val baseSetup = setup
+                val baseContentWidth = (baseSetup.pageWidthTwips -
+                    baseSetup.margins.leftTwips -
+                    baseSetup.margins.rightTwips).coerceAtLeast(1)
+                val baseUsableHeight = (baseSetup.pageHeightTwips -
+                    baseSetup.margins.topTwips -
+                    baseSetup.margins.bottomTwips).coerceAtLeast(1)
+                val postHeight = PageHeightFitter.estimateBlocksHeightTwips(
+                    tightened,
+                    baseContentWidth,
+                    ignoreStoredLines = true
                 )
-            } else {
-                fitted
+                if (postHeight > baseUsableHeight - GD_FIT_TRIGGER_MARGIN_TWIPS) {
+                    var margins = baseSetup.margins
+                    val newTop = (margins.topTwips -
+                        GD_TIGHT_COLUMN_TABLE_TOP_RELIEF_TWIPS)
+                        .coerceAtLeast(GD_TABLE_PAGE_MIN_TOP_MARGIN_TWIPS)
+                    if (newTop < margins.topTwips) {
+                        margins = margins.copy(topTwips = newTop)
+                    }
+                    if (margins.bottomTwips > 0) {
+                        margins = margins.copy(bottomTwips = 0)
+                    }
+                    var tightBlocks = page.blocks
+                    val canWidenColumns =
+                        margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS >=
+                            MIN_SIDE_MARGIN_TWIPS &&
+                            margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS >=
+                            MIN_SIDE_MARGIN_TWIPS
+                    if (canWidenColumns) {
+                        tightBlocks = tightBlocks.map { block ->
+                            if (isColumnTable(block)) {
+                                widenColumnTable(block as DocxBlock.Table)
+                            } else {
+                                block
+                            }
+                        }
+                        margins = margins.copy(
+                            leftTwips = margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS,
+                            rightTwips = margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS
+                        )
+                    }
+                    tightBlocks = PageHeightFitter.trimInteriorTableSpacingForGd(
+                        tightBlocks
+                    )
+                    tightBlocks = listOf(leadingGdTableParagraph()) + tightBlocks
+                    val tightSetup = baseSetup.copy(margins = margins)
+                    tightened = fitBlocksForSetup(tightBlocks, tightSetup)
+                    setup = tightSetup
+                    setupChanged = true
+                }
             }
             if (tightened !== page.blocks || setupChanged) {
                 result.add(page.copy(blocks = tightened, pageSetup = setup))
@@ -692,6 +726,41 @@ object PdfToDocx {
             }
         }
         return if (changed) result else pages
+    }
+
+    private fun fitBlocksForSetup(
+        blocks: List<DocxBlock>,
+        setup: DocxPageSetup
+    ): List<DocxBlock> {
+        val usableHeight = (setup.pageHeightTwips -
+            setup.margins.topTwips - setup.margins.bottomTwips).coerceAtLeast(1)
+        val contentWidth = (setup.pageWidthTwips -
+            setup.margins.leftTwips - setup.margins.rightTwips).coerceAtLeast(1)
+        val slideSafeUsable = if (
+            setup.pageWidthTwips > SLIDE_PAGE_ASPECT_THRESHOLD * setup.pageHeightTwips
+        ) {
+            (usableHeight - SLIDE_FIT_SAFETY_TWIPS).coerceAtLeast(1)
+        } else {
+            usableHeight
+        }
+        val fitted = PageHeightFitter.fitBlocksToPageHeight(
+            blocks,
+            slideSafeUsable,
+            contentWidth
+        )
+        return if (
+            setup.pageWidthTwips <= SLIDE_PAGE_ASPECT_THRESHOLD * setup.pageHeightTwips
+        ) {
+            PageHeightFitter.tightenBlocksForGd(
+                fitted,
+                usableHeight,
+                contentWidth,
+                GD_FIT_TRIGGER_MARGIN_TWIPS,
+                GD_FIT_MARGIN_TWIPS
+            )
+        } else {
+            fitted
+        }
     }
 
     private fun leadingGdTableParagraph(): DocxBlock.Paragraph {
@@ -1195,6 +1264,10 @@ object PdfToDocx {
             }
         }
         return false
+    }
+
+    private fun hasSymmetricColumnTable(blocks: List<DocxBlock>): Boolean {
+        return blocks.any { isColumnTable(it) }
     }
 
     private fun hasReflowedColumnTable(blocks: List<DocxBlock>): Boolean {

@@ -3416,6 +3416,52 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun gdInteriorTableSpacingTrimRemovesCellSpacingOnly() {
+        val grid = listOf(2000, 200, 2000)
+        val cellParagraph = DocxBlock.Paragraph(
+            DocxParagraph(
+                runs = listOf(
+                    DocxRun(text = "Cell text", sizePt = 10f, fontFamily = "Times New Roman")
+                ),
+                spaceBeforeTwips = 120,
+                spaceAfterTwips = 168,
+                lineSpacingTwips = 230,
+                lineSpacingRule = DocxLineRule.EXACT
+            )
+        )
+        val outerParagraph = flowParagraph(
+            "Outside",
+            lineTwips = 230,
+            beforeTwips = 60,
+            afterTwips = 60
+        )
+        val table = DocxBlock.Table(
+            columnWidthsTwips = grid,
+            rows = listOf(
+                DocxTableRow(
+                    cells = listOf(
+                        DocxTableCell(blocks = listOf(cellParagraph), widthTwips = 2000),
+                        DocxTableCell(blocks = emptyList(), widthTwips = 200),
+                        DocxTableCell(blocks = listOf(cellParagraph), widthTwips = 2000)
+                    )
+                )
+            )
+        )
+        val trimmed = PageHeightFitter.trimInteriorTableSpacingForGd(
+            listOf<DocxBlock>(outerParagraph, table)
+        )
+        val trimmedOuter = (trimmed[0] as DocxBlock.Paragraph).paragraph
+        assertEquals("outer paragraph spacing must stay", 60, trimmedOuter.spaceBeforeTwips)
+        assertEquals("outer paragraph spacing must stay", 60, trimmedOuter.spaceAfterTwips)
+        val trimmedTable = trimmed[1] as DocxBlock.Table
+        val trimmedCell = trimmedTable.rows.single().cells[0]
+        val cell = (trimmedCell.blocks.single() as DocxBlock.Paragraph).paragraph
+        assertEquals(0, cell.spaceBeforeTwips)
+        assertEquals(0, cell.spaceAfterTwips)
+        assertEquals(230, cell.lineSpacingTwips)
+    }
+
+    @Test
     fun gdTighteningCompactsEmptyTableCellsOnMultiTablePages() {
         val grid = listOf(1200, 200, 1200)
         val blankParagraph = DocxBlock.Paragraph(

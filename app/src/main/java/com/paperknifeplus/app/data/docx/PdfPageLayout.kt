@@ -4170,6 +4170,17 @@ internal object PageHeightFitter {
         return collectInteriorSpacingCuts(blocks).sumOf { it.amount }
     }
 
+    /**
+     * Removes all flexible paragraph/rule spacing inside table cells. Used
+     * for dense fixed column-table pages that overflow only in Google Docs,
+     * where top-margin relief alone cannot recover enough vertical room.
+     */
+    fun trimInteriorTableSpacingForGd(
+        blocks: List<DocxBlock>
+    ): List<DocxBlock> {
+        return trimInteriorTableSpacing(blocks, Int.MAX_VALUE)
+    }
+
     private fun trimInteriorTableSpacing(
         blocks: List<DocxBlock>,
         amount: Int
