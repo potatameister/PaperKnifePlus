@@ -1093,8 +1093,13 @@ object PdfToDocx {
         val target = contentHeight - TABLE_PAGE_FIT_SLACK_TWIPS
         if (estimated <= target) return pageSetup
         val overflow = estimated - target
+        val minBottom = if (hasManySymmetricTableRows(blocks)) {
+            0
+        } else {
+            MIN_FITTED_BOTTOM_MARGIN_TWIPS
+        }
         val newBottom = (pageSetup.margins.bottomTwips - overflow)
-            .coerceAtLeast(MIN_FITTED_BOTTOM_MARGIN_TWIPS)
+            .coerceAtLeast(minBottom)
         if (newBottom >= pageSetup.margins.bottomTwips) return pageSetup
         return pageSetup.copy(
             margins = pageSetup.margins.copy(bottomTwips = newBottom)
@@ -1144,6 +1149,21 @@ object PdfToDocx {
             )
         }
         return result
+    }
+
+    private fun hasManySymmetricTableRows(blocks: List<DocxBlock>): Boolean {
+        var count = 0
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) continue
+            val grid = block.columnWidthsTwips
+            if (block.rows.size == 1 && grid.size == 3 &&
+                grid[0] == grid[2] && grid[1] > 0
+            ) {
+                count++
+                if (count >= 4) return true
+            }
+        }
+        return false
     }
 
     private fun hasReflowedColumnTable(blocks: List<DocxBlock>): Boolean {

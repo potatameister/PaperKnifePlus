@@ -3281,11 +3281,12 @@ internal object PageHeightFitter {
         if (blocks.isEmpty() || triggerMarginTwips <= 0) return blocks
         val usable = usableHeightTwips.coerceAtLeast(1)
         val width = contentWidthTwips.coerceAtLeast(1)
+        val multiSym = hasMultipleSymmetricColumnTables(blocks)
         val hasTable = blocks.any { it is DocxBlock.Table }
-        val effectiveTriggerMargin = if (hasTable) {
-            triggerMarginTwips
-        } else {
-            maxOf(triggerMarginTwips, targetMarginTwips)
+        val effectiveTriggerMargin = when {
+            multiSym -> maxOf(triggerMarginTwips, targetMarginTwips)
+            hasTable -> triggerMarginTwips
+            else -> maxOf(triggerMarginTwips, targetMarginTwips)
         }
         val triggerTarget = (usable - effectiveTriggerMargin).coerceAtLeast(1)
         val effectiveTargetMargin = if (hasTable) {
@@ -3296,7 +3297,17 @@ internal object PageHeightFitter {
         val target = (usable - effectiveTargetMargin).coerceAtLeast(1)
         var current = blocks
         var height = estimateBlocksHeightTwips(current, width, ignoreStoredLines = true)
-        if (height - triggerTarget <= PAGE_FIT_TRIGGER_TWIPS) return blocks
+        if (!multiSym && height - triggerTarget <= PAGE_FIT_TRIGGER_TWIPS) return blocks
+
+        if (multiSym) {
+            val spacingTrimmed = trimFlexibleSpacing(current, Int.MAX_VALUE)
+            if (spacingTrimmed !== current) current = spacingTrimmed
+            val interior = trimInteriorTableSpacing(current, Int.MAX_VALUE)
+            if (interior !== current) current = interior
+            val reduced = reduceExactLinePitch(current, 1_000_000, width)
+            if (reduced !== current) current = reduced
+            return current
+        }
 
         val trimmed = trimFlexibleSpacing(current, height - target)
         if (trimmed !== current) {
@@ -3323,6 +3334,21 @@ internal object PageHeightFitter {
             guard++
         }
         return current
+    }
+
+    private fun hasMultipleSymmetricColumnTables(blocks: List<DocxBlock>): Boolean {
+        var count = 0
+        for (block in blocks) {
+            if (block !is DocxBlock.Table) continue
+            val grid = block.columnWidthsTwips
+            if (block.rows.size == 1 && grid.size == 3 &&
+                grid[0] == grid[2] && grid[1] > 0
+            ) {
+                count++
+                if (count >= 4) return true
+            }
+        }
+        return false
     }
 
     private data class InteriorSpacingCut(
