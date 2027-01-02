@@ -3467,4 +3467,189 @@ class PdfPageLayoutTest {
         assertEquals("First", paragraphText(paragraphs[0]))
         assertEquals("Last", paragraphText(paragraphs[1]))
     }
+
+    private fun wordWithTop(
+        text: String,
+        left: Float,
+        right: Float,
+        baseline: Float,
+        top: Float,
+        fontSize: Float = 9f,
+        fontFamily: String = "Times New Roman"
+    ): PdfWord {
+        return PdfWord(
+            run = DocxRun(text = text, sizePt = fontSize, fontFamily = fontFamily),
+            leftPt = left,
+            rightPt = right,
+            baselineY = baseline,
+            topY = top,
+            bottomY = baseline,
+            fontSizePt = fontSize
+        )
+    }
+
+    @Test
+    fun sameBaselineTallGlyphKeepsLeftToRightRow() {
+        val words = listOf(
+            wordWithTop(
+                "Age (years), mean (SD)",
+                50f,
+                150f,
+                100f,
+                top = 91f
+            ),
+            wordWithTop(
+                "39.43 (\u00B1 13.04)",
+                220f,
+                300f,
+                100f,
+                top = 88f
+            ),
+            wordWithTop(
+                "38.5 (\u00B1 12.16)",
+                320f,
+                400f,
+                100f,
+                top = 88f
+            ),
+            wordWithTop(
+                "0.573",
+                420f,
+                450f,
+                100f,
+                top = 88f
+            )
+        )
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            allowColumns = false
+        )
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        assertEquals("expected one tabbed table row", 1, paragraphs.size)
+        assertEquals(
+            "Age (years), mean (SD)\t39.43 (\u00B1 13.04)\t38.5 (\u00B1 12.16)\t0.573",
+            paragraphText(paragraphs[0])
+        )
+    }
+
+    @Test
+    fun sameBaselineLargerFontOnRightStaysAfterLeftSegment() {
+        val words = listOf(
+            wordWithTop("Label", 50f, 100f, 100f, top = 90f, fontSize = 10f),
+            wordWithTop("Value", 150f, 220f, 100f, top = 84f, fontSize = 16f)
+        )
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            allowColumns = false
+        )
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        assertEquals(1, paragraphs.size)
+        assertEquals("Label\tValue", paragraphText(paragraphs[0]))
+    }
+
+    @Test
+    fun spanningTableBandEmitsRowsInSourceOrder() {
+        val columns = listOf(
+            54f to 92f,
+            110f to 140f,
+            165f to 195f,
+            220f to 250f,
+            275f to 300f,
+            330f to 360f,
+            385f to 415f,
+            440f to 470f,
+            495f to 525f,
+            535f to 560f
+        )
+        val words = mutableListOf<PdfWord>()
+        val headerCells = listOf("C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9")
+        for (index in headerCells.indices) {
+            val (left, right) = columns[index + 1]
+            words.add(word(headerCells[index], left, right, 100f, fontSize = 9f))
+        }
+        val rowData = listOf(
+            listOf("3d-cube", "25", "27", "29", "3", "0", "1.1", "1.1", "1.2", "2.20x"),
+            listOf("3d-morph", "5", "8", "8", "2", "0", "1.6", "1.0", "1.6", "2.86x"),
+            listOf("3d-raytrace", "10", "25", "100", "10", "1", "2.5", "4.0", "10.0", "1.18x")
+        )
+        for ((rowIndex, row) in rowData.withIndex()) {
+            val baseline = 112f + rowIndex * 12f
+            for (cellIndex in row.indices) {
+                val (left, right) = columns[cellIndex]
+                words.add(word(row[cellIndex], left, right, baseline, fontSize = 9f))
+            }
+        }
+        val rule = PdfRuleBox(
+            rect = PdfRectBox(left = 54f, top = 100.8f, right = 560f, bottom = 101.6f),
+            thicknessPt = 0.5f
+        )
+        for (index in 0 until 4) {
+            val baseline = 190f + index * 12f
+            words.add(word("Left body $index", 54f, 290f, baseline, fontSize = 9f))
+            words.add(word("Right body $index", 330f, 556f, baseline, fontSize = 9f))
+        }
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            rules = listOf(rule),
+            preserveColumns = true
+        )
+        val paragraphs = flattenBlocks(blocks)
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        val texts = paragraphs.map { paragraphText(it) }
+        val headerIndex = texts.indexOfFirst { it.contains("C1") && it.contains("C9") }
+        assertTrue("header row should stay on one line: $texts", headerIndex >= 0)
+        val expectedRows = rowData.map { it.joinToString("\t") }
+        val rowIndices = expectedRows.map { expected ->
+            texts.indexOfFirst { it == expected }
+        }
+        for ((index, expected) in expectedRows.withIndex()) {
+            assertTrue(
+                "table row should be emitted full-width row-wise: $expected in $texts",
+                rowIndices[index] >= 0
+            )
+        }
+        assertTrue(
+            "rows should stay in source order: $rowIndices",
+            rowIndices[0] < rowIndices[1] && rowIndices[1] < rowIndices[2]
+        )
+        val ruleIndex = blocks.indexOfFirst { it is DocxBlock.Rule }
+        val headerBlockIndex = blocks.indexOfFirst {
+            it is DocxBlock.Paragraph && paragraphText(it.paragraph).contains("C1")
+        }
+        assertTrue("rule missing", ruleIndex >= 0)
+        assertTrue("header block missing", headerBlockIndex >= 0)
+        assertTrue("header should precede separator rule", headerBlockIndex < ruleIndex)
+        val firstRowBlockIndex = blocks.indexOfFirst {
+            it is DocxBlock.Paragraph &&
+                paragraphText(it.paragraph).startsWith("3d-cube\t")
+        }
+        assertTrue("first data row block missing", firstRowBlockIndex >= 0)
+        assertTrue("rule should separate header from data rows", ruleIndex < firstRowBlockIndex)
+        assertFalse(
+            "spanning table rows should not be trapped in split column cells",
+            blocks.filterIsInstance<DocxBlock.Table>().any { table ->
+                table.rows.any { row ->
+                    row.cells.any { cell ->
+                        cell.blocks.filterIsInstance<DocxBlock.Paragraph>().any {
+                            paragraphText(it.paragraph).startsWith("3d-cube")
+                        }
+                    }
+                }
+            }
+        )
+    }
 }

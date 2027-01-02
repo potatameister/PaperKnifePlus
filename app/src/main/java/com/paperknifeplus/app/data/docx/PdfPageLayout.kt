@@ -136,6 +136,12 @@ object PdfPageLayout {
         """^(Figure|Fig\.|Table|Listing|Algorithm)\s+[0-9A-Za-z]+""",
         RegexOption.IGNORE_CASE
     )
+    private const val FLOW_ROW_BASELINE_FACTOR = 0.4f
+    private const val FLOW_ROW_MIN_TOLERANCE_PT = 1.5f
+    private const val TABULAR_BAND_MIN_ROWS = 2
+    private const val TABULAR_BAND_MAX_ROW_GAP_FACTOR = 2.5f
+    private const val TABULAR_COLUMN_ALIGN_MIN_TOLERANCE_PT = 3f
+    private const val TABULAR_COLUMN_ALIGN_FONT_FACTOR = 0.35f
 
     /**
      * True when [rect] is a small figure fully inside an outer margin band
@@ -342,9 +348,7 @@ object PdfPageLayout {
         val split = built.split
 
         val groups = if (split == null) {
-            val lines = segments.sortedWith(
-                compareBy<Segment> { it.top }.thenBy { it.left }
-            ).map { it.toLine() }
+            val lines = orderSegmentsByBaseline(segments).map { it.toLine() }
             listOf(FlowGroup(lines, contentLeft, contentRight))
         } else {
             buildTwoColumnGroups(segments, split, contentLeft, contentRight, built.bands)
@@ -540,6 +544,33 @@ object PdfPageLayout {
     ): TwoColumnLayout {
         val (spanningSegments, nonSpanningSegments) =
             classifySpanningSegments(segments, split, bands)
+        val contentLeft = segments.minOfOrNull { it.left } ?: 0f
+        val contentRight = segments.maxOfOrNull { it.right } ?: 0f
+        val contentWidth = contentRight - contentLeft
+        val splitNearCenter = contentWidth.isFinite() && contentWidth > 0f &&
+            split.isFinite() &&
+            abs(split - (contentLeft + contentRight) * 0.5f) <= contentWidth * 0.10f
+        val tabularRows = if (splitNearCenter) {
+            detectSpanningTabularRows(nonSpanningSegments, split)
+        } else {
+            emptyList()
+        }
+        val tabularSegments = tabularRows.flatten()
+        val tabularSet: Set<Segment> = if (tabularSegments.isEmpty()) {
+            emptySet()
+        } else {
+            tabularSegments.toHashSet()
+        }
+        val remainingNonSpanning = if (tabularSet.isEmpty()) {
+            nonSpanningSegments
+        } else {
+            nonSpanningSegments.filterNot { it in tabularSet }
+        }
+        val proximitySegments = if (tabularSegments.isEmpty()) {
+            spanningSegments
+        } else {
+            spanningSegments + tabularSegments
+        }
 
         val crossingRects = ArrayList<Rect>()
         for (figure in figures) {
@@ -558,7 +589,7 @@ object PdfPageLayout {
                 rect,
                 split,
                 bands,
-                spanningSegments,
+                proximitySegments,
                 crossingRects
             )
         }
@@ -591,6 +622,12 @@ object PdfPageLayout {
         for (rule in spanningRules) {
             spanItems.add(SpanItem.RuleItem(rule))
         }
+        for (chunk in splitTabularRowsByRules(tabularRows, spanningRules)) {
+            val chunkSegments = chunk.flatten()
+            if (chunkSegments.isNotEmpty()) {
+                spanItems.add(SpanItem.Text(chunkSegments))
+            }
+        }
         spanItems.sortWith(
             compareBy<SpanItem> { it.top }
                 .thenBy {
@@ -608,7 +645,7 @@ object PdfPageLayout {
         val bands = Array(bandCount) {
             arrayOf(ArrayList<FlowItem>(), ArrayList<FlowItem>())
         }
-        for (segment in nonSpanningSegments) {
+        for (segment in remainingNonSpanning) {
             val col = if (segment.centerX < split) 0 else 1
             val bandId = bandFor(segment.top, spanBottoms, bandCount)
             bands[bandId][col].add(FlowItem.Text(segment))
@@ -917,6 +954,335 @@ object PdfPageLayout {
         return blocks
     }
 
+    private data class FlowOrderUnit(
+        val sortY: Float,
+        val left: Float,
+        val order: Int,
+        val items: List<FlowItem>
+    )
+
+    private data class TabularRowInfo(
+        val segments: List<Segment>,
+        val leftSegments: List<Segment>,
+        val rightSegments: List<Segment>,
+        val baseline: Float,
+        val top: Float,
+        val bottom: Float,
+        val fontSize: Float,
+        val candidate: Boolean
+    )
+
+    private fun <T> groupByBaselineRows(
+        items: List<T>,
+        baselineOf: (T) -> Float,
+        fontSizeOf: (T) -> Float,
+        leftOf: (T) -> Float
+    ): List<List<T>> {
+        if (items.isEmpty()) return emptyList()
+        val sorted = items.withIndex().sortedWith(
+            compareBy<IndexedValue<T>> {
+                val baseline = baselineOf(it.value)
+                if (baseline.isFinite()) baseline else Float.MAX_VALUE
+            }
+                .thenBy { leftOf(it.value) }
+                .thenBy { it.index }
+        )
+        val rows = ArrayList<MutableList<IndexedValue<T>>>()
+        var rowRefBaseline = 0f
+        var rowMinFont = 0f
+        var rowMaxFont = 0f
+        var hasRow = false
+        for (entry in sorted) {
+            val baseline = baselineOf(entry.value)
+            val font = fontSizeOf(entry.value)
+                .takeIf { it.isFinite() && it > 0f } ?: DEFAULT_FONT_SIZE
+            if (hasRow) {
+                val maxFont = max(font, rowMaxFont)
+                val minFont = min(font, rowMinFont)
+                val normalThreshold = max(
+                    FLOW_ROW_MIN_TOLERANCE_PT,
+                    FLOW_ROW_BASELINE_FACTOR * maxFont
+                )
+                val threshold = if (minFont > 0f &&
+                    minFont < VERT_ALIGN_MAX_FONT_RATIO * maxFont
+                ) {
+                    max(normalThreshold, maxFont * SCRIPT_ROW_GAP_FACTOR)
+                } else {
+                    normalThreshold
+                }
+                if (baseline.isFinite() && rowRefBaseline.isFinite() &&
+                    abs(baseline - rowRefBaseline) <= threshold
+                ) {
+                    rows.last().add(entry)
+                    if (font < rowMinFont) rowMinFont = font
+                    if (font > rowMaxFont) rowMaxFont = font
+                    continue
+                }
+            }
+            rows.add(mutableListOf(entry))
+            rowRefBaseline = baseline
+            rowMinFont = font
+            rowMaxFont = font
+            hasRow = true
+        }
+        return rows.map { row ->
+            row.sortedWith(
+                compareBy<IndexedValue<T>> { leftOf(it.value) }
+                    .thenBy {
+                        val baseline = baselineOf(it.value)
+                        if (baseline.isFinite()) baseline else Float.MAX_VALUE
+                    }
+                    .thenBy { it.index }
+            ).map { it.value }
+        }
+    }
+
+    private fun orderSegmentsByBaseline(segments: List<Segment>): List<Segment> {
+        if (segments.size <= 1) return segments
+        val rows = groupByBaselineRows(
+            segments,
+            baselineOf = { it.baseline },
+            fontSizeOf = { it.fontSize },
+            leftOf = { it.left }
+        )
+        val result = ArrayList<Segment>(segments.size)
+        for (row in rows) result.addAll(row)
+        return result
+    }
+
+    private fun orderFlowItems(items: List<FlowItem>): List<FlowItem> {
+        if (items.size <= 1) return items
+        val units = ArrayList<FlowOrderUnit>(items.size)
+        val textEntries = items.withIndex()
+            .filter { it.value is FlowItem.Text }
+            .map { IndexedValue(it.index, (it.value as FlowItem.Text)) }
+        if (textEntries.isNotEmpty()) {
+            val rows = groupByBaselineRows(
+                textEntries,
+                baselineOf = { it.value.segment.baseline },
+                fontSizeOf = { it.value.segment.fontSize },
+                leftOf = { it.value.left }
+            )
+            for (row in rows) {
+                if (row.isEmpty()) continue
+                val rowItems = row.map { it.value }
+                val sortY = rowItems.minOf { it.top }
+                val left = rowItems.minOf { it.left }
+                val order = row.minOf { it.index }
+                units.add(FlowOrderUnit(sortY, left, order, rowItems))
+            }
+        }
+        for (entry in items.withIndex()) {
+            if (entry.value is FlowItem.Text) continue
+            val item = entry.value
+            units.add(FlowOrderUnit(item.top, item.left, entry.index, listOf(item)))
+        }
+        units.sortWith(
+            compareBy<FlowOrderUnit> {
+                if (it.sortY.isFinite()) it.sortY else Float.MAX_VALUE
+            }
+                .thenBy { if (it.left.isFinite()) it.left else Float.MAX_VALUE }
+                .thenBy { it.order }
+        )
+        val result = ArrayList<FlowItem>(items.size)
+        for (unit in units) result.addAll(unit.items)
+        return result
+    }
+
+    private fun detectSpanningTabularRows(
+        segments: List<Segment>,
+        split: Float
+    ): List<List<Segment>> {
+        if (segments.isEmpty()) return emptyList()
+        val grouped = groupByBaselineRows(
+            segments,
+            baselineOf = { it.baseline },
+            fontSizeOf = { it.fontSize },
+            leftOf = { it.left }
+        )
+        if (grouped.size < TABULAR_BAND_MIN_ROWS) return emptyList()
+        val rows = grouped.map { row ->
+            val left = ArrayList<Segment>()
+            val right = ArrayList<Segment>()
+            var crosses = false
+            for (segment in row) {
+                if (crossesColumnSplit(segment.left, segment.right, split)) {
+                    crosses = true
+                    break
+                }
+                if (segment.centerX < split) left.add(segment) else right.add(segment)
+            }
+            val baselines = row.mapNotNull { it.baseline.takeIf { b -> b.isFinite() } }
+            val baseline = if (baselines.isNotEmpty()) {
+                baselines.sum() / baselines.size
+            } else {
+                Float.NaN
+            }
+            val font = row.maxOfOrNull { segment ->
+                segment.fontSize.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_FONT_SIZE
+            } ?: DEFAULT_FONT_SIZE
+            val top = row.minOf { it.top }
+            val bottom = row.maxOf { it.bottom }
+            TabularRowInfo(
+                segments = row,
+                leftSegments = left,
+                rightSegments = right,
+                baseline = baseline,
+                top = top,
+                bottom = bottom,
+                fontSize = font,
+                candidate = !crosses && left.size >= 2 && right.size >= 2
+            )
+        }
+        fun tolerance(a: Segment, b: Segment): Float {
+            val font = max(a.fontSize, b.fontSize)
+            return max(
+                TABULAR_COLUMN_ALIGN_MIN_TOLERANCE_PT,
+                TABULAR_COLUMN_ALIGN_FONT_FACTOR * font
+            )
+        }
+        fun sameColumn(a: Segment, b: Segment): Boolean {
+            if (!a.left.isFinite() || !a.right.isFinite() ||
+                !b.left.isFinite() || !b.right.isFinite()
+            ) {
+                return false
+            }
+            val overlap = min(a.right, b.right) - max(a.left, b.left)
+            if (overlap > 0f) return true
+            val tol = tolerance(a, b)
+            return abs(a.left - b.left) <= tol || abs(a.right - b.right) <= tol
+        }
+        fun columnsMatch(reference: TabularRowInfo, row: TabularRowInfo): Boolean {
+            if (reference.leftSegments.size != row.leftSegments.size ||
+                reference.rightSegments.size != row.rightSegments.size
+            ) {
+                return false
+            }
+            for (index in reference.leftSegments.indices) {
+                if (!sameColumn(reference.leftSegments[index], row.leftSegments[index])) {
+                    return false
+                }
+            }
+            for (index in reference.rightSegments.indices) {
+                if (!sameColumn(reference.rightSegments[index], row.rightSegments[index])) {
+                    return false
+                }
+            }
+            return true
+        }
+        fun rowsAdjacent(previous: TabularRowInfo, current: TabularRowInfo): Boolean {
+            val gap = abs(current.baseline - previous.baseline)
+            if (!gap.isFinite() || gap <= 0f) return false
+            val maxGap = max(
+                12f,
+                TABULAR_BAND_MAX_ROW_GAP_FACTOR *
+                    max(previous.fontSize, current.fontSize)
+            )
+            return gap <= maxGap
+        }
+        fun segmentsMatchColumns(cells: List<Segment>, columns: List<Segment>): Boolean {
+            if (cells.isEmpty() || cells.size > columns.size) return false
+            var colIndex = 0
+            for (cell in cells) {
+                var matched = false
+                while (colIndex < columns.size) {
+                    if (sameColumn(cell, columns[colIndex])) {
+                        matched = true
+                        colIndex++
+                        break
+                    }
+                    colIndex++
+                }
+                if (!matched) return false
+            }
+            return true
+        }
+        fun rowMatchesBandColumns(row: TabularRowInfo, reference: TabularRowInfo): Boolean {
+            if (!row.candidate) return false
+            return segmentsMatchColumns(row.leftSegments, reference.leftSegments) &&
+                segmentsMatchColumns(row.rightSegments, reference.rightSegments)
+        }
+
+        val runs = ArrayList<IntRange>()
+        var index = 0
+        while (index < rows.size) {
+            if (!rows[index].candidate) {
+                index++
+                continue
+            }
+            var last = index
+            var next = index + 1
+            while (next < rows.size) {
+                val candidate = rows[next]
+                if (!candidate.candidate) break
+                if (!columnsMatch(rows[index], candidate)) break
+                if (!rowsAdjacent(rows[next - 1], candidate)) break
+                last = next
+                next++
+            }
+            if (last - index + 1 >= TABULAR_BAND_MIN_ROWS) {
+                runs.add(index..last)
+            }
+            index = if (last >= index) last + 1 else index + 1
+        }
+        if (runs.isEmpty()) return emptyList()
+        val accepted = BooleanArray(rows.size)
+        for (run in runs) {
+            var start = run.first
+            var end = run.last
+            val reference = rows[run.first]
+            while (start - 1 >= 0) {
+                val neighbor = rows[start - 1]
+                if (neighbor.baseline >= rows[start].baseline) break
+                if (!rowsAdjacent(neighbor, rows[start])) break
+                if (!rowMatchesBandColumns(neighbor, reference)) break
+                start--
+            }
+            while (end + 1 < rows.size) {
+                val neighbor = rows[end + 1]
+                if (neighbor.baseline <= rows[end].baseline) break
+                if (!rowsAdjacent(rows[end], neighbor)) break
+                if (!rowMatchesBandColumns(neighbor, reference)) break
+                end++
+            }
+            for (rowIndex in start..end) accepted[rowIndex] = true
+        }
+        val result = ArrayList<List<Segment>>()
+        for (rowIndex in rows.indices) {
+            if (accepted[rowIndex]) result.add(rows[rowIndex].segments)
+        }
+        return result
+    }
+
+    private fun splitTabularRowsByRules(
+        rows: List<List<Segment>>,
+        spanningRules: List<Rule>
+    ): List<List<List<Segment>>> {
+        if (rows.isEmpty()) return emptyList()
+        if (spanningRules.isEmpty()) return listOf(rows)
+        val chunks = ArrayList<MutableList<List<Segment>>>()
+        var current = ArrayList<List<Segment>>()
+        for ((index, row) in rows.withIndex()) {
+            if (index > 0) {
+                val previous = rows[index - 1]
+                val previousBottom = previous.maxOfOrNull { it.bottom } ?: Float.NaN
+                val nextTop = row.minOfOrNull { it.top } ?: Float.NaN
+                val splitHere = spanningRules.any { rule ->
+                    val center = (rule.rect.top + rule.rect.bottom) * 0.5f
+                    center.isFinite() && previousBottom.isFinite() && nextTop.isFinite() &&
+                        center > previousBottom - 1f && center < nextTop + 1f
+                }
+                if (splitHere && current.isNotEmpty()) {
+                    chunks.add(current)
+                    current = ArrayList()
+                }
+            }
+            current.add(row)
+        }
+        if (current.isNotEmpty()) chunks.add(current)
+        return chunks
+    }
+
     private fun buildFlowBlocksWithResult(
         items: List<FlowItem>,
         contentLeft: Float,
@@ -931,9 +1297,7 @@ object PdfPageLayout {
         collapseSideBySideFigures: Boolean = false
     ): FlowBuildResult {
         if (items.isEmpty()) return FlowBuildResult(emptyList(), null)
-        val sorted = items.sortedWith(
-            compareBy<FlowItem> { it.top }.thenBy { it.left }
-        )
+        val sorted = orderFlowItems(items)
         val blocks = ArrayList<DocxBlock>()
         val pending = ArrayList<Segment>()
         var previousSpan: ChunkSpan? = incomingSpan
@@ -2784,7 +3148,32 @@ object PdfPageLayout {
         contentRight: Float,
         bands: List<ClosedFloatingPointRange<Float>>
     ): List<FlowGroup> {
-        val (spanning, nonSpanning) = classifySpanningSegments(segments, split, bands)
+        val (baseSpanning, nonSpanningAll) = classifySpanningSegments(segments, split, bands)
+        val contentWidth = contentRight - contentLeft
+        val splitNearCenter = contentWidth.isFinite() && contentWidth > 0f &&
+            split.isFinite() &&
+            abs(split - (contentLeft + contentRight) * 0.5f) <= contentWidth * 0.10f
+        val tabularRows = if (splitNearCenter) {
+            detectSpanningTabularRows(nonSpanningAll, split)
+        } else {
+            emptyList()
+        }
+        val tabularSegments = tabularRows.flatten()
+        val tabularSet: Set<Segment> = if (tabularSegments.isEmpty()) {
+            emptySet()
+        } else {
+            tabularSegments.toHashSet()
+        }
+        val nonSpanning = if (tabularSet.isEmpty()) {
+            nonSpanningAll
+        } else {
+            nonSpanningAll.filterNot { it in tabularSet }
+        }
+        val spanning = if (tabularSegments.isEmpty()) {
+            baseSpanning
+        } else {
+            baseSpanning + tabularSegments
+        }
         val spaceTwips = computeColumnSpaceTwips(segments, split, bands)
         val colWidthPt = columnImageWidthPt(contentLeft, contentRight, spaceTwips)
         val leftColumnRight = contentLeft + colWidthPt
@@ -2815,17 +3204,13 @@ object PdfPageLayout {
             for (col in 0..1) {
                 val bandSegments = bands[band][col]
                 if (bandSegments.isEmpty()) continue
-                val sorted = bandSegments.sortedWith(
-                    compareBy<Segment> { it.top }.thenBy { it.left }
-                )
+                val sorted = orderSegmentsByBaseline(bandSegments)
                 val leftBound = if (col == 0) contentLeft else rightColumnLeft
                 val rightBound = if (col == 0) leftColumnRight else contentRight
                 flow.add(FlowGroup(sorted.map { it.toLine() }, leftBound, rightBound))
             }
             if (band < spanGroups.size) {
-                val sorted = spanGroups[band].sortedWith(
-                    compareBy<Segment> { it.top }.thenBy { it.left }
-                )
+                val sorted = orderSegmentsByBaseline(spanGroups[band])
                 flow.add(FlowGroup(sorted.map { it.toLine() }, contentLeft, contentRight))
             }
         }
@@ -2834,9 +3219,7 @@ object PdfPageLayout {
 
     private fun buildSpanGroups(spanning: List<Segment>): List<List<Segment>> {
         if (spanning.isEmpty()) return emptyList()
-        val sorted = spanning.sortedWith(
-            compareBy<Segment> { it.top }.thenBy { it.left }
-        )
+        val sorted = orderSegmentsByBaseline(spanning)
         val groups = ArrayList<MutableList<Segment>>()
         var groupBottom = Float.NEGATIVE_INFINITY
         var groupMaxFont = 0f
