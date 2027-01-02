@@ -93,7 +93,7 @@ object PdfToDocx {
     // plus full interior spacing trim and bottom-margin relief to keep the row
     // on one page.
     private const val GD_TIGHT_COLUMN_TABLE_TOP_RELIEF_TWIPS = 550
-    private const val GD_TIGHT_COLUMN_TABLE_FONT_SCALE = 0.95f
+    private const val GD_TIGHT_COLUMN_TABLE_FONT_SCALE = 0.90f
     private const val ANCHOR_MIN_HEIGHT_FRACTION = 0.10f
     private const val ANCHOR_LARGE_HEIGHT_FRACTION = 0.25f
     private const val ANCHOR_LARGE_WIDTH_FRACTION = 0.25f
