@@ -93,6 +93,7 @@ object PdfToDocx {
     // plus full interior spacing trim and bottom-margin relief to keep the row
     // on one page.
     private const val GD_TIGHT_COLUMN_TABLE_TOP_RELIEF_TWIPS = 550
+    private const val GD_TIGHT_COLUMN_TABLE_FONT_SCALE = 0.95f
     private const val ANCHOR_MIN_HEIGHT_FRACTION = 0.10f
     private const val ANCHOR_LARGE_HEIGHT_FRACTION = 0.25f
     private const val ANCHOR_LARGE_WIDTH_FRACTION = 0.25f
@@ -637,9 +638,53 @@ object PdfToDocx {
     }
 
     private fun fitPagesToHeight(pages: List<DocxPage>): List<DocxPage> {
+        if (pages.isEmpty()) return pages
+        val tightOverflow = BooleanArray(pages.size)
+        for (index in pages.indices) {
+            val page = pages[index]
+            val setup = page.pageSetup ?: continue
+            if (page.blocks.isEmpty()) continue
+            if (page.blocks.firstOrNull() !is DocxBlock.Table) continue
+            if (!hasSymmetricColumnTable(page.blocks)) continue
+            if (hasManySymmetricTableRows(page.blocks)) continue
+            val tightened = fitBlocksForSetup(page.blocks, setup)
+            val contentWidth = (setup.pageWidthTwips -
+                setup.margins.leftTwips - setup.margins.rightTwips).coerceAtLeast(1)
+            val usableHeight = (setup.pageHeightTwips -
+                setup.margins.topTwips - setup.margins.bottomTwips).coerceAtLeast(1)
+            val height = PageHeightFitter.estimateBlocksHeightTwips(
+                tightened,
+                contentWidth,
+                ignoreStoredLines = true
+            )
+            if (height > usableHeight) tightOverflow[index] = true
+        }
+        val groupTight = BooleanArray(pages.size)
+        val shrinkPage = BooleanArray(pages.size)
+        for (index in pages.indices) {
+            if (!tightOverflow[index]) continue
+            val setup = pages[index].pageSetup ?: continue
+            var left = index
+            while (left > 0 &&
+                pages[left - 1].pageSetup == setup &&
+                !hasManySymmetricTableRows(pages[left - 1].blocks)
+            ) {
+                left--
+            }
+            var right = index
+            while (right < pages.size - 1 &&
+                pages[right + 1].pageSetup == setup &&
+                !hasManySymmetricTableRows(pages[right + 1].blocks)
+            ) {
+                right++
+            }
+            for (other in left..right) groupTight[other] = true
+            shrinkPage[index] = true
+        }
+
         var changed = false
         val result = ArrayList<DocxPage>(pages.size)
-        for (page in pages) {
+        for ((index, page) in pages.withIndex()) {
             var setup = page.pageSetup
             if (setup == null || page.blocks.isEmpty()) {
                 result.add(page)
@@ -661,63 +706,49 @@ object PdfToDocx {
                 }
                 blocks = listOf(leadingGdTableParagraph()) + blocks
             }
-            var tightened = fitBlocksForSetup(blocks, setup)
-            if (!manySymmetricTables &&
-                page.blocks.firstOrNull() is DocxBlock.Table &&
-                hasSymmetricColumnTable(page.blocks)
-            ) {
-                val baseSetup = setup
-                val baseContentWidth = (baseSetup.pageWidthTwips -
-                    baseSetup.margins.leftTwips -
-                    baseSetup.margins.rightTwips).coerceAtLeast(1)
-                val baseUsableHeight = (baseSetup.pageHeightTwips -
-                    baseSetup.margins.topTwips -
-                    baseSetup.margins.bottomTwips).coerceAtLeast(1)
-                val postHeight = PageHeightFitter.estimateBlocksHeightTwips(
-                    tightened,
-                    baseContentWidth,
-                    ignoreStoredLines = true
-                )
-                if (postHeight > baseUsableHeight - GD_FIT_TRIGGER_MARGIN_TWIPS) {
-                    var margins = baseSetup.margins
-                    val newTop = (margins.topTwips -
-                        GD_TIGHT_COLUMN_TABLE_TOP_RELIEF_TWIPS)
-                        .coerceAtLeast(GD_TABLE_PAGE_MIN_TOP_MARGIN_TWIPS)
-                    if (newTop < margins.topTwips) {
-                        margins = margins.copy(topTwips = newTop)
-                    }
-                    if (margins.bottomTwips > 0) {
-                        margins = margins.copy(bottomTwips = 0)
-                    }
-                    var tightBlocks = page.blocks
-                    val canWidenColumns =
-                        margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS >=
-                            MIN_SIDE_MARGIN_TWIPS &&
-                            margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS >=
-                            MIN_SIDE_MARGIN_TWIPS
-                    if (canWidenColumns) {
-                        tightBlocks = tightBlocks.map { block ->
-                            if (isColumnTable(block)) {
-                                widenColumnTable(block as DocxBlock.Table)
-                            } else {
-                                block
-                            }
+            if (groupTight[index]) {
+                var margins = setup.margins
+                val newTop = (margins.topTwips -
+                    GD_TIGHT_COLUMN_TABLE_TOP_RELIEF_TWIPS)
+                    .coerceAtLeast(GD_TABLE_PAGE_MIN_TOP_MARGIN_TWIPS)
+                if (newTop < margins.topTwips) {
+                    margins = margins.copy(topTwips = newTop)
+                }
+                if (margins.bottomTwips > 0) {
+                    margins = margins.copy(bottomTwips = 0)
+                }
+                val canWidenColumns =
+                    margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS >=
+                        MIN_SIDE_MARGIN_TWIPS &&
+                        margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS >=
+                        MIN_SIDE_MARGIN_TWIPS
+                if (canWidenColumns) {
+                    blocks = blocks.map { block ->
+                        if (isColumnTable(block)) {
+                            widenColumnTable(block as DocxBlock.Table)
+                        } else {
+                            block
                         }
-                        margins = margins.copy(
-                            leftTwips = margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS,
-                            rightTwips = margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS
-                        )
                     }
-                    tightBlocks = PageHeightFitter.trimInteriorTableSpacingForGd(
-                        tightBlocks
+                    margins = margins.copy(
+                        leftTwips = margins.leftTwips - COLUMN_TABLE_WIDEN_TWIPS,
+                        rightTwips = margins.rightTwips - COLUMN_TABLE_WIDEN_TWIPS
                     )
-                    tightBlocks = listOf(leadingGdTableParagraph()) + tightBlocks
-                    val tightSetup = baseSetup.copy(margins = margins)
-                    tightened = fitBlocksForSetup(tightBlocks, tightSetup)
-                    setup = tightSetup
+                }
+                blocks = PageHeightFitter.trimInteriorTableSpacingForGd(blocks)
+                if (shrinkPage[index]) {
+                    blocks = shrinkBlocksForGdFit(
+                        blocks,
+                        GD_TIGHT_COLUMN_TABLE_FONT_SCALE
+                    )
+                }
+                if (margins != setup.margins) {
+                    setup = setup.copy(margins = margins)
                     setupChanged = true
                 }
+                blocks = listOf(leadingGdTableParagraph()) + blocks
             }
+            val tightened = fitBlocksForSetup(blocks, setup)
             if (tightened !== page.blocks || setupChanged) {
                 result.add(page.copy(blocks = tightened, pageSetup = setup))
                 changed = true
@@ -726,6 +757,100 @@ object PdfToDocx {
             }
         }
         return if (changed) result else pages
+    }
+
+    private fun shrinkBlocksForGdFit(
+        blocks: List<DocxBlock>,
+        scale: Float
+    ): List<DocxBlock> {
+        var changed = false
+        val result = ArrayList<DocxBlock>(blocks.size)
+        for (block in blocks) {
+            when (block) {
+                is DocxBlock.Paragraph -> {
+                    val paragraph = block.paragraph
+                    val scaledRuns = paragraph.runs.map { run ->
+                        val size = run.sizePt
+                        if (size != null && size.isFinite() && size > 0f) {
+                            val halfPoints = (size * scale * 2f)
+                                .roundToInt().coerceAtLeast(1)
+                            val newSize = halfPoints / 2f
+                            if (newSize < size) run.copy(sizePt = newSize) else run
+                        } else {
+                            run
+                        }
+                    }
+                    val maxSize = scaledRuns.mapNotNull { it.sizePt }
+                        .filter { it.isFinite() && it > 0f }
+                        .maxOrNull() ?: 11f
+                    val floor = maxOf(160, (maxSize * 23f).roundToInt())
+                    val newLine = if (
+                        paragraph.lineSpacingRule == DocxLineRule.EXACT &&
+                        paragraph.lineSpacingTwips > 20
+                    ) {
+                        val scaled = (paragraph.lineSpacingTwips * scale).roundToInt()
+                        minOf(
+                            paragraph.lineSpacingTwips,
+                            maxOf(floor, scaled)
+                        )
+                    } else {
+                        paragraph.lineSpacingTwips
+                    }
+                    val newBefore = (paragraph.spaceBeforeTwips * scale).roundToInt()
+                    val newAfter = (paragraph.spaceAfterTwips * scale).roundToInt()
+                    if (scaledRuns != paragraph.runs ||
+                        newLine != paragraph.lineSpacingTwips ||
+                        newBefore != paragraph.spaceBeforeTwips ||
+                        newAfter != paragraph.spaceAfterTwips ||
+                        paragraph.wrappedLineCount != 0
+                    ) {
+                        changed = true
+                        result.add(
+                            DocxBlock.Paragraph(
+                                paragraph.copy(
+                                    runs = scaledRuns,
+                                    lineSpacingTwips = newLine,
+                                    spaceBeforeTwips = newBefore,
+                                    spaceAfterTwips = newAfter,
+                                    wrappedLineCount = 0
+                                )
+                            )
+                        )
+                    } else {
+                        result.add(block)
+                    }
+                }
+                is DocxBlock.Table -> {
+                    var tableChanged = false
+                    val newRows = block.rows.map { row ->
+                        var rowChanged = false
+                        val newCells = row.cells.map { cell ->
+                            val newCellBlocks = shrinkBlocksForGdFit(cell.blocks, scale)
+                            if (newCellBlocks !== cell.blocks) {
+                                rowChanged = true
+                                cell.copy(blocks = newCellBlocks)
+                            } else {
+                                cell
+                            }
+                        }
+                        if (rowChanged) {
+                            tableChanged = true
+                            row.copy(cells = newCells)
+                        } else {
+                            row
+                        }
+                    }
+                    if (tableChanged) {
+                        changed = true
+                        result.add(block.copy(rows = newRows))
+                    } else {
+                        result.add(block)
+                    }
+                }
+                else -> result.add(block)
+            }
+        }
+        return if (changed) result else blocks
     }
 
     private fun fitBlocksForSetup(
