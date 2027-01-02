@@ -80,6 +80,23 @@ object PdfToDocx {
     private const val FORM_CLIP_EPSILON_PT = 0.5f
     private const val SLIDE_PAGE_ASPECT_THRESHOLD = 1.3f
     private const val SLIDE_FIT_SAFETY_TWIPS = 450
+    // A scanned page is a full-page raster image with no detected figures or
+    // rules. Sparse OCR labels on drawing sheets are replaced by the scan
+    // image; dense OCR text pages drop the scan and keep the text layout.
+    private const val SCAN_PAGE_FULL_IMAGE_FRACTION = 0.90f
+    private const val SCAN_OCR_DENSE_MIN_CHARS = 500
+    private const val SCAN_OCR_CENTER_GAP_MIN_PT = 0.6f
+    private const val SCAN_OCR_CENTER_GAP_FONT_FACTOR = 0.1f
+    private const val SCAN_OCR_CENTER_MIN_FRACTION = 0.35f
+    private const val SCAN_OCR_CENTER_MAX_FRACTION = 0.65f
+    private const val SCAN_OCR_LINE_NUMBER_CENTER_MIN_FRACTION = 0.44f
+    private const val SCAN_OCR_LINE_NUMBER_CENTER_MAX_FRACTION = 0.56f
+    private const val SCAN_OCR_LINE_NUMBER_MIN_COUNT = 4
+    private const val SCAN_OCR_LINE_NUMBER_CLUSTER_PT = 10f
+    private const val SCAN_OCR_LINE_NUMBER_STEP_FIVE_RATIO = 0.6f
+    private const val SCAN_OCR_WIDTH_SCALE = 0.97f
+    private const val SCAN_OCR_LINE_PITCH_CAP_FACTOR = 1.5f
+    private val SCAN_OCR_LINE_NUMBER_REGEX = Regex("""^\d{1,3}$""")
     private const val GD_FIT_TRIGGER_MARGIN_TWIPS = 550
     private const val GD_FIT_MARGIN_TWIPS = 800
     // Google Docs inserts an extra leading line before a section whose first
@@ -272,11 +289,7 @@ object PdfToDocx {
                 groupedMargins[currentPageKey] ?: margins,
                 marginComputation
             )
-            val pageWords = filterFurnitureWords(
-                collectPageWords(document, pageIndex + 1),
-                pageIndex,
-                furniture
-            )
+            val slideLike = widthPt > SLIDE_PAGE_ASPECT_THRESHOLD * heightPt
             val extraction = try {
                 PdfFigures.extract(
                     document,
@@ -291,6 +304,32 @@ object PdfToDocx {
             } catch (e: Exception) {
                 PdfGraphicsExtraction(emptyList(), emptyList())
             }
+            val scanPageCandidate = !slideLike &&
+                extraction.figures.isEmpty() &&
+                extraction.rules.isEmpty() &&
+                extraction.imageAreaFraction >= SCAN_PAGE_FULL_IMAGE_FRACTION
+            val rawPageWords = collectPageWords(
+                document,
+                pageIndex + 1,
+                preferHorizontalSize = scanPageCandidate,
+                splitScanColumnGutter = scanPageCandidate,
+                scanPageWidthPt = widthPt
+            )
+            val rawNonWhitespace = countNonWhitespaceChars(rawPageWords)
+            val isScanPage = scanPageCandidate && rawNonWhitespace > 0
+            val denseScanPage = isScanPage &&
+                rawNonWhitespace >= SCAN_OCR_DENSE_MIN_CHARS
+            val sparseScanPage = isScanPage && !denseScanPage
+            val preparedPageWords = if (denseScanPage) {
+                prepareScanOcrWords(rawPageWords, widthPt, heightPt)
+            } else {
+                rawPageWords
+            }
+            val pageWords = filterFurnitureWords(
+                preparedPageWords,
+                pageIndex,
+                furniture
+            )
             val figureRegions = extraction.figures
             val decorativeRegions = ArrayList<PdfFigureRegion>()
             val contentRegions = ArrayList<PdfFigureRegion>()
@@ -374,7 +413,42 @@ object PdfToDocx {
             val contentWidthTwips = (pageSetup.pageWidthTwips -
                 pageSetup.margins.leftTwips - pageSetup.margins.rightTwips)
                 .coerceAtLeast(1)
-            val slideLike = widthPt > SLIDE_PAGE_ASPECT_THRESHOLD * heightPt
+            if (sparseScanPage) {
+                val scanImage = try {
+                    extractImages(page, maxImageWidthEmu, maxImageHeightEmu)
+                        .maxByOrNull { it.widthEmu * it.heightEmu }
+                } catch (o: OutOfMemoryError) {
+                    null
+                } catch (e: Exception) {
+                    null
+                }
+                if (scanImage != null) {
+                    val pageWidthEmu = (widthPt * EMU_PER_POINT.toFloat())
+                        .roundToLong().coerceAtLeast(1L)
+                    val pageHeightEmu = (heightPt * EMU_PER_POINT.toFloat())
+                        .roundToLong().coerceAtLeast(1L)
+                    val scanBlock = DocxBlock.Image(
+                        scanImage.copy(
+                            widthEmu = pageWidthEmu,
+                            heightEmu = pageHeightEmu,
+                            anchorXTwips = 0,
+                            anchorYTwips = 0,
+                            keepNext = false,
+                            spaceBeforeTwips = 0,
+                            indentLeftTwips = null
+                        )
+                    )
+                    pages.add(
+                        DocxPage(
+                            blocks = listOf(scanBlock),
+                            pageSetup = pageSetup
+                        )
+                    )
+                    pageDecoratives.add(emptyList())
+                    onProgress?.invoke(pageIndex + 1, pageCount)
+                    continue
+                }
+            }
             val anchorSlideContent = slideLike && contentRegions.isNotEmpty()
             val portraitCandidates = if (slideLike) {
                 emptyList()
@@ -408,7 +482,9 @@ object PdfToDocx {
             var usedFigureBoxes = initialFigureBlocks
             var usedExclusions = initialExclusions
             var trailingAnchorBlocks: List<DocxBlock> = emptyList()
-            if (figureRegions.isEmpty()) {
+            if (denseScanPage) {
+                blocks = normalizeScanOcrBlocks(textBlocks)
+            } else if (figureRegions.isEmpty()) {
                 val legacyImages = try {
                     extractImages(page, maxImageWidthEmu, maxImageHeightEmu)
                 } catch (o: OutOfMemoryError) {
@@ -3048,8 +3124,17 @@ object PdfToDocx {
         )
     }
 
-    private fun collectPageWords(document: PDDocument, pageNumber: Int): List<PdfWord> {
+    private fun collectPageWords(
+        document: PDDocument,
+        pageNumber: Int,
+        preferHorizontalSize: Boolean = false,
+        splitScanColumnGutter: Boolean = false,
+        scanPageWidthPt: Float = 0f
+    ): List<PdfWord> {
         val collector = WordCollector()
+        collector.preferHorizontalSize = preferHorizontalSize
+        collector.splitScanColumnGutter = splitScanColumnGutter
+        collector.scanPageWidthPt = scanPageWidthPt
         collector.sortByPosition = true
         collector.startPage = pageNumber
         collector.endPage = pageNumber
@@ -3059,6 +3144,197 @@ object PdfToDocx {
             // Keep whatever words were collected before the failure.
         }
         return collector.words
+    }
+
+    private fun countNonWhitespaceChars(words: List<PdfWord>): Int {
+        var count = 0
+        for (word in words) {
+            for (ch in word.run.text) {
+                if (!ch.isWhitespace()) count++
+            }
+        }
+        return count
+    }
+
+    private fun normalizeScanOcrBlocks(blocks: List<DocxBlock>): List<DocxBlock> {
+        var changed = false
+
+        fun normalizeParagraph(paragraph: DocxParagraph): DocxParagraph {
+            val maxSize = paragraph.runs.mapNotNull { it.sizePt }
+                .filter { it.isFinite() && it > 0f }
+                .maxOrNull() ?: return paragraph
+            val cap = (maxSize * SCAN_OCR_LINE_PITCH_CAP_FACTOR * 20f)
+                .roundToInt().coerceAtLeast(1)
+            if (paragraph.lineSpacingRule != DocxLineRule.EXACT ||
+                paragraph.lineSpacingTwips <= cap
+            ) {
+                return paragraph
+            }
+            changed = true
+            return paragraph.copy(lineSpacingTwips = cap)
+        }
+
+        fun normalizeList(list: List<DocxBlock>): List<DocxBlock> {
+            var listChanged = false
+            val result = ArrayList<DocxBlock>(list.size)
+            for (block in list) {
+                val updated = when (block) {
+                    is DocxBlock.Paragraph -> {
+                        val paragraph = normalizeParagraph(block.paragraph)
+                        if (paragraph !== block.paragraph) {
+                            listChanged = true
+                            DocxBlock.Paragraph(paragraph)
+                        } else {
+                            block
+                        }
+                    }
+                    is DocxBlock.Table -> {
+                        var tableChanged = false
+                        val newRows = block.rows.map { row ->
+                            var rowChanged = false
+                            val newCells = row.cells.map { cell ->
+                                val newCellBlocks = normalizeList(cell.blocks)
+                                if (newCellBlocks !== cell.blocks) {
+                                    rowChanged = true
+                                    cell.copy(blocks = newCellBlocks)
+                                } else {
+                                    cell
+                                }
+                            }
+                            if (rowChanged) {
+                                tableChanged = true
+                                row.copy(cells = newCells)
+                            } else {
+                                row
+                            }
+                        }
+                        if (tableChanged) {
+                            listChanged = true
+                            block.copy(rows = newRows)
+                        } else {
+                            block
+                        }
+                    }
+                    else -> block
+                }
+                result.add(updated)
+            }
+            return if (listChanged) result else list
+        }
+
+        val normalized = normalizeList(blocks)
+        return if (changed) normalized else blocks
+    }
+
+    /**
+     * OCR text layers often use wildly different per-word horizontal scales
+     * (each word is squeezed to match the scanned glyph box). Normalize scan
+     * words to a common point size while preserving each word's measured
+     * advance through character spacing, and ignore patent-style gutter line
+     * numbers so two-column rows partition cleanly.
+     */
+    private fun prepareScanOcrWords(
+        words: List<PdfWord>,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<PdfWord> {
+        if (words.isEmpty()) return words
+        val withoutLineNumbers = dropScanGutterLineNumbers(
+            words,
+            pageWidthPt,
+            pageHeightPt
+        )
+        val sizes = ArrayList<Float>(withoutLineNumbers.size)
+        for (word in withoutLineNumbers) {
+            val size = word.run.sizePt
+            if (size != null && size.isFinite() && size > 0f) sizes.add(size)
+        }
+        if (sizes.isEmpty()) return withoutLineNumbers
+        sizes.sort()
+        val mid = sizes.size / 2
+        val median = if (sizes.size % 2 == 1) {
+            sizes[mid]
+        } else {
+            (sizes[mid - 1] + sizes[mid]) / 2f
+        }
+        if (!median.isFinite() || median <= 0f) return withoutLineNumbers
+        val canonical = PdfFontStyle.roundHalfPointSize(median.coerceIn(4f, 96f))
+        if (!canonical.isFinite() || canonical <= 0f) return withoutLineNumbers
+        val baseAdvance = canonical * 0.6f
+        val result = ArrayList<PdfWord>(withoutLineNumbers.size)
+        for (word in withoutLineNumbers) {
+            val text = word.run.text
+            val width = word.rightPt - word.leftPt
+            val chars = text.length
+            val spacing = if (chars > 0 && width.isFinite() && width > 0f) {
+                val avgAdvance = (width / chars) * SCAN_OCR_WIDTH_SCALE
+                if (avgAdvance.isFinite() && avgAdvance > 0f) {
+                    ((avgAdvance - baseAdvance) * 20f).roundToInt()
+                        .coerceIn(-200, 100)
+                } else {
+                    0
+                }
+            } else {
+                0
+            }
+            result.add(
+                word.copy(
+                    run = word.run.copy(
+                        sizePt = canonical,
+                        charSpacingTwips = spacing
+                    ),
+                    fontSizePt = canonical
+                )
+            )
+        }
+        return result
+    }
+
+    private fun dropScanGutterLineNumbers(
+        words: List<PdfWord>,
+        pageWidthPt: Float,
+        pageHeightPt: Float
+    ): List<PdfWord> {
+        if (!pageWidthPt.isFinite() || pageWidthPt <= 0f ||
+            !pageHeightPt.isFinite() || pageHeightPt <= 0f
+        ) {
+            return words
+        }
+        val candidates = ArrayList<PdfWord>()
+        for (word in words) {
+            val text = word.run.text.trim()
+            if (!SCAN_OCR_LINE_NUMBER_REGEX.matches(text)) continue
+            val centerX = (word.leftPt + word.rightPt) * 0.5f
+            if (!centerX.isFinite()) continue
+            if (centerX < pageWidthPt * SCAN_OCR_LINE_NUMBER_CENTER_MIN_FRACTION ||
+                centerX > pageWidthPt * SCAN_OCR_LINE_NUMBER_CENTER_MAX_FRACTION
+            ) {
+                continue
+            }
+            if (word.baselineY < pageHeightPt * 0.10f ||
+                word.baselineY > pageHeightPt * 0.95f
+            ) {
+                continue
+            }
+            candidates.add(word)
+        }
+        if (candidates.size < SCAN_OCR_LINE_NUMBER_MIN_COUNT) return words
+        val centers = candidates.map { (it.leftPt + it.rightPt) * 0.5f }.sorted()
+        val medianCenter = centers[centers.size / 2]
+        val clustered = candidates.filter { word ->
+            val centerX = (word.leftPt + word.rightPt) * 0.5f
+            abs(centerX - medianCenter) <= SCAN_OCR_LINE_NUMBER_CLUSTER_PT
+        }
+        if (clustered.size < SCAN_OCR_LINE_NUMBER_MIN_COUNT) return words
+        val stepFive = clustered.count { word ->
+            val value = word.run.text.trim().toIntOrNull()
+            value != null && value % 5 == 0
+        }
+        if (stepFive.toFloat() / clustered.size < SCAN_OCR_LINE_NUMBER_STEP_FIVE_RATIO) {
+            return words
+        }
+        val drop = clustered.toHashSet()
+        return words.filterNot { it in drop }
     }
 
     private fun extractBlocks(
@@ -3184,6 +3460,10 @@ object PdfToDocx {
         )
 
         val words = mutableListOf<PdfWord>()
+
+        var preferHorizontalSize = false
+        var splitScanColumnGutter = false
+        var scanPageWidthPt = 0f
 
         private var lastRight: Float? = null
         private var lastBaseline: Float? = null
@@ -3423,11 +3703,11 @@ object PdfToDocx {
                 for (chunk in chunks) {
                     val chunkText = chunk.second
                     if (chunkText.isBlank()) continue
-                    val style = styleFromPositions(chunk.first)
+                    val style = styleFromPositions(chunk.first, preferHorizontalSize)
                     addWord(chunkText, chunk.first, style)
                 }
             } else {
-                val style = styleFromPositions(textPositions)
+                val style = styleFromPositions(textPositions, preferHorizontalSize)
                 addWord(word, textPositions, style)
             }
         }
@@ -3439,15 +3719,31 @@ object PdfToDocx {
             if (textPositions == null || textPositions.size < 2) return null
             var maxFontSize = 0f
             for (position in textPositions) {
-                val size = effectivePositionSize(position)
+                val size = effectivePositionSize(position, preferHorizontalSize)
                 if (size.isFinite() && size > maxFontSize) maxFontSize = size
             }
             val threshold = maxOf(8f, 1.2f * maxFontSize)
+            val scanCenterMin = if (splitScanColumnGutter &&
+                scanPageWidthPt.isFinite() && scanPageWidthPt > 0f
+            ) {
+                scanPageWidthPt * SCAN_OCR_CENTER_MIN_FRACTION
+            } else {
+                Float.NaN
+            }
+            val scanCenterMax = if (scanCenterMin.isFinite()) {
+                scanPageWidthPt * SCAN_OCR_CENTER_MAX_FRACTION
+            } else {
+                Float.NaN
+            }
+            val scanMinGap = maxOf(
+                SCAN_OCR_CENTER_GAP_MIN_PT,
+                SCAN_OCR_CENTER_GAP_FONT_FACTOR * maxFontSize
+            )
             val segments = ArrayList<Pair<MutableList<TextPosition>, String>>()
             var currentPositions = ArrayList<TextPosition>()
             var currentText = StringBuilder()
             var lastXEnd: Float? = null
-            for (position in textPositions) {
+            for ((index, position) in textPositions.withIndex()) {
                 val unicode = try {
                     position.unicode
                 } catch (e: Exception) {
@@ -3472,9 +3768,21 @@ object PdfToDocx {
                 }
                 if (!blank && x0.isFinite()) {
                     val previousEnd = lastXEnd
-                    if (previousEnd != null && previousEnd.isFinite() &&
-                        x0 - previousEnd > threshold &&
-                        currentPositions.isNotEmpty()
+                    val isScanCenterGap = if (scanCenterMin.isFinite() &&
+                        previousEnd != null && previousEnd.isFinite()
+                    ) {
+                        val gap = x0 - previousEnd
+                        val midpoint = (previousEnd + x0) * 0.5f
+                        gap >= scanMinGap &&
+                            midpoint >= scanCenterMin &&
+                            midpoint <= scanCenterMax
+                    } else {
+                        false
+                    }
+                    if (currentPositions.isNotEmpty() &&
+                        ((previousEnd != null && previousEnd.isFinite() &&
+                            x0 - previousEnd > threshold) ||
+                            isScanCenterGap)
                     ) {
                         segments.add(currentPositions to currentText.toString())
                         currentPositions = ArrayList()
@@ -3534,7 +3842,7 @@ object PdfToDocx {
                 }
                 val family = PdfFontStyle.mapFamily(fontName ?: "")
                 val styleKey = positionStyleKey(position)
-                val size = effectivePositionSize(position)
+                val size = effectivePositionSize(position, preferHorizontalSize)
                 val y = try {
                     position.yDirAdj
                 } catch (e: Exception) {
@@ -3968,7 +4276,10 @@ object PdfToDocx {
         )
     }
 
-    private fun styleFromPositions(textPositions: MutableList<TextPosition>?): RunStyle {
+    private fun styleFromPositions(
+        textPositions: MutableList<TextPosition>?,
+        preferHorizontalSize: Boolean = false
+    ): RunStyle {
         val position = textPositions?.firstOrNull { pos -> !pos.unicode.isNullOrBlank() }
             ?: textPositions?.firstOrNull()
         if (position == null) {
@@ -4012,7 +4323,7 @@ object PdfToDocx {
         val bold = PdfFontStyle.isBold(fontName, fontWeight)
         val italic = PdfFontStyle.isItalic(fontName, italicAngle)
 
-        val effectiveSize = effectivePositionSize(position)
+        val effectiveSize = effectivePositionSize(position, preferHorizontalSize)
         val sizePt = if (effectiveSize > 0f) effectiveSize else null
 
         val fontFamily = PdfFontStyle.mapFamily(fontName)
@@ -4040,14 +4351,31 @@ object PdfToDocx {
     // sizes, not multipliers, so do not multiply them by fontSize again.
     // Prefer yScale so horizontal scaling (Tz) does not inflate w:sz; fallback
     // to xScale, then the int-truncated fontSizeInPt, then raw fontSize.
-    private fun effectivePositionSize(position: TextPosition): Float {
+    private fun effectivePositionSize(
+        position: TextPosition,
+        preferHorizontal: Boolean = false
+    ): Float {
         val rawSize = try {
-            PdfFontStyle.effectiveFontSizePt(
-                fontSize = position.fontSize,
-                fontSizeInPt = position.fontSizeInPt,
-                xScale = position.xScale,
-                yScale = position.yScale
-            )
+            if (preferHorizontal) {
+                val horizontal = abs(position.xScale)
+                if (horizontal.isFinite() && horizontal > 0f) {
+                    horizontal
+                } else {
+                    PdfFontStyle.effectiveFontSizePt(
+                        fontSize = position.fontSize,
+                        fontSizeInPt = position.fontSizeInPt,
+                        xScale = position.xScale,
+                        yScale = position.yScale
+                    )
+                }
+            } else {
+                PdfFontStyle.effectiveFontSizePt(
+                    fontSize = position.fontSize,
+                    fontSizeInPt = position.fontSizeInPt,
+                    xScale = position.xScale,
+                    yScale = position.yScale
+                )
+            }
         } catch (e: Exception) {
             0f
         }

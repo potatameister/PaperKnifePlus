@@ -51,7 +51,8 @@ data class PdfRule(
  */
 data class PdfGraphicsExtraction(
     val figures: List<PdfFigureRegion>,
-    val rules: List<PdfRule>
+    val rules: List<PdfRule>,
+    val imageAreaFraction: Float = 0f
 )
 
 /**
@@ -178,6 +179,29 @@ object PdfFigures {
         }
         if (collector.boxes.isEmpty()) return empty
 
+        var imageAreaFraction = 0f
+        val pageLeft = geometry.llx
+        val pageBottom = geometry.lly
+        val pageRight = geometry.llx + geometry.widthPt
+        val pageTop = geometry.lly + geometry.heightPt
+        for (box in collector.boxes) {
+            if (box.kind != BoxKind.IMAGE) continue
+            if (!box.minX.isFinite() || !box.minY.isFinite() ||
+                !box.maxX.isFinite() || !box.maxY.isFinite()
+            ) {
+                continue
+            }
+            val minX = max(box.minX, pageLeft)
+            val minY = max(box.minY, pageBottom)
+            val maxX = min(box.maxX, pageRight)
+            val maxY = min(box.maxY, pageTop)
+            if (minX >= maxX || minY >= maxY) continue
+            val fraction = ((maxX - minX) * (maxY - minY)) / pageArea
+            if (fraction.isFinite() && fraction > imageAreaFraction) {
+                imageAreaFraction = fraction
+            }
+        }
+
         val rules = ArrayList<PdfRule>()
         val nonRuleBoxes = ArrayList<RawBox>(collector.boxes.size)
         for (box in collector.boxes) {
@@ -190,11 +214,15 @@ object PdfFigures {
         }
 
         val filtered = filterBoxes(nonRuleBoxes, geometry, pageArea)
-        if (filtered.isEmpty()) return PdfGraphicsExtraction(emptyList(), rules)
+        if (filtered.isEmpty()) {
+            return PdfGraphicsExtraction(emptyList(), rules, imageAreaFraction)
+        }
 
         val clusters = clusterBoxes(filtered)
         val accepted = selectClusters(clusters, pageArea, geometry.displayWidthPt)
-        if (accepted.isEmpty()) return PdfGraphicsExtraction(emptyList(), rules)
+        if (accepted.isEmpty()) {
+            return PdfGraphicsExtraction(emptyList(), rules, imageAreaFraction)
+        }
 
         val pageBitmap = try {
             val provided = try {
@@ -219,7 +247,7 @@ object PdfFigures {
         if (pageBitmap == null || pageBitmap.isRecycled ||
             pageBitmap.width <= 0 || pageBitmap.height <= 0
         ) {
-            return PdfGraphicsExtraction(emptyList(), rules)
+            return PdfGraphicsExtraction(emptyList(), rules, imageAreaFraction)
         }
 
         val displayWidthPt = geometry.displayWidthPt
@@ -227,12 +255,12 @@ object PdfFigures {
         if (!displayWidthPt.isFinite() || displayWidthPt <= 0f ||
             !displayHeightPt.isFinite() || displayHeightPt <= 0f
         ) {
-            return PdfGraphicsExtraction(emptyList(), rules)
+            return PdfGraphicsExtraction(emptyList(), rules, imageAreaFraction)
         }
         val scaleX = pageBitmap.width / displayWidthPt
         val scaleY = pageBitmap.height / displayHeightPt
         if (!scaleX.isFinite() || scaleX <= 0f || !scaleY.isFinite() || scaleY <= 0f) {
-            return PdfGraphicsExtraction(emptyList(), rules)
+            return PdfGraphicsExtraction(emptyList(), rules, imageAreaFraction)
         }
 
         val paddingPxX = CROP_PADDING_PT * scaleX
@@ -300,7 +328,7 @@ object PdfFigures {
                 regions.none { region -> ruleCoveredByFigure(rule, region.rect) }
             }
             .sortedWith(compareBy<PdfRule> { it.rect.top }.thenBy { it.rect.left })
-        return PdfGraphicsExtraction(regions, keptRules)
+        return PdfGraphicsExtraction(regions, keptRules, imageAreaFraction)
     }
 
     private fun classifyRule(box: RawBox, geometry: PageGeometry): PdfRule? {
