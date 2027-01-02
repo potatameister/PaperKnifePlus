@@ -3165,13 +3165,24 @@ object PdfToDocx {
                 .maxOrNull() ?: return paragraph
             val cap = (maxSize * SCAN_OCR_LINE_PITCH_CAP_FACTOR * 20f)
                 .roundToInt().coerceAtLeast(1)
-            if (paragraph.lineSpacingRule != DocxLineRule.EXACT ||
-                paragraph.lineSpacingTwips <= cap
-            ) {
-                return paragraph
-            }
+            val existingMark = paragraph.markRun
+            val markSource = paragraph.runs.firstOrNull { run ->
+                run.sizePt != null && !run.fontFamily.isNullOrBlank()
+            } ?: paragraph.runs.firstOrNull { it.sizePt != null } ?: paragraph.runs.firstOrNull()
+            val desiredMark = existingMark ?: markSource?.copy(
+                text = "",
+                charSpacingTwips = 0,
+                vertAlign = null,
+                positionHalfPoints = null
+            )
+            val capped = paragraph.lineSpacingRule == DocxLineRule.EXACT &&
+                paragraph.lineSpacingTwips > cap
+            if (!capped && desiredMark === existingMark) return paragraph
             changed = true
-            return paragraph.copy(lineSpacingTwips = cap)
+            return paragraph.copy(
+                lineSpacingTwips = if (capped) cap else paragraph.lineSpacingTwips,
+                markRun = desiredMark
+            )
         }
 
         fun normalizeList(list: List<DocxBlock>): List<DocxBlock> {
@@ -3278,13 +3289,23 @@ object PdfToDocx {
                 val spacing = maxOf(left?.second ?: 0, right?.second ?: 0)
                     .takeIf { it > 0 }
                     ?: scanOcrDefaultLinePitchTwips(runs)
+                val markSource = runs.firstOrNull { run ->
+                    run.sizePt != null && !run.fontFamily.isNullOrBlank()
+                } ?: runs.firstOrNull { it.sizePt != null }
+                val markRun = markSource?.copy(
+                    text = "",
+                    charSpacingTwips = 0,
+                    vertAlign = null,
+                    positionHalfPoints = null
+                )
                 result.add(
                     DocxBlock.Paragraph(
                         DocxParagraph(
                             runs = runs,
                             lineSpacingTwips = spacing,
                             lineSpacingRule = DocxLineRule.EXACT,
-                            tabStopsTwips = listOf(tabStop)
+                            tabStopsTwips = listOf(tabStop),
+                            markRun = markRun
                         )
                     )
                 )

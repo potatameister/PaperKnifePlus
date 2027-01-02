@@ -42,7 +42,13 @@ data class DocxParagraph(
      * were removed (0 when the paragraph keeps explicit breaks). Used only for
      * table/page height fitting, never serialized.
      */
-    val wrappedLineCount: Int = 0
+    val wrappedLineCount: Int = 0,
+    /**
+     * Optional run properties for the paragraph mark. Google Docs uses the
+     * paragraph mark size to clamp tiny exact line pitches, so scan OCR pages
+     * set it to the text size.
+     */
+    val markRun: DocxRun? = null
 )
 
 data class DocxImage(
@@ -980,7 +986,8 @@ object DocxWriter {
             paragraph.keepLines ||
             paragraph.tabStopsTwips.isNotEmpty() ||
             paragraph.rightTabStopsTwips.isNotEmpty() ||
-            paragraph.pageBreakBefore
+            paragraph.pageBreakBefore ||
+            paragraph.markRun != null
         if (paragraph.runs.isEmpty() && !hasProps) {
             return "<w:p/>"
         }
@@ -1057,6 +1064,25 @@ object DocxWriter {
                 }
                 if (jcValue != null) {
                     append("<w:jc w:val=\"").append(jcValue).append("\"/>")
+                }
+                val markRun = paragraph.markRun
+                if (markRun != null) {
+                    append("<w:rPr>")
+                    val markFamily = markRun.fontFamily?.trim()
+                    if (!markFamily.isNullOrEmpty()) {
+                        val escapedFamily = escapeXml(markFamily)
+                        append("<w:rFonts w:ascii=\"").append(escapedFamily)
+                            .append("\" w:hAnsi=\"").append(escapedFamily).append("\"/>")
+                    }
+                    if (markRun.bold) append("<w:b/>")
+                    if (markRun.italic) append("<w:i/>")
+                    val markSize = markRun.sizePt
+                    if (markSize != null && markSize > 0f) {
+                        val halfPoints = (markSize * 2f).roundToInt().coerceAtLeast(1)
+                        append("<w:sz w:val=\"").append(halfPoints).append("\"/>")
+                        append("<w:szCs w:val=\"").append(halfPoints).append("\"/>")
+                    }
+                    append("</w:rPr>")
                 }
                 append("</w:pPr>")
             }
