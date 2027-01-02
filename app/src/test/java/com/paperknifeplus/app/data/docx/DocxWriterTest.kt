@@ -2534,6 +2534,83 @@ class DocxWriterTest {
         )
     }
 
+    @Test
+    fun groupsAnchoredImagesOnManySymmetricColumnTableSection() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1, 2, 3),
+            extension = "jpg",
+            widthEmu = 1_000_000L,
+            heightEmu = 500_000L,
+            anchorXTwips = 500,
+            anchorYTwips = 800
+        )
+        val table = DocxBlock.Table(
+            columnWidthsTwips = listOf(4000, 400, 4000),
+            rows = listOf(
+                DocxTableRow(
+                    cells = listOf(
+                        DocxTableCell(
+                            blocks = listOf(
+                                DocxBlock.Paragraph(
+                                    DocxParagraph(runs = listOf(DocxRun(text = "Left")))
+                                )
+                            ),
+                            widthTwips = 4000
+                        ),
+                        DocxTableCell(blocks = emptyList(), widthTwips = 400),
+                        DocxTableCell(
+                            blocks = listOf(
+                                DocxBlock.Paragraph(
+                                    DocxParagraph(runs = listOf(DocxRun(text = "Right")))
+                                )
+                            ),
+                            widthTwips = 4000
+                        )
+                    )
+                )
+            )
+        )
+        val separator = DocxBlock.Rule(thicknessPt = 0.5f)
+        val blocks = (0 until 8).flatMap { listOf(table, separator) } + listOf(
+            DocxBlock.Image(image),
+            DocxBlock.Image(image.copy(anchorXTwips = 900))
+        )
+        val page = DocxPage(
+            blocks = blocks,
+            pageSetup = DocxPageSetup(
+                pageWidthTwips = 12240,
+                pageHeightTwips = 15840,
+                landscape = false,
+                margins = DocxMargins()
+            )
+        )
+        val document = DocxDocument(
+            pages = listOf(page),
+            pageWidthTwips = 12240,
+            pageHeightTwips = 15840,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val parsed = parseXml(entries["word/document.xml"] ?: ByteArray(0))
+        val body = parsed.getElementsByTagNameNS(NS_W, "body").item(0) as Element
+        val paragraphs = directChildren(body, "p")
+        val nsWp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        val anchoredParagraphs = paragraphs.filter {
+            it.getElementsByTagNameNS(nsWp, "anchor").length > 0
+        }
+        assertEquals(
+            "anchored images should share one paragraph on form-like sections",
+            1,
+            anchoredParagraphs.size
+        )
+        assertEquals(
+            2,
+            anchoredParagraphs.single().getElementsByTagNameNS(nsWp, "anchor").length
+        )
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)

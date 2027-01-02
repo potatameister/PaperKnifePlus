@@ -544,6 +544,8 @@ object DocxWriter {
                     section.pageSetup.margins.bottomTwips).coerceAtLeast(1)
                 val slideSection = section.pageSetup.pageWidthTwips * 10 >
                     section.pageSetup.pageHeightTwips * 13
+                val groupAnchoredImages = slideSection ||
+                    hasManySymmetricColumnTables(section)
                 val emitted = ArrayList<String>()
                 var previousAtomWasColumnBreak = false
                 var atomIndex = 0
@@ -581,7 +583,7 @@ object DocxWriter {
                             emitted.add(buildParagraph(paragraph))
                         }
                         is SectionAtom.Image -> {
-                            if (slideSection &&
+                            if (groupAnchoredImages &&
                                 isAnchoredImage(atom.image) &&
                                 imageIndex < images.size
                             ) {
@@ -1421,6 +1423,22 @@ object DocxWriter {
             append("</wp:inline>")
             append("</w:drawing></w:r></w:p>")
         }
+    }
+
+    private fun hasManySymmetricColumnTables(section: DocumentSection): Boolean {
+        var count = 0
+        for (atom in section.atoms) {
+            if (atom !is SectionAtom.Table) continue
+            val table = atom.table
+            val grid = table.columnWidthsTwips
+            if (table.rows.size == 1 && grid.size == 3 &&
+                grid[0] == grid[2] && grid[1] > 0
+            ) {
+                count++
+                if (count >= 8) return true
+            }
+        }
+        return false
     }
 
     private fun isAnchoredImage(image: DocxImage): Boolean {
