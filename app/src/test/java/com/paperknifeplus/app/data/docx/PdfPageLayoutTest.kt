@@ -4023,4 +4023,105 @@ class PdfPageLayoutTest {
             table.columnWidthsTwips[0] < table.columnWidthsTwips[2]
         )
     }
+
+    @Test
+    fun firstPageOnlyHeaderDecorationBelowTopMarginUsesFirstPageHeader() {
+        assertTrue(
+            PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                startsOnFirstPage = true,
+                firstSectionPageCount = 1,
+                documentPageCount = 14,
+                nextSectionDefinesHeader = false,
+                repeatsOnOtherPages = false,
+                decorationBottomPt = 82f,
+                topMarginPt = 38f
+            )
+        )
+    }
+
+    @Test
+    fun headerDecorationWithNextSectionHeaderStaysInSectionHeader() {
+        assertFalse(
+            PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                startsOnFirstPage = true,
+                firstSectionPageCount = 1,
+                documentPageCount = 23,
+                nextSectionDefinesHeader = true,
+                repeatsOnOtherPages = false,
+                decorationBottomPt = 120f,
+                topMarginPt = 40f
+            )
+        )
+    }
+
+    @Test
+    fun repeatingHeaderDecorationStaysInSectionHeader() {
+        assertFalse(
+            PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                startsOnFirstPage = true,
+                firstSectionPageCount = 1,
+                documentPageCount = 23,
+                nextSectionDefinesHeader = false,
+                repeatsOnOtherPages = true,
+                decorationBottomPt = 120f,
+                topMarginPt = 40f
+            )
+        )
+    }
+
+    @Test
+    fun headerMarginConfinedLogoKeepsExistingHeaderPlacement() {
+        assertFalse(
+            PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                startsOnFirstPage = true,
+                firstSectionPageCount = 1,
+                documentPageCount = 6,
+                nextSectionDefinesHeader = false,
+                repeatsOnOtherPages = false,
+                decorationBottomPt = 60f,
+                topMarginPt = 80f
+            )
+        )
+    }
+
+    @Test
+    fun singlePageDocumentHeaderDecorationKeepsExistingPlacement() {
+        assertFalse(
+            PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                startsOnFirstPage = true,
+                firstSectionPageCount = 1,
+                documentPageCount = 1,
+                nextSectionDefinesHeader = false,
+                repeatsOnOtherPages = false,
+                decorationBottomPt = 120f,
+                topMarginPt = 40f
+            )
+        )
+    }
+
+    @Test
+    fun multiPageOrLaterSectionDecorationsAreNotTreatedAsFirstPageOnly() {
+        assertFalse(
+            PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                startsOnFirstPage = true,
+                firstSectionPageCount = 2,
+                documentPageCount = 14,
+                nextSectionDefinesHeader = false,
+                repeatsOnOtherPages = false,
+                decorationBottomPt = 120f,
+                topMarginPt = 40f
+            )
+        )
+        assertFalse(
+            PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                startsOnFirstPage = false,
+                firstSectionPageCount = 1,
+                documentPageCount = 14,
+                nextSectionDefinesHeader = false,
+                repeatsOnOtherPages = false,
+                decorationBottomPt = 120f,
+                topMarginPt = 40f
+            )
+        )
+    }
 }

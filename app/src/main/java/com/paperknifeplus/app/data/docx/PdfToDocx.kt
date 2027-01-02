@@ -1533,7 +1533,8 @@ object PdfToDocx {
                     blocks = keptBlocks,
                     pageSetup = page.pageSetup,
                     header = page.header,
-                    footer = page.footer
+                    footer = page.footer,
+                    firstHeader = page.firstHeader
                 )
             )
         }
@@ -2457,6 +2458,81 @@ object PdfToDocx {
         val pages: MutableSet<Int>
     )
 
+    private fun sameDecorationRect(first: RectF, second: RectF): Boolean {
+        return abs(first.left - second.left) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
+            abs(first.top - second.top) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
+            abs(first.right - second.right) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
+            abs(first.bottom - second.bottom) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT
+    }
+
+    private fun includedDecorationClusters(
+        range: IntRange,
+        pageDecoratives: List<List<PdfFigureRegion>>
+    ): List<DecorativeCluster> {
+        val pageCount = range.count()
+        val clusters = ArrayList<DecorativeCluster>()
+        for (pageIndex in range) {
+            val regions = pageDecoratives.getOrNull(pageIndex).orEmpty()
+            for (region in regions) {
+                val match = clusters.firstOrNull { cluster ->
+                    sameDecorationRect(region.rect, cluster.representative.rect)
+                }
+                if (match != null) {
+                    match.pages.add(pageIndex)
+                } else {
+                    clusters.add(DecorativeCluster(region, mutableSetOf(pageIndex)))
+                }
+            }
+        }
+        return clusters
+            .filter { it.pages.size * 2 > pageCount || pageCount == 1 }
+            .sortedWith(
+                compareBy<DecorativeCluster> { it.representative.rect.top }
+                    .thenBy { it.representative.rect.left }
+            )
+    }
+
+    private fun decorationRepeatsOutsidePage(
+        region: PdfFigureRegion,
+        pageIndex: Int,
+        pageDecoratives: List<List<PdfFigureRegion>>
+    ): Boolean {
+        for (otherIndex in pageDecoratives.indices) {
+            if (otherIndex == pageIndex) continue
+            if (pageDecoratives[otherIndex].any { other ->
+                    sameDecorationRect(region.rect, other.rect)
+                }
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun sectionWillEmitHeader(
+        range: IntRange,
+        pages: List<DocxPage>,
+        pageDecoratives: List<List<PdfFigureRegion>>,
+        furniture: FurnitureDetection
+    ): Boolean {
+        val pageCount = range.count()
+        val headerOccurrences = range.count { index ->
+            furniture.pages.getOrNull(index)?.header != null
+        }
+        if (headerOccurrences > 0 &&
+            (pageCount == 1 || headerOccurrences * 2 >= pageCount)
+        ) {
+            return true
+        }
+        val setup = pages[range.first].pageSetup ?: return false
+        val heightPt = setup.pageHeightTwips / TWIPS_PER_POINT.toFloat()
+        return includedDecorationClusters(range, pageDecoratives).any { cluster ->
+            val rect = cluster.representative.rect
+            val centerY = (rect.top + rect.bottom) * 0.5f
+            centerY < heightPt * FURNITURE_FOOTER_BAND_FRACTION
+        }
+    }
+
     private fun assignSectionFurniture(
         pages: List<DocxPage>,
         pageDecoratives: List<List<PdfFigureRegion>>,
@@ -2476,11 +2552,12 @@ object PdfToDocx {
         val result = pages.toMutableList()
         var previousNumberingIndex: Int? = null
         var previousNumberingValue: Int? = null
-        for (range in groups) {
+        for ((groupIndex, range) in groups.withIndex()) {
             val setup = pages[range.first].pageSetup ?: continue
             val widthPt = setup.pageWidthTwips / TWIPS_PER_POINT.toFloat()
             val heightPt = setup.pageHeightTwips / TWIPS_PER_POINT.toFloat()
             val bodyLeftPt = setup.margins.leftTwips / TWIPS_PER_POINT.toFloat()
+            val topMarginPt = setup.margins.topTwips / TWIPS_PER_POINT.toFloat()
             val pageCount = range.count()
 
             val headerOccurrences = range.mapNotNull { index ->
@@ -2595,38 +2672,35 @@ object PdfToDocx {
                 previousNumberingValue = lastValue
             }
 
-            val clusters = ArrayList<DecorativeCluster>()
-            for (pageIndex in range) {
-                val regions = pageDecoratives.getOrNull(pageIndex).orEmpty()
-                for (region in regions) {
-                    val rect = region.rect
-                    val match = clusters.firstOrNull { cluster ->
-                        val other = cluster.representative.rect
-                        abs(rect.left - other.left) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
-                            abs(rect.top - other.top) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
-                            abs(rect.right - other.right) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
-                            abs(rect.bottom - other.bottom) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT
-                    }
-                    if (match != null) {
-                        match.pages.add(pageIndex)
-                    } else {
-                        clusters.add(DecorativeCluster(region, mutableSetOf(pageIndex)))
-                    }
-                }
-            }
-            val includedClusters = clusters
-                .filter { it.pages.size * 2 > pageCount || pageCount == 1 }
-                .sortedWith(
-                    compareBy<DecorativeCluster> { it.representative.rect.top }
-                        .thenBy { it.representative.rect.left }
-                )
+            val includedClusters = includedDecorationClusters(range, pageDecoratives)
+            val nextRange = groups.getOrNull(groupIndex + 1)
+            val nextSectionDefinesHeader = nextRange != null &&
+                sectionWillEmitHeader(nextRange, pages, pageDecoratives, furniture)
             val headerImages = ArrayList<DocxImage>()
+            val firstHeaderImages = ArrayList<DocxImage>()
             val footerImages = ArrayList<DocxImage>()
             for (cluster in includedClusters) {
                 val region = cluster.representative
-                val image = anchoredBlockForRegion(region, fullSourceRect = true).image
                 val centerY = (region.rect.top + region.rect.bottom) * 0.5f
-                if (centerY >= heightPt * FURNITURE_FOOTER_BAND_FRACTION) {
+                val inFooterBand = centerY >= heightPt * FURNITURE_FOOTER_BAND_FRACTION
+                val firstPageOnlyHeader = !inFooterBand &&
+                    PdfFurniture.shouldUseFirstPageHeaderForDecoration(
+                        startsOnFirstPage = range.first == 0,
+                        firstSectionPageCount = pageCount,
+                        documentPageCount = pages.size,
+                        nextSectionDefinesHeader = nextSectionDefinesHeader,
+                        repeatsOnOtherPages = decorationRepeatsOutsidePage(
+                            region,
+                            range.first,
+                            pageDecoratives
+                        ),
+                        decorationBottomPt = region.rect.bottom,
+                        topMarginPt = topMarginPt
+                    )
+                val image = anchoredBlockForRegion(region, fullSourceRect = true).image
+                if (firstPageOnlyHeader) {
+                    firstHeaderImages.add(image)
+                } else if (inFooterBand) {
                     footerImages.add(image)
                 } else {
                     headerImages.add(image)
@@ -2639,6 +2713,15 @@ object PdfToDocx {
                 DocxHeaderFooter(
                     paragraphs = headerParagraphs,
                     images = headerImages,
+                    distanceTwips = headerDistanceTwips
+                )
+            }
+            val firstHeader = if (firstHeaderImages.isEmpty()) {
+                null
+            } else {
+                DocxHeaderFooter(
+                    paragraphs = emptyList(),
+                    images = firstHeaderImages,
                     distanceTwips = headerDistanceTwips
                 )
             }
@@ -2657,17 +2740,9 @@ object PdfToDocx {
             for (pageIndex in range) {
                 val retainedDecoratives = pageDecoratives.getOrNull(pageIndex).orEmpty()
                     .filterNot { region ->
-                        val rect = region.rect
                         includedClusters.any { cluster ->
-                            if (!cluster.pages.contains(pageIndex)) {
-                                false
-                            } else {
-                                val other = cluster.representative.rect
-                                abs(rect.left - other.left) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
-                                    abs(rect.top - other.top) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
-                                    abs(rect.right - other.right) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT &&
-                                    abs(rect.bottom - other.bottom) <= FURNITURE_IMAGE_CLUSTER_TOLERANCE_PT
-                            }
+                            cluster.pages.contains(pageIndex) &&
+                                sameDecorationRect(region.rect, cluster.representative.rect)
                         }
                     }
                 val retainedBlocks = if (retainedDecoratives.isEmpty()) {
@@ -2680,7 +2755,8 @@ object PdfToDocx {
                 result[pageIndex] = result[pageIndex].copy(
                     blocks = result[pageIndex].blocks + retainedBlocks,
                     header = header,
-                    footer = footer
+                    footer = footer,
+                    firstHeader = firstHeader
                 )
             }
         }

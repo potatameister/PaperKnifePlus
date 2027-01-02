@@ -105,7 +105,8 @@ data class DocxPage(
     val blocks: List<DocxBlock>,
     val pageSetup: DocxPageSetup? = null,
     val header: DocxHeaderFooter? = null,
-    val footer: DocxHeaderFooter? = null
+    val footer: DocxHeaderFooter? = null,
+    val firstHeader: DocxHeaderFooter? = null
 ) {
     constructor(
         paragraphs: List<DocxParagraph>,
@@ -226,11 +227,13 @@ object DocxWriter {
         val pageSetup: DocxPageSetup,
         val header: DocxHeaderFooter? = null,
         val footer: DocxHeaderFooter? = null,
+        val firstHeader: DocxHeaderFooter? = null,
         val atoms: MutableList<SectionAtom> = ArrayList()
     )
 
     private data class SectionParts(
         val header: HeaderFooterPart? = null,
+        val firstHeader: HeaderFooterPart? = null,
         val footer: HeaderFooterPart? = null,
         val footerPageNumberStart: Int? = null
     )
@@ -269,10 +272,39 @@ object DocxWriter {
             val headerSpec = section.header?.takeIf {
                 it.paragraphs.isNotEmpty() || it.images.isNotEmpty()
             }
+            val firstHeaderSpec = section.firstHeader?.takeIf {
+                it.paragraphs.isNotEmpty() || it.images.isNotEmpty()
+            }
             val footerSpec = section.footer?.takeIf {
                 it.paragraphs.isNotEmpty() || it.images.isNotEmpty()
             }
             val headerPart = headerSpec?.let { headerFooter ->
+                val partNumber = nextHeaderNumber++
+                val partImages = ArrayList<ImageEntry>()
+                var localRelId = 1
+                for (image in headerFooter.images) {
+                    val extension = normalizeExtension(image.extension)
+                    partImages.add(
+                        ImageEntry(
+                            relId = "rId${localRelId++}",
+                            documentPrId = nextDocPrId++,
+                            fileName = "image${nextImageNumber++}.$extension",
+                            extension = extension,
+                            image = image
+                        )
+                    )
+                }
+                val part = HeaderFooterPart(
+                    kind = HeaderFooterKind.HEADER,
+                    partName = "header$partNumber.xml",
+                    documentRelId = "rId${nextRelId++}",
+                    headerFooter = headerFooter,
+                    images = partImages
+                )
+                headerFooterParts.add(part)
+                part
+            }
+            val firstHeaderPart = firstHeaderSpec?.let { headerFooter ->
                 val partNumber = nextHeaderNumber++
                 val partImages = ArrayList<ImageEntry>()
                 var localRelId = 1
@@ -327,6 +359,7 @@ object DocxWriter {
             sectionParts.add(
                 SectionParts(
                     header = headerPart,
+                    firstHeader = firstHeaderPart,
                     footer = footerPart,
                     footerPageNumberStart = section.footer?.pageNumberStart
                 )
@@ -703,20 +736,24 @@ object DocxWriter {
             continuous = false,
             pageSetup = firstSetup,
             header = firstPage?.header,
-            footer = firstPage?.footer
+            footer = firstPage?.footer,
+            firstHeader = firstPage?.firstHeader
         )
         var currentFromDistinctPageSetup = false
         var previousSetup = firstSetup
         var previousHeader: DocxHeaderFooter? = firstPage?.header
         var previousFooter: DocxHeaderFooter? = firstPage?.footer
+        var previousFirstHeader: DocxHeaderFooter? = firstPage?.firstHeader
         document.pages.forEachIndexed { pageIndex, page ->
             val effectiveSetup = page.pageSetup ?: defaultSetup
             val pageHeader = page.header
             val pageFooter = page.footer
+            val pageFirstHeader = page.firstHeader
             var pageStartsWithNewSetup = false
             if (pageIndex > 0) {
-                val headerFooterChanged =
-                    pageHeader !== previousHeader || pageFooter !== previousFooter
+                val headerFooterChanged = pageHeader !== previousHeader ||
+                    pageFooter !== previousFooter ||
+                    pageFirstHeader !== previousFirstHeader
                 if (effectiveSetup != previousSetup || headerFooterChanged) {
                     sections.add(current)
                     current = DocumentSection(
@@ -724,7 +761,8 @@ object DocxWriter {
                         continuous = false,
                         pageSetup = effectiveSetup,
                         header = pageHeader,
-                        footer = pageFooter
+                        footer = pageFooter,
+                        firstHeader = pageFirstHeader
                     )
                     currentFromDistinctPageSetup = effectiveSetup != previousSetup
                     pageStartsWithNewSetup = true
@@ -745,7 +783,8 @@ object DocxWriter {
                                 continuous = false,
                                 pageSetup = current.pageSetup,
                                 header = pageHeader,
-                                footer = pageFooter
+                                footer = pageFooter,
+                                firstHeader = pageFirstHeader
                             )
                         } else if (current.atoms.isEmpty() && sections.isEmpty()) {
                             current = DocumentSection(
@@ -753,7 +792,8 @@ object DocxWriter {
                                 block.continuous,
                                 pageSetup = current.pageSetup,
                                 header = pageHeader,
-                                footer = pageFooter
+                                footer = pageFooter,
+                                firstHeader = pageFirstHeader
                             )
                         } else {
                             if (current.atoms.isNotEmpty()) sections.add(current)
@@ -763,7 +803,8 @@ object DocxWriter {
                                 block.continuous,
                                 pageSetup = current.pageSetup,
                                 header = pageHeader,
-                                footer = pageFooter
+                                footer = pageFooter,
+                                firstHeader = pageFirstHeader
                             )
                             currentFromDistinctPageSetup = false
                         }
@@ -778,6 +819,7 @@ object DocxWriter {
             previousSetup = effectiveSetup
             previousHeader = pageHeader
             previousFooter = pageFooter
+            previousFirstHeader = pageFirstHeader
         }
         if (current.atoms.isNotEmpty() || sections.isEmpty() || currentFromDistinctPageSetup) {
             sections.add(current)
@@ -849,7 +891,9 @@ object DocxWriter {
         val marginRight = margins.rightTwips.coerceAtLeast(0)
         val marginBottom = margins.bottomTwips.coerceAtLeast(0)
         val marginLeft = margins.leftTwips.coerceAtLeast(0)
-        val headerDistance = parts?.header?.headerFooter?.distanceTwips?.coerceAtLeast(0) ?: 708
+        val headerDistance = parts?.header?.headerFooter?.distanceTwips?.coerceAtLeast(0)
+            ?: parts?.firstHeader?.headerFooter?.distanceTwips?.coerceAtLeast(0)
+            ?: 708
         val footerDistance = parts?.footer?.headerFooter?.distanceTwips?.coerceAtLeast(0) ?: 708
         val pageNumberStart = parts?.footer?.headerFooter?.pageNumberStart
             ?: parts?.footerPageNumberStart
@@ -859,6 +903,11 @@ object DocxWriter {
             if (headerPart != null) {
                 append("<w:headerReference w:type=\"default\" r:id=\"")
                     .append(headerPart.documentRelId).append("\"/>")
+            }
+            val firstHeaderPart = parts?.firstHeader
+            if (firstHeaderPart != null) {
+                append("<w:headerReference w:type=\"first\" r:id=\"")
+                    .append(firstHeaderPart.documentRelId).append("\"/>")
             }
             val footerPart = parts?.footer
             if (footerPart != null) {
@@ -897,6 +946,9 @@ object DocxWriter {
                     append("<w:cols w:num=\"").append(count)
                         .append("\" w:space=\"").append(space).append("\"/>")
                 }
+            }
+            if (firstHeaderPart != null) {
+                append("<w:titlePg/>")
             }
             append("</w:sectPr>")
         }

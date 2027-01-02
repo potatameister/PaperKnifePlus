@@ -2611,6 +2611,110 @@ class DocxWriterTest {
         )
     }
 
+    @Test
+    fun pageOneBodyAnchoredDecorationStaysOutOfHeadersAndLaterPages() {
+        val image = DocxImage(
+            bytes = byteArrayOf(1, 2, 3),
+            extension = "jpg",
+            widthEmu = 1_000_000L,
+            heightEmu = 500_000L,
+            anchorXTwips = 1000,
+            anchorYTwips = 800
+        )
+        val firstSetup = DocxPageSetup(
+            pageWidthTwips = 11906,
+            pageHeightTwips = 15704,
+            landscape = false,
+            margins = DocxMargins(topTwips = 760, rightTwips = 360, bottomTwips = 112, leftTwips = 930)
+        )
+        val secondSetup = firstSetup.copy(margins = DocxMargins(topTwips = 210, rightTwips = 641, bottomTwips = 0, leftTwips = 630))
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Page one")))),
+                        DocxBlock.Image(image)
+                    ),
+                    pageSetup = firstSetup
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Page two"))))
+                    ),
+                    pageSetup = secondSetup
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 15704,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertTrue(entries.keys.none { it.startsWith("word/header") })
+        assertFalse(documentXml.contains("<w:headerReference"))
+        assertEquals(1, Regex("<wp:anchor ").findAll(documentXml).count())
+    }
+
+    @Test
+    fun pageOneHeaderImagesEmitTitlePageAndFirstHeaderReference() {
+        val jpgBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
+        val firstImage = DocxImage(
+            bytes = jpgBytes,
+            extension = "jpg",
+            widthEmu = 815472L,
+            heightEmu = 546100L,
+            anchorXTwips = 9669,
+            anchorYTwips = 774
+        )
+        val firstHeader = DocxHeaderFooter(images = listOf(firstImage), distanceTwips = 708)
+        val firstSetup = DocxPageSetup(
+            pageWidthTwips = 11906,
+            pageHeightTwips = 15704,
+            landscape = false,
+            margins = DocxMargins(topTwips = 760, rightTwips = 360, bottomTwips = 112, leftTwips = 930)
+        )
+        val secondSetup = firstSetup.copy(
+            margins = DocxMargins(topTwips = 210, rightTwips = 641, bottomTwips = 0, leftTwips = 630)
+        )
+        val document = DocxDocument(
+            pages = listOf(
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Page one"))))
+                    ),
+                    pageSetup = firstSetup,
+                    firstHeader = firstHeader
+                ),
+                DocxPage(
+                    blocks = listOf(
+                        DocxBlock.Paragraph(DocxParagraph(runs = listOf(DocxRun(text = "Page two"))))
+                    ),
+                    pageSetup = secondSetup
+                )
+            ),
+            pageWidthTwips = 11906,
+            pageHeightTwips = 15704,
+            landscape = false
+        )
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(document, out)
+        val entries = unzip(out.toByteArray())
+        val documentXml = String(entries["word/document.xml"]!!, Charsets.UTF_8)
+        parseXml(entries["word/document.xml"]!!)
+        assertTrue(entries.containsKey("word/header1.xml"))
+        parseXml(entries["word/header1.xml"]!!)
+        assertTrue(documentXml.contains("<w:headerReference w:type=\"first\" "))
+        assertFalse(documentXml.contains("<w:headerReference w:type=\"default\" "))
+        assertTrue(documentXml.contains("<w:titlePg/>"))
+        val firstSect = documentXml.indexOf("<w:sectPr>")
+        val titlePg = documentXml.indexOf("<w:titlePg/>")
+        assertTrue(firstSect >= 0 && titlePg > firstSect)
+        assertEquals(1, Regex("<w:titlePg/>").findAll(documentXml).count())
+    }
+
     private fun pPrXml(documentXml: String, marker: String): String {
         val markerIndex = documentXml.indexOf(marker)
         assertTrue("marker missing: $marker", markerIndex >= 0)

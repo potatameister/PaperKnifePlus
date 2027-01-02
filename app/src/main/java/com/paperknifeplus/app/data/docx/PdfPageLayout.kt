@@ -3583,6 +3583,38 @@ object PdfFurniture {
         return matches.minByOrNull { it.start }
     }
 
+    private const val HEADER_MARGIN_TOLERANCE_PT = 0.5f
+
+    /**
+     * Decides whether a decorative cluster on the first page of a
+     * single-page opening section should stay in the page body instead of
+     * being placed in the section header.
+     *
+     * A decoration that fits inside the top margin strip behaves like
+     * letterhead/masthead furniture and keeps the existing header placement.
+     * A decoration that extends into the body area is page artwork: when the
+     * following section does not define its own header, placing it in the
+     * opening section's header makes Word/LibreOffice inherit that header on
+     * every later page, so the decoration must stay anchored to page one only.
+     */
+    fun shouldUseFirstPageHeaderForDecoration(
+        startsOnFirstPage: Boolean,
+        firstSectionPageCount: Int,
+        documentPageCount: Int,
+        nextSectionDefinesHeader: Boolean,
+        repeatsOnOtherPages: Boolean,
+        decorationBottomPt: Float,
+        topMarginPt: Float
+    ): Boolean {
+        if (!startsOnFirstPage) return false
+        if (firstSectionPageCount != 1) return false
+        if (documentPageCount <= 1) return false
+        if (nextSectionDefinesHeader) return false
+        if (repeatsOnOtherPages) return false
+        if (!decorationBottomPt.isFinite() || !topMarginPt.isFinite()) return false
+        return decorationBottomPt > topMarginPt + HEADER_MARGIN_TOLERANCE_PT
+    }
+
     /**
      * Selects a consistent page-number sequence: candidates must repeat on at
      * least half the pages, sit in the same vertical band and x band, and
