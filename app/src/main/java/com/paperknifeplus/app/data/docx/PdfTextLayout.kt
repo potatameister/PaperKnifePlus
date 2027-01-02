@@ -425,7 +425,12 @@ object PdfTextLayout {
     }
 
     private fun baselineTolerance(previous: Line, current: Line): Float {
-        return max(1.5f, 0.35f * max(previous.fontSize, current.fontSize))
+        val maxFont = max(previous.fontSize, current.fontSize)
+        val minFont = kotlin.math.min(previous.fontSize, current.fontSize)
+        if (minFont.isFinite() && minFont > 0f && maxFont > minFont * 2f) {
+            return max(1.5f, 0.35f * minFont)
+        }
+        return max(1.5f, 0.35f * maxFont)
     }
 
     private fun isSameBaseline(previous: Line, current: Line): Boolean {

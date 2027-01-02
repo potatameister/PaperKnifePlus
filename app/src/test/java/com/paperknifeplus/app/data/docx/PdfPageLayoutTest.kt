@@ -3652,4 +3652,271 @@ class PdfPageLayoutTest {
             }
         )
     }
+
+    @Test
+    fun wideLowComplexityNonImageVectorBandIsRejected() {
+        assertTrue(
+            PdfFigureRules.isWideLowComplexityNonImageCluster(
+                hasImage = false,
+                widthFraction = 540f / 612f,
+                boxCount = 6,
+                artworkBoxes = 3,
+                strokeBoxes = 0,
+                complexBoxes = 3
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isWideLowComplexityNonImageCluster(
+                hasImage = true,
+                widthFraction = 540f / 612f,
+                boxCount = 6,
+                artworkBoxes = 3,
+                strokeBoxes = 0,
+                complexBoxes = 3
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isWideLowComplexityNonImageCluster(
+                hasImage = false,
+                widthFraction = 0.5f,
+                boxCount = 6,
+                artworkBoxes = 3,
+                strokeBoxes = 0,
+                complexBoxes = 3
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isWideLowComplexityNonImageCluster(
+                hasImage = false,
+                widthFraction = 0.9f,
+                boxCount = 20,
+                artworkBoxes = 10,
+                strokeBoxes = 6,
+                complexBoxes = 4
+            )
+        )
+    }
+
+    @Test
+    fun tinyStrokeOnlyFormGridIsRejected() {
+        assertTrue(
+            PdfFigureRules.isTinyStrokeOnlyFormGrid(
+                hasImage = false,
+                areaFraction = 0.0119f,
+                boxCount = 10,
+                artworkBoxes = 10,
+                strokeBoxes = 10,
+                complexBoxes = 0
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isTinyStrokeOnlyFormGrid(
+                hasImage = true,
+                areaFraction = 0.0119f,
+                boxCount = 10,
+                artworkBoxes = 10,
+                strokeBoxes = 10,
+                complexBoxes = 0
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isTinyStrokeOnlyFormGrid(
+                hasImage = false,
+                areaFraction = 0.0119f,
+                boxCount = 2,
+                artworkBoxes = 1,
+                strokeBoxes = 1,
+                complexBoxes = 0
+            )
+        )
+        assertFalse(
+            PdfFigureRules.isTinyStrokeOnlyFormGrid(
+                hasImage = false,
+                areaFraction = 0.03f,
+                boxCount = 10,
+                artworkBoxes = 10,
+                strokeBoxes = 10,
+                complexBoxes = 0
+            )
+        )
+    }
+
+    @Test
+    fun largeDisplayFontDoesNotInflateRowTolerance() {
+        val words = listOf(
+            wordWithTop(
+                "Form",
+                36f,
+                52.34f,
+                53.14f,
+                top = 49.06f,
+                fontSize = 7f
+            ),
+            wordWithTop(
+                "W-9",
+                56.23f,
+                96.21f,
+                53.14f,
+                top = 38.71f,
+                fontSize = 24f,
+                fontFamily = "Arial"
+            ),
+            wordWithTop(
+                "(Rev. March 2024)",
+                36f,
+                92.92f,
+                62.56f,
+                top = 58.48f,
+                fontSize = 7f
+            )
+        )
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            allowColumns = false
+        )
+        val paragraphs = blocks
+            .filterIsInstance<DocxBlock.Paragraph>()
+            .map { it.paragraph }
+        val texts = paragraphs.map { paragraphText(it) }
+        assertTrue("Form W-9 row missing: $texts", texts.any { it.contains("Form W-9") })
+        assertTrue(
+            "revision line must not join the display word: $texts",
+            texts.any { it.contains("(Rev. March 2024)") && !it.contains("W-9") }
+        )
+        assertFalse(
+            "display word must not become a subscript: $texts",
+            texts.any { it.contains("Form(Rev") || it.contains("W-9(Rev") }
+        )
+        val revisionRun = paragraphs.flatMap { it.runs }
+            .firstOrNull { it.text.contains("Rev. March") }
+        assertTrue("revision run missing", revisionRun != null)
+        assertNull(revisionRun!!.positionHalfPoints)
+    }
+
+    @Test
+    fun overlappingWordsFromDistinctBaselinesGetSeparator() {
+        val words = listOf(
+            wordWithTop("there", 50f, 80f, 100f, top = 91f),
+            wordWithTop("quester", 50f, 90f, 108f, top = 99f)
+        )
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            allowColumns = false
+        )
+        val text = blocks.filterIsInstance<DocxBlock.Paragraph>()
+            .joinToString(" ") { paragraphText(it.paragraph) }
+        assertTrue("distinct source lines need a separator: $text", text.contains("there quester"))
+        assertFalse("overlapping source lines must not concatenate: $text", text.contains("therequester"))
+    }
+
+    @Test
+    fun rotatedTextIsSeparatedFromHorizontalSentence() {
+        val horizontal = wordWithTop("Give form to the", 100f, 200f, 100f, top = 91f)
+        val rotated = PdfWord(
+            run = DocxRun(
+                text = "See Specific Instructions on page 3.",
+                sizePt = 8f,
+                fontFamily = "Times New Roman"
+            ),
+            leftPt = 105f,
+            rightPt = 113f,
+            baselineY = 135f,
+            topY = 90f,
+            bottomY = 135f,
+            fontSizePt = 8f,
+            rotated = true
+        )
+        val blocks = PdfPageLayout.buildBlocks(
+            listOf(horizontal, rotated),
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            allowColumns = false
+        )
+        val texts = blocks.filterIsInstance<DocxBlock.Paragraph>()
+            .map { paragraphText(it.paragraph) }
+        assertTrue("horizontal line missing: $texts", texts.any { it == "Give form to the" })
+        assertTrue(
+            "rotated text missing: $texts",
+            texts.any { it.contains("See Specific Instructions on page 3.") }
+        )
+        assertFalse(
+            "rotated text must not inline into horizontal sentence: $texts",
+            texts.any { it.contains("theSee") || it.contains("the See Specific") }
+        )
+    }
+
+    @Test
+    fun rotatedWordInsideExclusionRectIsDropped() {
+        val rotated = PdfWord(
+            run = DocxRun(text = "Red Sea", sizePt = 8f, fontFamily = "Times New Roman"),
+            leftPt = 250f,
+            rightPt = 270f,
+            baselineY = 240f,
+            topY = 220f,
+            bottomY = 240f,
+            fontSizePt = 8f,
+            rotated = true
+        )
+        val exclusion = PdfRectBox(left = 200f, top = 200f, right = 300f, bottom = 300f)
+        val blocks = PdfPageLayout.buildBlocks(
+            listOf(rotated),
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            exclusionRects = listOf(exclusion),
+            allowColumns = false
+        )
+        assertTrue(
+            "rotated map label inside figure rect must be dropped",
+            blocks.isEmpty()
+        )
+    }
+
+    @Test
+    fun sidebarGutterOutsideCenterSearchRangeIsDetected() {
+        val words = mutableListOf<PdfWord>()
+        for (index in 0 until 12) {
+            val baseline = 100f + index * 12f
+            words.add(
+                word(
+                    "Sidebar $index",
+                    36f,
+                    154f,
+                    baseline,
+                    fontSize = 9f
+                )
+            )
+            words.add(
+                word(
+                    "Main body text $index",
+                    166f,
+                    560f,
+                    baseline,
+                    fontSize = 9f
+                )
+            )
+        }
+        val blocks = PdfPageLayout.buildBlocks(
+            words,
+            emptyList(),
+            pageWidth,
+            pageHeight,
+            preserveColumns = true
+        )
+        val tables = blocks.filterIsInstance<DocxBlock.Table>()
+        assertTrue("expected preserved sidebar/main column table", tables.isNotEmpty())
+        val table = tables.first()
+        assertEquals(3, table.columnWidthsTwips.size)
+        assertTrue(
+            "sidebar column should be narrower than main: ${table.columnWidthsTwips}",
+            table.columnWidthsTwips[0] < table.columnWidthsTwips[2]
+        )
+    }
 }

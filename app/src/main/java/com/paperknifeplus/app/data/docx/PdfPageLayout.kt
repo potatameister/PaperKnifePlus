@@ -18,7 +18,8 @@ data class PdfWord(
     val baselineY: Float,
     val topY: Float,
     val bottomY: Float,
-    val fontSizePt: Float
+    val fontSizePt: Float,
+    val rotated: Boolean = false
 )
 
 /** Axis-aligned rectangle in top-left display points. */
@@ -138,6 +139,21 @@ object PdfPageLayout {
     )
     private const val FLOW_ROW_BASELINE_FACTOR = 0.4f
     private const val FLOW_ROW_MIN_TOLERANCE_PT = 1.5f
+    private const val ROW_FONT_RATIO_CAP = 2f
+    private const val SAME_ROW_BASELINE_EPSILON_PT = 0.05f
+    private const val SAME_ROW_BASELINE_JITTER_FACTOR = 0.1f
+    private const val DISTINCT_BASELINE_FONT_FACTOR = 0.5f
+    private const val COLUMN_PRIMARY_MIN_FRACTION = 0.30f
+    private const val COLUMN_PRIMARY_MAX_FRACTION = 0.70f
+    private const val COLUMN_PRIMARY_WIDTH_LIMIT_FRACTION = 0.60f
+    private const val COLUMN_SIDEBAR_MIN_FRACTION = 0.15f
+    private const val COLUMN_SIDEBAR_MAX_FRACTION = 0.85f
+    private const val COLUMN_SIDEBAR_WIDTH_LIMIT_FRACTION = 0.85f
+    private const val COLUMN_CANDIDATE_SIDEBAR_MIN_WIDTH_PT = 100f
+    private const val COLUMN_CANDIDATE_SIDEBAR_MIN_WIDTH_BALANCE = 0.25f
+    private const val COLUMN_CANDIDATE_SIDEBAR_MAX_WIDTH_BALANCE = 0.35f
+    private const val ROTATED_LINE_MAX_GAP_FACTOR = 2f
+    private const val ROTATED_LINE_MIN_GAP_PT = 12f
     private const val TABULAR_BAND_MIN_ROWS = 2
     private const val TABULAR_BAND_MAX_ROW_GAP_FACTOR = 2.5f
     private const val TABULAR_COLUMN_ALIGN_MIN_TOLERANCE_PT = 3f
@@ -185,7 +201,8 @@ object PdfPageLayout {
         val baseline: Float,
         val top: Float,
         val bottom: Float,
-        val fontSize: Float
+        val fontSize: Float,
+        val rotated: Boolean = false
     ) {
         val centerX: Float get() = (left + right) * 0.5f
         val centerY: Float get() = (top + bottom) * 0.5f
@@ -339,35 +356,48 @@ object PdfPageLayout {
         }
         if (kept.isEmpty()) return emptyList()
 
-        val built = buildSegments(kept)
-        val segments = built.segments
-        if (segments.isEmpty()) return emptyList()
-
-        val contentLeft = segments.minOf { it.left }
-        val contentRight = segments.maxOf { it.right }
-        val split = built.split
-
-        val groups = if (split == null) {
-            val lines = orderSegmentsByBaseline(segments).map { it.toLine() }
-            listOf(FlowGroup(lines, contentLeft, contentRight))
-        } else {
-            buildTwoColumnGroups(segments, split, contentLeft, contentRight, built.bands)
-        }
-        val pagePitchRatio = computePagePitchRatio(segments, split)
-
         val paragraphs = ArrayList<DocxParagraph>()
-        for (group in groups) {
-            if (group.lines.isEmpty()) continue
-            paragraphs.addAll(
-                PdfTextLayout.buildParagraphs(
-                    group.lines,
-                    pageWidthPt,
-                    pageHeightPt,
-                    group.leftBound,
-                    group.rightBound,
-                    fallbackPitchRatio = pagePitchRatio
-                )
-            )
+        val horizontalWords = kept.filter { !it.rotated }
+        if (horizontalWords.isNotEmpty()) {
+            val built = buildSegments(horizontalWords)
+            val segments = built.segments
+            if (segments.isNotEmpty()) {
+                val contentLeft = segments.minOf { it.left }
+                val contentRight = segments.maxOf { it.right }
+                val split = built.split
+
+                val groups = if (split == null) {
+                    val lines = orderSegmentsByBaseline(segments).map { it.toLine() }
+                    listOf(FlowGroup(lines, contentLeft, contentRight))
+                } else {
+                    buildTwoColumnGroups(
+                        segments,
+                        split,
+                        contentLeft,
+                        contentRight,
+                        built.bands
+                    )
+                }
+                val pagePitchRatio = computePagePitchRatio(segments, split)
+
+                for (group in groups) {
+                    if (group.lines.isEmpty()) continue
+                    paragraphs.addAll(
+                        PdfTextLayout.buildParagraphs(
+                            group.lines,
+                            pageWidthPt,
+                            pageHeightPt,
+                            group.leftBound,
+                            group.rightBound,
+                            fallbackPitchRatio = pagePitchRatio
+                        )
+                    )
+                }
+            }
+        }
+        val rotatedWords = kept.filter { it.rotated }
+        if (rotatedWords.isNotEmpty()) {
+            paragraphs.addAll(buildRotatedParagraphs(rotatedWords))
         }
         return paragraphs
     }
@@ -398,14 +428,21 @@ object PdfPageLayout {
         } else {
             sanitizedWords.filter { word -> !isInsideAnyFigure(word, textExclusionRects) }
         }
-        val built = if (kept.isEmpty()) {
+        val horizontalWords = kept.filter { !it.rotated }
+        val rotatedWords = kept.filter { it.rotated }
+        val rotatedBlocks = buildRotatedParagraphs(rotatedWords).map {
+            DocxBlock.Paragraph(it)
+        }
+        val built = if (horizontalWords.isEmpty()) {
             BuiltSegments(emptyList(), null, emptyList())
         } else {
-            buildSegments(kept, detectColumns = allowColumns)
+            buildSegments(horizontalWords, detectColumns = allowColumns)
         }
         val segments = built.segments
         if (segments.isEmpty()) {
-            if (sanitizedFigures.isEmpty() && sanitizedRules.isEmpty()) return emptyList()
+            if (sanitizedFigures.isEmpty() && sanitizedRules.isEmpty()) {
+                return rotatedBlocks
+            }
             val items = ArrayList<FlowItem>(sanitizedFigures.size + sanitizedRules.size)
             for (figure in sanitizedFigures) items.add(FlowItem.FigureItem(figure))
             for (rule in sanitizedRules) items.add(FlowItem.RuleItem(rule))
@@ -419,11 +456,12 @@ object PdfPageLayout {
                 ruleIndentBounds = null,
                 collapseSideBySideFigures = collapseSideBySideFigures
             ).blocks
-            return if (preserveColumns && finalizedBlocks.isNotEmpty()) {
+            val combined = if (preserveColumns && finalizedBlocks.isNotEmpty()) {
                 listOf(singleColumnStartBlock()) + finalizedBlocks
             } else {
                 finalizedBlocks
             }
+            return combined + rotatedBlocks
         }
 
         val contentLeft = segments.minOf { it.left }
@@ -443,11 +481,12 @@ object PdfPageLayout {
                 pagePitchRatio,
                 collapseSideBySideFigures
             )
-            return if (preserveColumns && blocks.isNotEmpty()) {
+            val combined = if (preserveColumns && blocks.isNotEmpty()) {
                 listOf(singleColumnStartBlock()) + blocks
             } else {
                 blocks
             }
+            return combined + rotatedBlocks
         }
         val spaceTwips = computeColumnSpaceTwips(segments, split, bands)
         if (!preserveColumns) {
@@ -463,7 +502,7 @@ object PdfPageLayout {
                 pageWidthPt,
                 pageHeightPt,
                 pagePitchRatio
-            )
+            ) + rotatedBlocks
         }
         val layout = buildTwoColumnLayout(
             segments,
@@ -481,7 +520,7 @@ object PdfPageLayout {
             pageWidthPt,
             pageHeightPt,
             pagePitchRatio
-        )
+        ) + rotatedBlocks
     }
 
     private fun singleColumnStartBlock(): DocxBlock.ColumnsStart {
@@ -972,6 +1011,26 @@ object PdfPageLayout {
         val candidate: Boolean
     )
 
+    private fun rowBaselineThreshold(minFont: Float, maxFont: Float): Float {
+        val normalThreshold = max(
+            FLOW_ROW_MIN_TOLERANCE_PT,
+            FLOW_ROW_BASELINE_FACTOR * maxFont
+        )
+        if (minFont > 0f && maxFont > minFont * ROW_FONT_RATIO_CAP) {
+            return max(
+                FLOW_ROW_MIN_TOLERANCE_PT,
+                FLOW_ROW_BASELINE_FACTOR * minFont
+            )
+        }
+        return if (minFont > 0f &&
+            minFont < VERT_ALIGN_MAX_FONT_RATIO * maxFont
+        ) {
+            max(normalThreshold, maxFont * SCRIPT_ROW_GAP_FACTOR)
+        } else {
+            normalThreshold
+        }
+    }
+
     private fun <T> groupByBaselineRows(
         items: List<T>,
         baselineOf: (T) -> Float,
@@ -999,17 +1058,7 @@ object PdfPageLayout {
             if (hasRow) {
                 val maxFont = max(font, rowMaxFont)
                 val minFont = min(font, rowMinFont)
-                val normalThreshold = max(
-                    FLOW_ROW_MIN_TOLERANCE_PT,
-                    FLOW_ROW_BASELINE_FACTOR * maxFont
-                )
-                val threshold = if (minFont > 0f &&
-                    minFont < VERT_ALIGN_MAX_FONT_RATIO * maxFont
-                ) {
-                    max(normalThreshold, maxFont * SCRIPT_ROW_GAP_FACTOR)
-                } else {
-                    normalThreshold
-                }
+                val threshold = rowBaselineThreshold(minFont, maxFont)
                 if (baseline.isFinite() && rowRefBaseline.isFinite() &&
                     abs(baseline - rowRefBaseline) <= threshold
                 ) {
@@ -2121,6 +2170,96 @@ object PdfPageLayout {
         return 0f
     }
 
+    private fun buildRotatedParagraphs(words: List<Word>): List<DocxParagraph> {
+        if (words.isEmpty()) return emptyList()
+        val groups = ArrayList<MutableList<IndexedValue<Word>>>()
+        for ((index, word) in words.withIndex()) {
+            var target: MutableList<IndexedValue<Word>>? = null
+            for (group in groups) {
+                if (group.any { sameRotatedLine(it.value, word) }) {
+                    target = group
+                    break
+                }
+            }
+            if (target == null) {
+                target = ArrayList()
+                groups.add(target)
+            }
+            target.add(IndexedValue(index, word))
+        }
+        groups.sortBy { group -> group.minOf { it.index } }
+        val paragraphs = ArrayList<DocxParagraph>(groups.size)
+        for (group in groups) {
+            val sorted = group.sortedBy { it.index }.map { it.value }
+            val runs = ArrayList<DocxRun>()
+            var maxFont = 0f
+            for (word in sorted) {
+                if (word.run.text.isBlank()) continue
+                val run = word.run.copy(vertAlign = null, positionHalfPoints = null)
+                val previousRun = runs.lastOrNull { it.text.isNotEmpty() }
+                val previousChar = previousRun?.text?.lastOrNull()
+                val nextChar = run.text.firstOrNull()
+                if (previousChar != null && nextChar != null &&
+                    !previousChar.isWhitespace() && !nextChar.isWhitespace()
+                ) {
+                    appendStyledText(runs, " ", run)
+                }
+                appendStyledText(runs, run.text, run)
+                if (word.fontSize > maxFont) maxFont = word.fontSize
+            }
+            if (runs.isEmpty()) continue
+            val font = if (maxFont.isFinite() && maxFont > 0f) maxFont else DEFAULT_FONT_SIZE
+            paragraphs.add(
+                DocxParagraph(
+                    runs = runs,
+                    alignment = DocxAlignment.LEFT,
+                    spaceBeforeTwips = 0,
+                    spaceAfterTwips = 0,
+                    lineSpacingTwips = (font * 20f * LINE_PITCH_FALLBACK_FACTOR)
+                        .roundToInt()
+                        .coerceAtLeast(1),
+                    lineSpacingRule = DocxLineRule.EXACT,
+                    keepLines = false,
+                    wrappedLineCount = 0
+                )
+            )
+        }
+        return paragraphs
+    }
+
+    private fun sameRotatedLine(a: Word, b: Word): Boolean {
+        if (!a.rotated || !b.rotated) return false
+        val aWidth = a.right - a.left
+        val aHeight = a.bottom - a.top
+        val bWidth = b.right - b.left
+        val bHeight = b.bottom - b.top
+        if (!aWidth.isFinite() || !aHeight.isFinite() ||
+            !bWidth.isFinite() || !bHeight.isFinite()
+        ) {
+            return false
+        }
+        val maxFont = max(a.fontSize, b.fontSize).coerceAtLeast(1f)
+        val gapLimit = max(
+            ROTATED_LINE_MIN_GAP_PT,
+            maxFont * ROTATED_LINE_MAX_GAP_FACTOR
+        )
+        val aVertical = aHeight >= aWidth
+        val bVertical = bHeight >= bWidth
+        if (aVertical && bVertical) {
+            val overlap = min(a.right, b.right) - max(a.left, b.left)
+            if (overlap <= 0f) return false
+            val gap = max(a.top, b.top) - min(a.bottom, b.bottom)
+            return gap <= gapLimit
+        }
+        if (!aVertical && !bVertical) {
+            val overlap = min(a.bottom, b.bottom) - max(a.top, b.top)
+            if (overlap <= 0f) return false
+            val gap = max(a.left, b.left) - min(a.right, b.right)
+            return gap <= gapLimit
+        }
+        return false
+    }
+
     private fun sanitizeWords(words: List<PdfWord>): List<Word> {
         val result = ArrayList<Word>(words.size)
         var previousBaseline: Float? = null
@@ -2170,7 +2309,8 @@ object PdfPageLayout {
                     baseline = baseline,
                     top = top,
                     bottom = bottom,
-                    fontSize = fontSize
+                    fontSize = fontSize,
+                    rotated = raw.rotated
                 )
             )
             previousBaseline = baseline
@@ -2488,14 +2628,7 @@ object PdfPageLayout {
             if (rowWords.isNotEmpty()) {
                 val maxFont = max(word.fontSize, rowMaxFont)
                 val minFont = min(word.fontSize, rowMinFont)
-                val normalThreshold = max(1.5f, 0.4f * maxFont)
-                val threshold = if (minFont > 0f &&
-                    minFont < VERT_ALIGN_MAX_FONT_RATIO * maxFont
-                ) {
-                    max(normalThreshold, maxFont * SCRIPT_ROW_GAP_FACTOR)
-                } else {
-                    normalThreshold
-                }
+                val threshold = rowBaselineThreshold(minFont, maxFont)
                 if (abs(word.baseline - rowRefBaseline) > threshold) {
                     flushRow()
                 }
@@ -2613,6 +2746,34 @@ object PdfPageLayout {
         flushSegment()
     }
 
+    private fun isDistinctSourceBaselineBoundary(previous: Word, current: Word): Boolean {
+        val baselineGap = abs(current.baseline - previous.baseline)
+        if (!baselineGap.isFinite() ||
+            baselineGap <= SAME_ROW_BASELINE_EPSILON_PT
+        ) {
+            return false
+        }
+        val maxFont = max(current.fontSize, previous.fontSize)
+        val minFont = min(current.fontSize, previous.fontSize)
+        if (!maxFont.isFinite() || maxFont <= 0f ||
+            !minFont.isFinite() || minFont <= 0f
+        ) {
+            return baselineGap > FLOW_ROW_MIN_TOLERANCE_PT
+        }
+        if (baselineGap <= max(
+                SAME_ROW_BASELINE_EPSILON_PT,
+                minFont * SAME_ROW_BASELINE_JITTER_FACTOR
+            )
+        ) {
+            return false
+        }
+        val scriptLike = maxFont <= minFont * ROW_FONT_RATIO_CAP &&
+            minFont < VERT_ALIGN_MAX_FONT_RATIO * maxFont &&
+            baselineGap <= maxFont * SCRIPT_ROW_GAP_FACTOR
+        if (scriptLike) return false
+        return baselineGap > minFont * DISTINCT_BASELINE_FONT_FACTOR
+    }
+
     private fun buildSegment(words: List<Word>): Segment {
         val runs = ArrayList<DocxRun>()
         val textBuilder = StringBuilder()
@@ -2638,15 +2799,16 @@ object PdfPageLayout {
             if (index > 0 && textBuilder.isNotEmpty() && runText.isNotEmpty()) {
                 val prevChar = textBuilder.last()
                 val nextChar = runText.first()
-                val gap = word.left - words[index - 1].right
-                if (gap > SPACE_INSERT_MIN_GAP_PT &&
-                    !prevChar.isWhitespace() &&
-                    !nextChar.isWhitespace() &&
-                    nextChar !in CLOSING_PUNCTUATION
-                ) {
-                    val gluedSuperscript = run.positionHalfPoints != null &&
+                val previousWord = words[index - 1]
+                val gap = word.left - previousWord.right
+                if (!prevChar.isWhitespace() && !nextChar.isWhitespace()) {
+                    val boundary = isDistinctSourceBaselineBoundary(previousWord, word)
+                    val gapSpace = gap > SPACE_INSERT_MIN_GAP_PT &&
+                        nextChar !in CLOSING_PUNCTUATION
+                    val gluedSuperscript = !boundary &&
+                        run.positionHalfPoints != null &&
                         gap < VERT_ALIGN_GLUE_GAP_PT
-                    if (!gluedSuperscript) {
+                    if ((boundary || gapSpace) && !gluedSuperscript) {
                         val spaceStyle = (if (isMonospaceRun(run) &&
                             gap < NARROW_MONO_SPACE_GAP_PT
                         ) {
@@ -2710,6 +2872,7 @@ object PdfPageLayout {
         var baselineCount = 0
         var previousRight = Float.NEGATIVE_INFINITY
         var previousStyle: DocxRun? = null
+        var previousWord: Word? = null
         val hasNonMonospace = sorted.any { !isMonospaceRun(it.run) }
         val refWord = sorted.maxByOrNull { it.fontSize }
         val refBaseline = refWord?.baseline ?: 0f
@@ -2740,10 +2903,16 @@ object PdfPageLayout {
                 }
                 val gluedSuperscript = run.positionHalfPoints != null &&
                     gap < VERT_ALIGN_GLUE_GAP_PT
-                val spaces = if (gap > 0.2f && !gluedSuperscript) {
+                var spaces = if (gap > 0.2f && !gluedSuperscript) {
                     (gap / charWidth).roundToInt().coerceAtLeast(1)
                 } else {
                     0
+                }
+                val prevWord = previousWord
+                if (spaces == 0 && !gluedSuperscript && prevWord != null &&
+                    isDistinctSourceBaselineBoundary(prevWord, word)
+                ) {
+                    spaces = 1
                 }
                 if (spaces > 0) {
                     val spaceText = " ".repeat(spaces)
@@ -2771,6 +2940,7 @@ object PdfPageLayout {
                 max(previousRight, word.right)
             }
             previousStyle = run
+            previousWord = word
         }
 
         val text = textBuilder.toString()
@@ -2905,10 +3075,38 @@ object PdfPageLayout {
         val nonMonospaceSplit = detectColumnSplitForSegments(
             nonMonospaceSegments,
             contentLeft,
-            contentRight
+            contentRight,
+            COLUMN_PRIMARY_MIN_FRACTION,
+            COLUMN_PRIMARY_MAX_FRACTION,
+            COLUMN_PRIMARY_WIDTH_LIMIT_FRACTION
         )
         if (nonMonospaceSplit != null) return nonMonospaceSplit
-        return detectColumnSplitForSegments(segments, contentLeft, contentRight)
+        val primarySplit = detectColumnSplitForSegments(
+            segments,
+            contentLeft,
+            contentRight,
+            COLUMN_PRIMARY_MIN_FRACTION,
+            COLUMN_PRIMARY_MAX_FRACTION,
+            COLUMN_PRIMARY_WIDTH_LIMIT_FRACTION
+        )
+        if (primarySplit != null) return primarySplit
+        val sidebarSplit = detectColumnSplitForSegments(
+            nonMonospaceSegments,
+            contentLeft,
+            contentRight,
+            COLUMN_SIDEBAR_MIN_FRACTION,
+            COLUMN_SIDEBAR_MAX_FRACTION,
+            COLUMN_SIDEBAR_WIDTH_LIMIT_FRACTION
+        )
+        if (sidebarSplit != null) return sidebarSplit
+        return detectColumnSplitForSegments(
+            segments,
+            contentLeft,
+            contentRight,
+            COLUMN_SIDEBAR_MIN_FRACTION,
+            COLUMN_SIDEBAR_MAX_FRACTION,
+            COLUMN_SIDEBAR_WIDTH_LIMIT_FRACTION
+        )
     }
 
     private fun isMonospaceSegment(segment: Segment): Boolean {
@@ -2921,12 +3119,15 @@ object PdfPageLayout {
     private fun detectColumnSplitForSegments(
         segments: List<Segment>,
         contentLeft: Float,
-        contentRight: Float
+        contentRight: Float,
+        windowMinFraction: Float,
+        windowMaxFraction: Float,
+        widthLimitFraction: Float
     ): Float? {
         if (!contentLeft.isFinite() || !contentRight.isFinite()) return null
         val contentWidth = contentRight - contentLeft
         if (contentWidth < 180f) return null
-        val columnWidthLimit = contentWidth * 0.6f
+        val columnWidthLimit = contentWidth * widthLimitFraction
         val columnSegments = segments.filter { (it.right - it.left) <= columnWidthLimit }
         if (columnSegments.size < 4) return null
 
@@ -2946,8 +3147,12 @@ object PdfPageLayout {
             coverage[index] = running
         }
 
-        val windowStart = floor(contentWidth * 0.30f).toInt().coerceIn(0, binCount - 1)
-        val windowEnd = ceil(contentWidth * 0.70f).toInt().coerceIn(windowStart, binCount - 1)
+        val windowStart = floor(contentWidth * windowMinFraction)
+            .toInt()
+            .coerceIn(0, binCount - 1)
+        val windowEnd = ceil(contentWidth * windowMaxFraction)
+            .toInt()
+            .coerceIn(windowStart, binCount - 1)
         if (windowEnd < windowStart) return null
 
         var minCoverage = Int.MAX_VALUE
@@ -3133,12 +3338,22 @@ object PdfPageLayout {
                 leftWidth != null && rightWidth != null &&
                 leftWidth >= COLUMN_CANDIDATE_ASYM_MIN_SIDE_WIDTH_PT &&
                 rightWidth >= COLUMN_CANDIDATE_ASYM_MIN_SIDE_WIDTH_PT
+        val leftSidebarCandidate =
+            peakBalance >= COLUMN_CANDIDATE_ASYM_MIN_PEAK_BALANCE &&
+                bothRowFraction >= COLUMN_CANDIDATE_MIN_BOTH_ROWS_FRACTION &&
+                widthBalance >= COLUMN_CANDIDATE_SIDEBAR_MIN_WIDTH_BALANCE &&
+                widthBalance <= COLUMN_CANDIDATE_SIDEBAR_MAX_WIDTH_BALANCE &&
+                leftWidth != null && rightWidth != null &&
+                leftWidth < rightWidth &&
+                leftWidth >= COLUMN_CANDIDATE_SIDEBAR_MIN_WIDTH_PT &&
+                rightWidth >= COLUMN_CANDIDATE_ASYM_MIN_SIDE_WIDTH_PT
         val weakerPeak = min(leftPeak, rightPeak)
         val lowPeakCandidate = peakBalance >= COLUMN_CANDIDATE_LOW_PEAK_MIN_BALANCE &&
             weakerPeak >= COLUMN_CANDIDATE_LOW_PEAK_MIN_WEAKER_PEAK &&
             bothRowFraction >= COLUMN_CANDIDATE_LOW_PEAK_MIN_BOTH_ROWS_FRACTION &&
             widthBalance >= COLUMN_CANDIDATE_MIN_WIDTH_BALANCE
-        return defaultCandidate || asymmetricSidebarCandidate || lowPeakCandidate
+        return defaultCandidate || asymmetricSidebarCandidate ||
+            leftSidebarCandidate || lowPeakCandidate
     }
 
     private fun buildTwoColumnGroups(
@@ -3433,6 +3648,9 @@ object PdfFigureRules {
     const val MAX_FILL_PANEL_PAGE_FRACTION = 0.20f
     const val MAX_WHITE_BACKPLATE_PAGE_FRACTION = 0.20f
     const val MAX_NON_IMAGE_CLUSTER_PAGE_FRACTION = 0.35f
+    const val WIDE_NON_IMAGE_TABLE_WIDTH_FRACTION = 0.70f
+    const val STROKE_ONLY_FORM_GRID_MAX_AREA_FRACTION = 0.02f
+    const val STROKE_ONLY_FORM_GRID_MIN_BOXES = 4
     const val CLEAR_ARTWORK_MIN_BOXES = 8
 
     fun isTransparentFill(alpha: Float): Boolean {
@@ -3524,6 +3742,52 @@ object PdfFigureRules {
             strokeBoxes,
             complexBoxes
         )
+    }
+
+    fun isWideLowComplexityNonImageCluster(
+        hasImage: Boolean,
+        widthFraction: Float,
+        boxCount: Int,
+        artworkBoxes: Int,
+        strokeBoxes: Int,
+        complexBoxes: Int
+    ): Boolean {
+        if (hasImage) return false
+        if (!widthFraction.isFinite() ||
+            widthFraction < WIDE_NON_IMAGE_TABLE_WIDTH_FRACTION
+        ) {
+            return false
+        }
+        if (isClearlyArtworkCluster(
+                boxCount,
+                artworkBoxes,
+                strokeBoxes,
+                complexBoxes
+            )
+        ) {
+            return false
+        }
+        return artworkBoxes < CLEAR_ARTWORK_MIN_BOXES
+    }
+
+    fun isTinyStrokeOnlyFormGrid(
+        hasImage: Boolean,
+        areaFraction: Float,
+        boxCount: Int,
+        artworkBoxes: Int,
+        strokeBoxes: Int,
+        complexBoxes: Int
+    ): Boolean {
+        if (hasImage) return false
+        if (!areaFraction.isFinite() ||
+            areaFraction >= STROKE_ONLY_FORM_GRID_MAX_AREA_FRACTION
+        ) {
+            return false
+        }
+        if (complexBoxes != 0) return false
+        if (strokeBoxes < STROKE_ONLY_FORM_GRID_MIN_BOXES) return false
+        if (boxCount < STROKE_ONLY_FORM_GRID_MIN_BOXES) return false
+        return strokeBoxes == artworkBoxes
     }
 }
 

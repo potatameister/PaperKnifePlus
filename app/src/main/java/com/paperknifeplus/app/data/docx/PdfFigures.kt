@@ -193,7 +193,7 @@ object PdfFigures {
         if (filtered.isEmpty()) return PdfGraphicsExtraction(emptyList(), rules)
 
         val clusters = clusterBoxes(filtered)
-        val accepted = selectClusters(clusters, pageArea)
+        val accepted = selectClusters(clusters, pageArea, geometry.displayWidthPt)
         if (accepted.isEmpty()) return PdfGraphicsExtraction(emptyList(), rules)
 
         val pageBitmap = try {
@@ -635,7 +635,11 @@ object PdfFigures {
             a.maxY + gap >= b.minY
     }
 
-    private fun selectClusters(clusters: List<Cluster>, pageArea: Float): List<Cluster> {
+    private fun selectClusters(
+        clusters: List<Cluster>,
+        pageArea: Float,
+        pageWidthPt: Float
+    ): List<Cluster> {
         val accepted = ArrayList<Cluster>(clusters.size)
         val maxArea = pageArea * MAX_BOX_PAGE_FRACTION
         for (cluster in clusters) {
@@ -675,6 +679,33 @@ object PdfFigures {
             if (min(width, height) < MIN_CLUSTER_DIM_PT) continue
             if (area < MIN_CLUSTER_AREA_PT2) continue
             val areaFraction = area / pageArea
+            val widthFraction = if (pageWidthPt.isFinite() && pageWidthPt > 0f) {
+                width / pageWidthPt
+            } else {
+                0f
+            }
+            if (PdfFigureRules.isWideLowComplexityNonImageCluster(
+                    hasImage = cluster.hasImage,
+                    widthFraction = widthFraction,
+                    boxCount = cluster.boxCount,
+                    artworkBoxes = cluster.artworkBoxes,
+                    strokeBoxes = cluster.strokeBoxes,
+                    complexBoxes = cluster.complexBoxes
+                )
+            ) {
+                continue
+            }
+            if (PdfFigureRules.isTinyStrokeOnlyFormGrid(
+                    hasImage = cluster.hasImage,
+                    areaFraction = areaFraction,
+                    boxCount = cluster.boxCount,
+                    artworkBoxes = cluster.artworkBoxes,
+                    strokeBoxes = cluster.strokeBoxes,
+                    complexBoxes = cluster.complexBoxes
+                )
+            ) {
+                continue
+            }
             if (!cluster.hasImage && PdfFigureRules.isOversizedNonImageCluster(
                     areaFraction,
                     cluster.boxCount,

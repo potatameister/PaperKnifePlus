@@ -3308,6 +3308,138 @@ object PdfToDocx {
             return normalized
         }
 
+        private fun normalizeDirection(value: Float): Float {
+            val normalized = value % 360f
+            return if (normalized < 0f) normalized + 360f else normalized
+        }
+
+        private fun isLocallyRotatedPosition(
+            position: TextPosition,
+            pageRotation: Int
+        ): Boolean {
+            return try {
+                val dir = normalizeDirection(position.dir)
+                val page = normalizeDirection(pageRotation.toFloat())
+                val local = normalizeDirection(dir - page)
+                local > 1f && local < 359f
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        private fun rotatedGlyphBox(
+            position: TextPosition,
+            pageRotation: Int
+        ): FloatArray? {
+            return try {
+                val matrix = position.textMatrix ?: return null
+                val tx = matrix.translateX
+                val ty = matrix.translateY
+                val pageWidth = position.pageWidth
+                val pageHeight = position.pageHeight
+                if (!tx.isFinite() || !ty.isFinite() ||
+                    !pageWidth.isFinite() || !pageHeight.isFinite()
+                ) {
+                    return null
+                }
+                val originX: Float
+                val originY: Float
+                when (pageRotation) {
+                    90 -> {
+                        originX = ty
+                        originY = tx
+                    }
+                    180 -> {
+                        originX = pageWidth - tx
+                        originY = ty
+                    }
+                    270 -> {
+                        originX = pageHeight - ty
+                        originY = pageWidth - tx
+                    }
+                    else -> {
+                        originX = tx
+                        originY = pageHeight - ty
+                    }
+                }
+                fun mapVector(dx: Float, dy: Float): FloatArray {
+                    return when (pageRotation) {
+                        90 -> floatArrayOf(dy, dx)
+                        180 -> floatArrayOf(-dx, dy)
+                        270 -> floatArrayOf(-dy, -dx)
+                        else -> floatArrayOf(dx, -dy)
+                    }
+                }
+                val a = matrix.scaleX
+                val b = matrix.shearY
+                val c = matrix.shearX
+                val d = matrix.scaleY
+                val u = mapVector(a, b)
+                val uNorm = kotlin.math.sqrt(u[0] * u[0] + u[1] * u[1])
+                if (!uNorm.isFinite() || uNorm <= 1e-4f) return null
+                val ux = u[0] / uNorm
+                val uy = u[1] / uNorm
+                val v = mapVector(c, d)
+                val vNorm = kotlin.math.sqrt(v[0] * v[0] + v[1] * v[1])
+                val vx: Float
+                val vy: Float
+                if (vNorm.isFinite() && vNorm > 1e-4f) {
+                    vx = v[0] / vNorm
+                    vy = v[1] / vNorm
+                } else {
+                    vx = -uy
+                    vy = ux
+                }
+                val dir = normalizeDirection(position.dir)
+                val pdfNorm = kotlin.math.sqrt(a * a + b * b)
+                val component = if (pdfNorm.isFinite() && pdfNorm > 1e-4f) {
+                    val ax = abs(a) / pdfNorm
+                    val ay = abs(b) / pdfNorm
+                    val raw = if (dir == 90f || dir == 270f) ay else ax
+                    if (raw.isFinite() && raw > 1e-4f) raw else 1f
+                } else {
+                    1f
+                }
+                val widthDir = position.widthDirAdj
+                val advance = if (widthDir.isFinite() && widthDir >= 0f) {
+                    widthDir / component
+                } else {
+                    0f
+                }
+                val rawHeight = position.heightDir
+                val fontSize = try {
+                    val inPt = position.fontSizeInPt
+                    if (inPt.isFinite() && inPt > 0f) inPt else position.fontSize
+                } catch (e: Exception) {
+                    0f
+                }
+                val height = when {
+                    rawHeight.isFinite() && rawHeight > 0f -> rawHeight
+                    fontSize.isFinite() && fontSize > 0f -> fontSize
+                    else -> 11f
+                }
+                val uxEnd = originX + ux * advance
+                val uyEnd = originY + uy * advance
+                val vxEnd = originX + vx * height
+                val vyEnd = originY + vy * height
+                val uvxEnd = uxEnd + vx * height
+                val uvyEnd = uyEnd + vy * height
+                val minX = minOf(originX, uxEnd, vxEnd, uvxEnd)
+                val maxX = maxOf(originX, uxEnd, vxEnd, uvxEnd)
+                val minY = minOf(originY, uyEnd, vyEnd, uvyEnd)
+                val maxY = maxOf(originY, uyEnd, vyEnd, uvyEnd)
+                if (!minX.isFinite() || !maxX.isFinite() ||
+                    !minY.isFinite() || !maxY.isFinite()
+                ) {
+                    null
+                } else {
+                    floatArrayOf(minX, minY, maxX, maxY)
+                }
+            } catch (e: Exception) {
+                null
+            }
+        }
+
         private fun addWord(
             word: String,
             textPositions: MutableList<TextPosition>?,
@@ -3322,12 +3454,58 @@ object PdfToDocx {
             var nonBlankBaseline: Float? = null
             var nonBlankLeft = Float.POSITIVE_INFINITY
             var nonBlankRight = Float.NEGATIVE_INFINITY
+            var nonBlankTop = Float.POSITIVE_INFINITY
+            var nonBlankBottom = Float.NEGATIVE_INFINITY
             var hasNonBlankGeometry = false
             var positionFontSize = 0f
             val styleSize = style.sizePt?.takeIf { it.isFinite() && it > 0f } ?: 0f
 
             val positions = textPositions
-            if (positions != null) {
+            val rotatedWord = positions?.any {
+                isLocallyRotatedPosition(it, pageRotation)
+            } == true
+            if (positions != null && rotatedWord) {
+                for (position in positions) {
+                    try {
+                        val box = rotatedGlyphBox(position, pageRotation) ?: continue
+                        val boxLeft = box[0]
+                        val boxTop = box[1]
+                        val boxRight = box[2]
+                        val boxBottom = box[3]
+                        if (boxLeft < left) left = boxLeft
+                        if (boxRight > right) right = boxRight
+                        if (boxTop < top) top = boxTop
+                        if (boxBottom > bottom) bottom = boxBottom
+                        val unicode = try {
+                            position.unicode
+                        } catch (e: Exception) {
+                            null
+                        }
+                        if (!unicode.isNullOrBlank()) {
+                            if (!hasNonBlankGeometry) {
+                                nonBlankLeft = boxLeft
+                                nonBlankTop = boxTop
+                                hasNonBlankGeometry = true
+                            }
+                            if (boxRight > nonBlankRight) nonBlankRight = boxRight
+                            if (boxTop < nonBlankTop) nonBlankTop = boxTop
+                            if (boxBottom > nonBlankBottom) nonBlankBottom = boxBottom
+                        }
+                        val posSize = try {
+                            val inPt = position.fontSizeInPt
+                            if (inPt.isFinite() && inPt > 0f) inPt else position.fontSize
+                        } catch (e: Exception) {
+                            0f
+                        }
+                        if (posSize.isFinite() && posSize > positionFontSize) {
+                            positionFontSize = posSize
+                        }
+                        hasGeometry = true
+                    } catch (e: Exception) {
+                        // Skip malformed glyph geometry; keep collecting the word.
+                    }
+                }
+            } else if (positions != null) {
                 for (position in positions) {
                     try {
                         val x0 = position.xDirAdj
@@ -3386,6 +3564,14 @@ object PdfToDocx {
             if (hasNonBlankGeometry && nonBlankLeft.isFinite() && nonBlankRight.isFinite()) {
                 left = nonBlankLeft
                 right = nonBlankRight
+                if (rotatedWord) {
+                    if (nonBlankTop.isFinite()) top = nonBlankTop
+                    if (nonBlankBottom.isFinite()) bottom = nonBlankBottom
+                }
+            }
+            if (rotatedWord && bottom.isFinite()) {
+                firstBaseline = bottom
+                nonBlankBaseline = bottom
             }
 
             val fontSize = when {
@@ -3468,7 +3654,8 @@ object PdfToDocx {
                     baselineY = safeBaseline,
                     topY = safeTop,
                     bottomY = safeBottom,
-                    fontSizePt = fontSize
+                    fontSizePt = fontSize,
+                    rotated = rotatedWord
                 )
             )
             lastRight = safeRight
