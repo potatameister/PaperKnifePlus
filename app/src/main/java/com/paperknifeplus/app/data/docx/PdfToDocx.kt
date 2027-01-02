@@ -95,6 +95,7 @@ object PdfToDocx {
     private const val SCAN_OCR_LINE_NUMBER_CLUSTER_PT = 10f
     private const val SCAN_OCR_LINE_NUMBER_STEP_FIVE_RATIO = 0.6f
     private const val SCAN_OCR_WIDTH_SCALE = 0.92f
+    private const val SCAN_OCR_FONT_SCALE = 0.85f
     private const val SCAN_OCR_LINE_PITCH_CAP_FACTOR = 1.4f
     private const val SCAN_OCR_MIN_LINE_PITCH_FACTOR = 1.15f
     private val SCAN_OCR_LINE_NUMBER_REGEX = Regex("""^\d{1,3}$""")
@@ -3427,7 +3428,8 @@ object PdfToDocx {
             (sizes[mid - 1] + sizes[mid]) / 2f
         }
         if (!median.isFinite() || median <= 0f) return withoutLineNumbers
-        val canonical = PdfFontStyle.roundHalfPointSize(median.coerceIn(4f, 96f))
+        val scaledMedian = (median * SCAN_OCR_FONT_SCALE).coerceIn(4f, 96f)
+        val canonical = PdfFontStyle.roundHalfPointSize(scaledMedian)
         if (!canonical.isFinite() || canonical <= 0f) return withoutLineNumbers
         val baseAdvance = canonical * 0.6f
         val result = ArrayList<PdfWord>(withoutLineNumbers.size)
