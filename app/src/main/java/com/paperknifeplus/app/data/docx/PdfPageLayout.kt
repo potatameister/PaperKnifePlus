@@ -3155,6 +3155,10 @@ internal object PageHeightFitter {
 
     private const val PAGE_FIT_TRIGGER_TWIPS = 40
     private const val PAGE_FIT_TARGET_SLACK_TWIPS = 120
+    // Loose tab-aligned tables (columns plus rule-only rows) reflow taller in
+    // Google Docs than LibreOffice. Keep a wider safety margin on those pages
+    // by reducing exact line pitch and flexible spacing only there.
+    private const val LOOSE_TABLE_GD_MARGIN_TWIPS = 2800
     private const val DEFAULT_FONT_SIZE_PT = 10f
     private const val DEFAULT_IMAGE_LINE_PITCH_TWIPS = 230f
     private const val DEFAULT_TAB_STOP_TWIPS = 720f
@@ -3282,6 +3286,7 @@ internal object PageHeightFitter {
         val usable = usableHeightTwips.coerceAtLeast(1)
         val width = contentWidthTwips.coerceAtLeast(1)
         val multiSym = hasMultipleSymmetricColumnTables(blocks)
+        val looseTable = hasLooseTabbedTable(blocks)
         val hasTable = blocks.any { it is DocxBlock.Table }
         val effectiveTriggerMargin = when {
             multiSym -> maxOf(triggerMarginTwips, targetMarginTwips)
@@ -3297,7 +3302,23 @@ internal object PageHeightFitter {
         val target = (usable - effectiveTargetMargin).coerceAtLeast(1)
         var current = blocks
         var height = estimateBlocksHeightTwips(current, width, ignoreStoredLines = true)
-        if (!multiSym && height - triggerTarget <= PAGE_FIT_TRIGGER_TWIPS) return blocks
+        if (!multiSym && !looseTable && height - triggerTarget <= PAGE_FIT_TRIGGER_TWIPS) return blocks
+
+        if (looseTable) {
+            val looseTargetMargin = maxOf(targetMarginTwips, LOOSE_TABLE_GD_MARGIN_TWIPS)
+            val looseTarget = (usable - looseTargetMargin).coerceAtLeast(1)
+            if (height <= looseTarget) return blocks
+            val pitchReduced = reduceExactLinePitch(current, height - looseTarget, width)
+            if (pitchReduced !== current) {
+                current = pitchReduced
+                height = estimateBlocksHeightTwips(current, width, ignoreStoredLines = true)
+            }
+            if (height > looseTarget) {
+                val spacingTrimmed = trimFlexibleSpacing(current, height - looseTarget)
+                if (spacingTrimmed !== current) current = spacingTrimmed
+            }
+            return current
+        }
 
         if (multiSym) {
             val spacingTrimmed = trimFlexibleSpacing(current, Int.MAX_VALUE)
@@ -3349,6 +3370,27 @@ internal object PageHeightFitter {
             }
         }
         return false
+    }
+
+    private fun hasLooseTabbedTable(blocks: List<DocxBlock>): Boolean {
+        var ruleCount = 0
+        var tabbedCount = 0
+        for (block in blocks) {
+            if (block is DocxBlock.Table) return false
+            when (block) {
+                is DocxBlock.Rule -> ruleCount++
+                is DocxBlock.Paragraph -> {
+                    val paragraph = block.paragraph
+                    if (paragraph.tabStopsTwips.isNotEmpty() ||
+                        paragraph.rightTabStopsTwips.isNotEmpty()
+                    ) {
+                        tabbedCount++
+                    }
+                }
+                else -> Unit
+            }
+        }
+        return ruleCount >= 8 && tabbedCount >= 8
     }
 
     private data class InteriorSpacingCut(

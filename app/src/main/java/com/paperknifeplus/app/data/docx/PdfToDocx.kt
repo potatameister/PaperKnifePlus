@@ -82,6 +82,11 @@ object PdfToDocx {
     private const val SLIDE_FIT_SAFETY_TWIPS = 450
     private const val GD_FIT_TRIGGER_MARGIN_TWIPS = 550
     private const val GD_FIT_MARGIN_TWIPS = 800
+    // Google Docs inserts an extra leading line before a section whose first
+    // block is a table. Form pages made of many symmetric column tables get a
+    // little extra top relief to keep the final table row on the page.
+    private const val GD_TABLE_PAGE_TOP_RELIEF_TWIPS = 450
+    private const val GD_TABLE_PAGE_MIN_TOP_MARGIN_TWIPS = 180
     private const val ANCHOR_MIN_HEIGHT_FRACTION = 0.10f
     private const val ANCHOR_LARGE_HEIGHT_FRACTION = 0.25f
     private const val ANCHOR_LARGE_WIDTH_FRACTION = 0.25f
@@ -629,10 +634,26 @@ object PdfToDocx {
         var changed = false
         val result = ArrayList<DocxPage>(pages.size)
         for (page in pages) {
-            val setup = page.pageSetup
+            var setup = page.pageSetup
             if (setup == null || page.blocks.isEmpty()) {
                 result.add(page)
                 continue
+            }
+            var blocks = page.blocks
+            var setupChanged = false
+            if (hasManySymmetricTableRows(blocks) &&
+                blocks.firstOrNull() is DocxBlock.Table
+            ) {
+                val newTop = (setup.margins.topTwips -
+                    GD_TABLE_PAGE_TOP_RELIEF_TWIPS)
+                    .coerceAtLeast(GD_TABLE_PAGE_MIN_TOP_MARGIN_TWIPS)
+                if (newTop < setup.margins.topTwips) {
+                    setup = setup.copy(
+                        margins = setup.margins.copy(topTwips = newTop)
+                    )
+                    setupChanged = true
+                }
+                blocks = listOf(leadingGdTableParagraph()) + blocks
             }
             val usableHeight = (setup.pageHeightTwips -
                 setup.margins.topTwips - setup.margins.bottomTwips).coerceAtLeast(1)
@@ -646,7 +667,7 @@ object PdfToDocx {
                 usableHeight
             }
             val fitted = PageHeightFitter.fitBlocksToPageHeight(
-                page.blocks,
+                blocks,
                 slideSafeUsable,
                 contentWidth
             )
@@ -663,14 +684,24 @@ object PdfToDocx {
             } else {
                 fitted
             }
-            if (tightened !== page.blocks) {
-                result.add(page.copy(blocks = tightened))
+            if (tightened !== page.blocks || setupChanged) {
+                result.add(page.copy(blocks = tightened, pageSetup = setup))
                 changed = true
             } else {
                 result.add(page)
             }
         }
         return if (changed) result else pages
+    }
+
+    private fun leadingGdTableParagraph(): DocxBlock.Paragraph {
+        return DocxBlock.Paragraph(
+            DocxParagraph(
+                runs = listOf(DocxRun(text = " ", sizePt = 1f)),
+                lineSpacingTwips = 1,
+                lineSpacingRule = DocxLineRule.EXACT
+            )
+        )
     }
 
     private fun normalizeTableGridWidths(

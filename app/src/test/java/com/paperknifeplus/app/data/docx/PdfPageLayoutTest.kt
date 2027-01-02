@@ -3348,6 +3348,58 @@ class PdfPageLayoutTest {
     }
 
     @Test
+    fun gdTighteningCompactsLooseTabbedTablePages() {
+        val rows = (0 until 10).map { index ->
+            DocxBlock.Paragraph(
+                DocxParagraph(
+                    runs = listOf(
+                        DocxRun(text = "Row $index", sizePt = 9f, fontFamily = "Times New Roman")
+                    ),
+                    lineSpacingTwips = 256,
+                    lineSpacingRule = DocxLineRule.EXACT,
+                    tabStopsTwips = listOf(2400, 4800)
+                )
+            )
+        }
+        val blocks = (0 until 8).map { DocxBlock.Rule(thicknessPt = 0.5f) } +
+            rows
+        val usable = 3800
+        val beforeHeight = PageHeightFitter.estimateBlocksHeightTwips(
+            blocks, 6000, ignoreStoredLines = true
+        )
+        assertTrue("precondition over loose trigger: $beforeHeight", beforeHeight > usable - 2800)
+        assertTrue("precondition below regular trigger: $beforeHeight", beforeHeight <= usable - 800 + 40)
+        val fitted = PageHeightFitter.tightenBlocksForGd(
+            blocks, usable, 6000, triggerMarginTwips = 550, targetMarginTwips = 800
+        )
+        val paragraphs = fitted.filterIsInstance<DocxBlock.Paragraph>().map { it.paragraph }
+        assertEquals(10, paragraphs.size)
+        assertTrue(
+            "loose tabbed table rows should tighten to the Gd pitch floor",
+            paragraphs.all { it.lineSpacingTwips == 207 }
+        )
+        val afterHeight = PageHeightFitter.estimateBlocksHeightTwips(
+            fitted, 6000, ignoreStoredLines = true
+        )
+        assertTrue("loose table page should shrink: $afterHeight < $beforeHeight", afterHeight < beforeHeight)
+    }
+
+    @Test
+    fun gdTighteningLeavesPlainPageInsideRegularMarginAlone() {
+        val blocks = (0 until 10).map { index ->
+            flowParagraph("Paragraph $index", lineTwips = 256, sizePt = 9f)
+        }
+        val beforeHeight = PageHeightFitter.estimateBlocksHeightTwips(
+            blocks, 6000, ignoreStoredLines = true
+        )
+        assertTrue("precondition below regular trigger: $beforeHeight", beforeHeight <= 3800 - 800 + 40)
+        val fitted = PageHeightFitter.tightenBlocksForGd(
+            blocks, 3800, 6000, triggerMarginTwips = 550, targetMarginTwips = 800
+        )
+        assertTrue("plain page should not be touched", fitted === blocks)
+    }
+
+    @Test
     fun gdTighteningReducesExactPitchToGdFloor() {
         val blocks = (0 until 4).map {
             flowParagraph("line $it", lineTwips = 260, sizePt = 10f)
