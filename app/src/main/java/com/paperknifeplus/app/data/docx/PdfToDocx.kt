@@ -96,6 +96,7 @@ object PdfToDocx {
     private const val SCAN_OCR_LINE_NUMBER_STEP_FIVE_RATIO = 0.6f
     private const val SCAN_OCR_WIDTH_SCALE = 0.92f
     private const val SCAN_OCR_LINE_PITCH_CAP_FACTOR = 1.4f
+    private const val SCAN_OCR_MIN_LINE_PITCH_FACTOR = 1.15f
     private val SCAN_OCR_LINE_NUMBER_REGEX = Regex("""^\d{1,3}$""")
     private const val GD_FIT_TRIGGER_MARGIN_TWIPS = 550
     private const val GD_FIT_MARGIN_TWIPS = 800
@@ -3163,8 +3164,11 @@ object PdfToDocx {
             val maxSize = paragraph.runs.mapNotNull { it.sizePt }
                 .filter { it.isFinite() && it > 0f }
                 .maxOrNull() ?: return paragraph
+            val floor = kotlin.math.ceil(
+                maxSize * SCAN_OCR_MIN_LINE_PITCH_FACTOR * 20f
+            ).toInt().coerceAtLeast(1)
             val cap = (maxSize * SCAN_OCR_LINE_PITCH_CAP_FACTOR * 20f)
-                .roundToInt().coerceAtLeast(1)
+                .roundToInt().coerceAtLeast(floor)
             val existingMark = paragraph.markRun
             val markSource = paragraph.runs.firstOrNull { run ->
                 run.sizePt != null && !run.fontFamily.isNullOrBlank()
@@ -3175,12 +3179,18 @@ object PdfToDocx {
                 vertAlign = null,
                 positionHalfPoints = null
             )
-            val capped = paragraph.lineSpacingRule == DocxLineRule.EXACT &&
-                paragraph.lineSpacingTwips > cap
-            if (!capped && desiredMark === existingMark) return paragraph
+            val exactLine = paragraph.lineSpacingRule == DocxLineRule.EXACT &&
+                paragraph.lineSpacingTwips > 0
+            val newLine = if (exactLine) {
+                paragraph.lineSpacingTwips.coerceIn(floor, cap)
+            } else {
+                paragraph.lineSpacingTwips
+            }
+            val lineChanged = newLine != paragraph.lineSpacingTwips
+            if (!lineChanged && desiredMark === existingMark) return paragraph
             changed = true
             return paragraph.copy(
-                lineSpacingTwips = if (capped) cap else paragraph.lineSpacingTwips,
+                lineSpacingTwips = newLine,
                 markRun = desiredMark
             )
         }
@@ -3282,17 +3292,31 @@ object PdfToDocx {
             for (index in 0 until lineCount) {
                 val left = leftLines.getOrNull(index)
                 val right = rightLines.getOrNull(index)
+                val styleSource = left?.first?.firstOrNull { run ->
+                    run.sizePt != null && !run.fontFamily.isNullOrBlank()
+                } ?: right?.first?.firstOrNull { run ->
+                    run.sizePt != null && !run.fontFamily.isNullOrBlank()
+                } ?: left?.first?.firstOrNull { it.sizePt != null }
+                    ?: right?.first?.firstOrNull { it.sizePt != null }
                 val runs = ArrayList<DocxRun>()
                 if (left != null) runs.addAll(left.first)
-                runs.add(DocxRun(text = "\t"))
+                val tabRun = styleSource?.copy(
+                    text = "\t",
+                    charSpacingTwips = 0,
+                    vertAlign = null,
+                    positionHalfPoints = null
+                ) ?: DocxRun(
+                    text = "\t",
+                    sizePt = 6f,
+                    fontFamily = "Courier New"
+                )
+                runs.add(tabRun)
                 if (right != null) runs.addAll(right.first)
-                val spacing = maxOf(left?.second ?: 0, right?.second ?: 0)
+                val spacing = (maxOf(left?.second ?: 0, right?.second ?: 0)
                     .takeIf { it > 0 }
-                    ?: scanOcrDefaultLinePitchTwips(runs)
-                val markSource = runs.firstOrNull { run ->
-                    run.sizePt != null && !run.fontFamily.isNullOrBlank()
-                } ?: runs.firstOrNull { it.sizePt != null }
-                val markRun = markSource?.copy(
+                    ?: scanOcrDefaultLinePitchTwips(runs))
+                    .coerceAtLeast(scanOcrMinLinePitchTwips(runs))
+                val markRun = styleSource?.copy(
                     text = "",
                     charSpacingTwips = 0,
                     vertAlign = null,
@@ -3360,6 +3384,15 @@ object PdfToDocx {
             .maxOrNull() ?: 6f
         return (maxSize * SCAN_OCR_LINE_PITCH_CAP_FACTOR * 20f)
             .roundToInt().coerceAtLeast(1)
+    }
+
+    private fun scanOcrMinLinePitchTwips(runs: List<DocxRun>): Int {
+        val maxSize = runs.mapNotNull { it.sizePt }
+            .filter { it.isFinite() && it > 0f }
+            .maxOrNull() ?: 6f
+        return kotlin.math.ceil(
+            maxSize * SCAN_OCR_MIN_LINE_PITCH_FACTOR * 20f
+        ).toInt().coerceAtLeast(1)
     }
 
     /**
